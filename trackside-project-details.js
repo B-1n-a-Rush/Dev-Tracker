@@ -112,7 +112,7 @@ async function showBusWalking(host,heading,status,point,run,service,context){
   const paths=document.createElement('div'),estimate=document.createElement('p');
   estimate.setAttribute('role','status');
   for(const stop of inventory.stops)choice.add(new Option(stop.name+' · '+stop.id,stop.id));
-  network.textContent=inventory.verified?'Stops from '+inventory.name+'.':'Stops from '+inventory.name+' · service unverified.';
+  network.textContent=inventory.stops.length?'Mapped local bus stops within ½ mile.':'';
   status.remove();
   host.append(walkField('Nearby local bus stop',choice),details,network,paths);
   async function route(){

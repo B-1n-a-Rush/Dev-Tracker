@@ -194,7 +194,7 @@ function renderReviews(){const host=$('sr2tStopReviews');if(!host||!edit)return;
   source.append(P('Compare the source point and proposed stop before confirming. A suggested substitute does not change the draft until you confirm and save.'));
   host.append(source);
  }
- if(!edit.profile.stops.length){host.append(P('No stops linked yet. Enter the plan’s stop numbers and choose Review stop links.'));return;}host.append(P(idx?'Reference: '+idx.network.map_name+' · '+idx.network.verification_status+'. A reviewed ID match does not verify the entire test network.':'Choose Review stop links to load the current network reference.'));
+ if(!edit.profile.stops.length){host.append(P('No stops linked yet. Enter the plan’s stop numbers and choose Review stop links.'));return;}host.append(P(idx?'Reference: '+idx.network.map_name+' · '+idx.network.verification_status+'.':'Choose Review stop links to load the current network reference.'));
  let previewMap;if(idx){previewMap=N('div','sr2t-map');previewMap.id='sr2tMatchMap';previewMap.setAttribute('aria-label','Candidate stop location preview');host.append(previewMap);matchMap=L.map(previewMap,{scrollWheelZoom:false}).setView([33.75,-84.39],10);L.tileLayer(cartoBasemapUrl,{maxZoom:20,attribution:'© OpenStreetMap contributors, © CARTO'}).addTo(matchMap);if(hasMasterPoint){
    const center=[masterPoint[1],masterPoint[0]];
    L.circleMarker(center,{radius:8,color:'#174a83',weight:3,fillOpacity:.8}).addTo(matchMap).bindTooltip('Master GIS point');

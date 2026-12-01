@@ -92,7 +92,7 @@
   if(run!==generation||!dialog.open)return;
   status.textContent=error?'Local bus stops could not load. Rail results are shown where available.':
    !inventory.stops.length?'No local bus stops were found within ½ mile.':
-   !inventory.verified?'Local bus stops come from '+inventory.name+' · service unverified.':'Local bus stops come from '+inventory.name+'.';
+   'Showing mapped local bus stops within ½ mile.';
   if(!rows.length)return;
   rows.sort((a,b)=>(a.result.trace?.minutes??Infinity)-(b.result.trace?.minutes??Infinity)||a.destination.meters-b.destination.meters);
   const table=el('table','','walk-compare-table');

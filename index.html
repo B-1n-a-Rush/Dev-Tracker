@@ -561,6 +561,7 @@
 <script src="./trackside-data-status.js?v=20261103-1"></script>
 <script src="./trackside-area-core.js?v=20261123-area-briefs"></script>
 <script src="./route-file-parser.js?v=20261006-route-uploads"></script>
+<script src="./trackside-rail-geometry.js?v=20261201-marta-rail"></script>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script>
 const projects=[
@@ -937,16 +938,15 @@ async function loadServiceAreaOutlines(){try{const [counties,atlanta]=await Prom
   setTimeout(()=>render(),0);
 }catch(error){console.warn('Could not load MARTA service-area boundaries.',error)}}
 loadServiceAreaOutlines();
-const downtown=[[33.8232,-84.3690],[33.7898,-84.3879],[33.7810,-84.3866],[33.7719,-84.3871],[33.7662,-84.3877],[33.7592,-84.3875],[33.7535,-84.3915]];
-const redGoldTrunk=[...downtown,[33.7487,-84.3955],[33.7354,-84.4129],[33.7170,-84.4253],[33.7005,-84.4293],[33.6776,-84.4400],[33.6510,-84.4490],[33.6401,-84.4460]];
-const blueGreenTrunk=[[33.7560,-84.4170],[33.7560,-84.4040],[33.7560,-84.3970],[33.7535,-84.3915],[33.7500,-84.3850],[33.7490,-84.3760],[33.7570,-84.3530],[33.7610,-84.3400]];
+const railGeometry=window.TracksideRailGeometry;
+function railAlignment(key){return railGeometry.alignments[key].map(part=>part.points);}
 const railLines=[
-  {name:'Red Line',color:'#e0504f',points:[[33.9449,-84.3560],[33.9315,-84.3509],[33.9214,-84.3442],[33.9096,-84.3504],[33.8474,-84.3678],downtown[0]]},
-  {name:'Gold Line',color:'#e9b536',points:[[33.9020,-84.2800],[33.8870,-84.3060],[33.8600,-84.3400],[33.8430,-84.3650],downtown[0]]},
-  {name:'Red / Gold Lines',color:'#d58c35',sharedColors:['#e0504f','#e9b536'],sharedLabel:'shared Airport–Lindbergh service',points:redGoldTrunk},
-  {name:'Blue Line',color:'#3d9bd1',lines:[[[33.7546,-84.4690],[33.7530,-84.4450],[33.7560,-84.4170]],[[33.7610,-84.3400],[33.7651,-84.3122],[33.7750,-84.2960],[33.7750,-84.2813],[33.7720,-84.2520],[33.7690,-84.2290]]]},
-  {name:'Green Line',color:'#3d985b',points:[[33.7728,-84.4281],[33.7560,-84.4170]]},
-  {name:'Blue / Green Lines',color:'#318f82',sharedColors:['#3d9bd1','#3d985b'],sharedLabel:'shared Ashby–Edgewood/Candler Park service',points:blueGreenTrunk}
+  {name:'Red Line',color:'#e0504f',lines:railAlignment('red')},
+  {name:'Gold Line',color:'#e9b536',lines:railAlignment('gold')},
+  {name:'Red / Gold Lines',color:'#d58c35',sharedColors:['#e0504f','#e9b536'],sharedLabel:'shared Airport–Lindbergh service',lines:railAlignment('redGold')},
+  {name:'Blue Line',color:'#3d9bd1',lines:railAlignment('blue')},
+  {name:'Green Line',color:'#3d985b',lines:railAlignment('green')},
+  {name:'Blue / Green Lines',color:'#318f82',sharedColors:['#3d9bd1','#3d985b'],sharedLabel:'shared Ashby–Edgewood/Candler Park service',lines:railAlignment('blueGreen')}
 ];
 const sharedRailPairs=[];
 function offsetRailPoints(points,offsetPixels){
@@ -972,13 +972,15 @@ function renderRailLine(line){
   parts.forEach(points=>L.polyline(points,{color:'#fffefa',weight:10,opacity:.94,lineCap:'round',lineJoin:'round',interactive:false}).addTo(railLayer));
   if(line.sharedColors){
     const [primary,secondary]=line.sharedColors;
-    const primaryPath=L.polyline(offsetRailPoints(line.points,2.25),{color:primary,weight:4.5,opacity:.98,lineCap:'round',lineJoin:'round',interactive:false}).addTo(railLayer);
-    const secondaryPath=L.polyline(offsetRailPoints(line.points,-2.25),{color:secondary,weight:4.5,opacity:.98,lineCap:'round',lineJoin:'round',interactive:false}).addTo(railLayer);
-    sharedRailPairs.push({points:line.points,primaryPath,secondaryPath});
-    L.polyline(line.points,{color:'#14251e',weight:16,opacity:.01,lineCap:'round',lineJoin:'round',interactive:true})
-      .bindTooltip(`${line.name} · ${line.sharedLabel||'shared rail service'} · click for route overview`,{sticky:true,className:'project-tooltip'})
-      .on('click',()=>openTransitRouteOverview('rail',line))
-      .addTo(railLayer);
+    for(const points of parts){
+      const primaryPath=L.polyline(offsetRailPoints(points,2.25),{color:primary,weight:4.5,opacity:.98,lineCap:'round',lineJoin:'round',interactive:false}).addTo(railLayer);
+      const secondaryPath=L.polyline(offsetRailPoints(points,-2.25),{color:secondary,weight:4.5,opacity:.98,lineCap:'round',lineJoin:'round',interactive:false}).addTo(railLayer);
+      sharedRailPairs.push({points,primaryPath,secondaryPath});
+      L.polyline(points,{color:'#14251e',weight:16,opacity:.01,lineCap:'round',lineJoin:'round',interactive:true})
+        .bindTooltip(`${line.name} · ${line.sharedLabel||'shared rail service'} · click for route overview`,{sticky:true,className:'project-tooltip'})
+        .on('click',()=>openTransitRouteOverview('rail',line))
+        .addTo(railLayer);
+    }
     return;
   }
   parts.forEach(points=>L.polyline(points,{color:line.color,weight:5,opacity:.95,lineCap:'round',lineJoin:'round',interactive:true})
@@ -1103,11 +1105,11 @@ suppliedBrtArtRoutes.forEach(route=>{
 });
 const bundledTransitRoutes=brtArtRoutes.slice();
 const railStations=[
-  ['North Springs',33.9449,-84.3560,'Red'],['Sandy Springs',33.9315,-84.3509,'Red'],['Dunwoody',33.9214,-84.3442,'Red'],['Medical Center',33.9096,-84.3504,'Red'],['Buckhead',33.8474,-84.3678,'Red'],
-  ['Doraville',33.9020,-84.2800,'Gold'],['Chamblee',33.8870,-84.3060,'Gold'],['Brookhaven/Oglethorpe',33.8600,-84.3400,'Gold'],['Lenox',33.8430,-84.3650,'Gold'],
-  ['Lindbergh Center',33.8232,-84.3690,'Red / Gold'],['Arts Center',33.7898,-84.3879,'Red / Gold'],['Midtown',33.7810,-84.3866,'Red / Gold'],['North Avenue',33.7719,-84.3871,'Red / Gold'],['Civic Center',33.7662,-84.3877,'Red / Gold'],['Peachtree Center',33.7592,-84.3875,'Red / Gold'],['Five Points',33.7535,-84.3915,'Red / Gold / Blue / Green'],
-  ['Garnett',33.7487,-84.3955,'Red / Gold'],['West End',33.7354,-84.4129,'Red / Gold'],['Oakland City',33.7170,-84.4253,'Red / Gold'],['Lakewood/Ft. McPherson',33.7005,-84.4293,'Red / Gold'],['East Point',33.6776,-84.4400,'Red / Gold'],['College Park',33.6510,-84.4490,'Red / Gold'],['Airport',33.6401,-84.4460,'Red / Gold'],
-  ['Hamilton E. Holmes',33.7546,-84.4690,'Blue'],['West Lake',33.7530,-84.4450,'Blue'],['Ashby',33.7560,-84.4170,'Blue / Green'],['Vine City',33.7560,-84.4040,'Blue / Green'],['GWCC/CNN Center',33.7560,-84.3970,'Blue / Green'],['Georgia State',33.7500,-84.3850,'Blue / Green'],['King Memorial',33.7490,-84.3760,'Blue / Green'],['Inman Park/Reynoldstown',33.7570,-84.3530,'Blue / Green'],['Edgewood/Candler Park',33.7610,-84.3400,'Blue / Green'],['East Lake',33.7651,-84.3122,'Blue'],['Decatur',33.7750,-84.2960,'Blue'],['Avondale',33.7750,-84.2813,'Blue'],['Kensington',33.7720,-84.2520,'Blue'],['Indian Creek',33.7690,-84.2290,'Blue'],['Bankhead',33.7728,-84.4281,'Green']
+  ['North Springs',33.94498,-84.3572,'Red','510028'],['Sandy Springs',33.93174,-84.35096,'Red','510030'],['Dunwoody',33.92124,-84.34427,'Red','510011'],['Medical Center',33.91072,-84.35145,'Red','510025'],['Buckhead',33.84773,-84.36766,'Red','510036'],
+  ['Doraville',33.90296,-84.28026,'Gold','510010'],['Chamblee',33.88786,-84.30566,'Gold','510006'],['Brookhaven/Oglethorpe',33.85999,-84.3394,'Gold','510005'],['Lenox',33.8454,-84.35811,'Gold','510023'],
+  ['Lindbergh Center',33.82291,-84.36947,'Red / Gold','510024'],['Arts Center',33.78918,-84.38728,'Red / Gold','510001'],['Midtown',33.78107,-84.38632,'Red / Gold','510026'],['North Avenue',33.77179,-84.38709,'Red / Gold','510027'],['Civic Center',33.76634,-84.38749,'Red / Gold','510007'],['Peachtree Center',33.759684,-84.387598,'Red / Gold','510040'],['Five Points',33.75387,-84.39157,'Red / Gold / Blue / Green','510015'],
+  ['Garnett',33.748544,-84.395888,'Red / Gold','510038'],['West End',33.73612,-84.41364,'Red / Gold','510033'],['Oakland City',33.71716,-84.42507,'Red / Gold','510029'],['Lakewood/Ft. McPherson',33.70042,-84.42883,'Red / Gold','510022'],['East Point',33.67753,-84.4405,'Red / Gold','510013'],['College Park',33.65159,-84.44878,'Red / Gold','510008'],['Airport',33.640806,-84.446214,'Red / Gold','510037'],
+  ['Hamilton E. Holmes',33.75448,-84.47003,'Blue','510017'],['West Lake',33.75327,-84.4453,'Blue','510034'],['Ashby',33.75645,-84.41728,'Blue / Green','510002'],['Vine City',33.75657,-84.404,'Blue / Green','510032'],['GWCC/CNN Center',33.75618,-84.39725,'Blue / Green','510039'],['Georgia State',33.75007,-84.38587,'Blue / Green','510016'],['King Memorial',33.7499,-84.3758,'Blue / Green','510021'],['Inman Park/Reynoldstown',33.75753,-84.35265,'Blue / Green','510019'],['Edgewood/Candler Park',33.76193,-84.33962,'Blue / Green','510014'],['East Lake',33.76518,-84.31315,'Blue','510012'],['Decatur',33.77468,-84.29553,'Blue','510009'],['Avondale',33.77535,-84.28191,'Blue','510003'],['Kensington',33.77262,-84.25192,'Blue','510020'],['Indian Creek',33.76982,-84.22953,'Blue','510018'],['Bankhead',33.77231,-84.4289,'Green','510004']
 ];
 document.getElementById('stationDetail').insertAdjacentHTML('afterend',`<div class="corridor-detail" id="corridorDetail" aria-live="polite"><div class="detail-hero corridor-detail-hero"><span class="tag">TRANSIT ROUTE</span><div class="corridor-route-mark" id="corridorRouteMark" aria-hidden="true"></div></div><div class="detail-body"><div class="eyebrow">Route overview</div><h2 id="corridorDetailName"></h2><div class="location"><span class="corridor-mode-chip" id="corridorDetailMode"></span> · <span id="corridorDetailMiles"></span></div><div class="corridor-buffer-note" id="corridorBufferNote"><i aria-hidden="true"></i><strong>Development within ½ mile of this alignment</strong></div><div class="station-stat-grid"><div class="station-stat"><strong id="corridorProjectCount">0</strong><span>projects within ½ mile</span></div><div class="station-stat matching"><strong id="corridorMatchingCount">0</strong><span>match active filters</span></div><div class="station-stat"><strong id="corridorResidentialUnits">0</strong><span>units in matches</span></div></div><section class="station-section"><h3>Project status</h3><div class="station-status-grid"><div class="station-status planning"><strong id="corridorPlanningCount">0</strong><span>Planning</span></div><div class="station-status construction"><strong id="corridorConstructionCount">0</strong><span>Construction</span></div><div class="station-status complete"><strong id="corridorCompleteCount">0</strong><span>Complete</span></div></div></section><section class="station-section"><h3>Development mix</h3><div class="station-type-mix" id="corridorTypeMix"></div></section><section class="station-section"><h3>Route activity</h3><p class="station-summary" id="corridorDetailSummary"></p></section></div></div>`);
 document.querySelector('.map-toolbar').insertAdjacentHTML('beforeend',`<div class="study-area-control" id="studyAreaControl"><button type="button" class="map-layers-button study-area-button" id="studyAreaButton" aria-expanded="false" aria-controls="studyAreaPanel"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.5 10 3l8 3 2 7-5 7-8-1-3-6.5Z"/><path d="M10 3 7 19M18 6l-3 14"/></svg><span>Study area</span><span class="map-layers-caret" aria-hidden="true">⌄</span></button><div class="map-layers-panel study-area-panel" id="studyAreaPanel" hidden aria-label="Create a custom study area"><div class="map-layers-head"><div><strong>Custom study area</strong><span>Draw an area and calculate development totals.</span></div><button type="button" class="map-layers-close" id="studyAreaClose" aria-label="Close study area tools">×</button></div><section class="map-layer-section"><div class="study-area-mode-grid"><button type="button" class="study-area-mode" id="studyPolygonMode" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 7 7-4 8 5-2 10-9 2-5-7Z"/><circle cx="4" cy="7" r="1.5"/><circle cx="11" cy="3" r="1.5"/><circle cx="19" cy="8" r="1.5"/><circle cx="17" cy="18" r="1.5"/><circle cx="8" cy="20" r="1.5"/><circle cx="3" cy="13" r="1.5"/></svg><span>Draw polygon</span></button><button type="button" class="study-area-mode" id="studyBufferMode" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="2"/><path d="M12 4v3M20 12h-3M12 20v-3M4 12h3"/></svg><span>Place buffer</span></button></div><label class="study-buffer-field" for="studyBufferMiles"><span>Buffer radius<small>Choose any distance from 0.1–10 miles</small></span><span class="study-buffer-input"><input type="number" id="studyBufferMiles" min="0.1" max="10" step="0.1" value="0.5" inputmode="decimal" /><b>mi</b></span></label><p class="study-area-instruction" id="studyAreaInstruction">Choose a polygon or buffer to begin.</p><div class="study-area-actions"><button type="button" class="study-finish" id="finishStudyPolygon" disabled>Finish polygon</button><button type="button" id="undoStudyPoint" disabled>Undo point</button><button type="button" class="study-clear" id="clearStudyArea" disabled>Clear study area</button></div></section></div></div>`);
@@ -2108,48 +2110,48 @@ document.getElementById('search').addEventListener('input',render);document.getE
 <link rel="stylesheet" href="./trackside-coordination-hotspots.css?v=20261124-corridor-schedules">
 <script src="./trackside-coordination-hotspots-core.js?v=20261124-corridor-dates"></script>
 <script src="./trackside-coordination-hotspots.js?v=20261124-infrastructure-dates"></script>
-<link rel="stylesheet" href="./trackside-local-bus.css?v=20261130-close-button">
+<link rel="stylesheet" href="./trackside-local-bus.css?v=20261201-marta-rail">
 <script src="./trackside-bus-mode-reference.js?v=20261026"></script>
 <script src="./trackside-bus-import.js?v=20261026"></script>
 <script src="./trackside-bus-core.js?v=20261124-infrastructure-dates"></script>
 <script src="./trackside-bus-view-state.js?v=20261101-1"></script>
-<script src="./trackside-local-bus.js?v=20261124-infrastructure-dates"></script>
+<script src="./trackside-local-bus.js?v=20261201-bus-source-copy"></script>
 <link rel="stylesheet" href="./trackside-walk.css?v=20261123-ui">
 <script src="./trackside-walk-core.js?v=20261123-walk-compare"></script>
 <script src="./trackside-walk-data.js?v=20261028-saved-coverage"></script>
 <script src="./trackside-walk.js?v=20261124-analysis-navigation"></script>
 <link rel="stylesheet" href="./trackside-walk-compare.css?v=20261123">
-<script src="./trackside-walk-compare.js?v=20261123-ui"></script>
+<script src="./trackside-walk-compare.js?v=20261201-bus-source-copy"></script>
 <style>.leaflet-tooltip.city-limit-name{color:#433258;background:#fffefa;border-color:#d8cce4;font-size:11px;font-weight:600;pointer-events:none}.leaflet-tooltip.city-limit-name::before{display:none}</style>
 <link rel="stylesheet" href="./trackside-sr2t.css?v=20261118-interface-palette">
 <script src="./trackside-sr2t-core.js?v=20261029-stop-markers-1"></script>
 <link rel="stylesheet" href="./trackside-field-visits.css?v=20261117-coordination-theme">
-<script src="./trackside-editor-react.js?v=20261124-sr2t-overview"></script>
+<script src="./trackside-editor-react.js?v=20261201-bus-source-copy"></script>
 <script src="./trackside-infrastructure-queue.js?v=20261124-shared-review"></script>
 <script src="./trackside-infrastructure-review.js?v=20261124-shared-review"></script>
 <script src="./trackside-project-state.js?v=20261123-sourced-history"></script>
 <script src="./trackside-news-core.js?v=20261103-1"></script>
-<script src="./trackside-project-details.js?v=20261123-walk-compare"></script>
+<script src="./trackside-project-details.js?v=20261201-bus-source-copy"></script>
 <script src="./trackside-field-visits.js?v=20261101-react-1"></script>
 <script src="./trackside-city-limits.js?v=20261130-city-view"></script>
 <script src="./trackside-sr2t-state.js?v=20261124-city-limits"></script>
-<script src="./trackside-sr2t.js?v=20261201-city-layers"></script>
+<script src="./trackside-sr2t.js?v=20261201-bus-source-copy"></script>
 <link rel="stylesheet" href="./trackside-digest.css?v=20261123-walking-follow">
 <script src="./trackside-digest-core.js?v=20261123-reach"></script>
 <link rel="stylesheet" href="./trackside-news.css?v=20261118-interface-palette">
 <script src="./trackside-news.js?v=20261103-1"></script>
 <script src="./trackside-digest-map-review.js?v=20261118-map-review"></script>
-<script src="./trackside-digest.js?v=20261124-reach-nearby"></script>
+<script src="./trackside-digest.js?v=20261201-marta-rail"></script>
 <link rel="stylesheet" href="./trackside-owner-tools.css?v=20261119-owner-check">
 <script src="./trackside-owner-tools.js?v=20261119-owner-check"></script>
 <script src="./workspace.js?v=20261124-infrastructure-views"></script>
 <link rel="stylesheet" href="trackside-shape-export.css?v=20261118-interface-palette">
 <script src="trackside-shapefile.js?v=20261124-tracker-name"></script>
-<script src="trackside-shape-data.js?v=20261124-tracker-name"></script>
+<script src="trackside-shape-data.js?v=20261201-bus-source-copy"></script>
 <script src="./trackside-shape-state.js?v=20261101-react-1"></script>
-<script src="trackside-shape-export.js?v=20261124-sr2t-overview"></script>
+<script src="trackside-shape-export.js?v=20261201-marta-rail"></script>
 <link rel="stylesheet" href="./trackside-controls-guide.css?v=20261118-interface-palette">
-<script src="./trackside-controls-guide.js?v=20261201-city-layers"></script>
+<script src="./trackside-controls-guide.js?v=20261201-bus-source-copy"></script>
 <link rel="stylesheet" href="./trackside-map-view.css?v=20261118-interface-palette">
 <script src="./trackside-map-view-core.js?v=20261130-city-view"></script>
 <script src="./trackside-area-views.js?v=20261201-city-layers"></script>
@@ -2168,9 +2170,9 @@ document.getElementById('search').addEventListener('input',render);document.getE
 <script src="./trackside-reach.js?v=20261124-area-navigation"></script>
 <script src="./trackside-area-navigation.js?v=20261124"></script>
 <link rel="stylesheet" href="./trackside-data-status.css?v=20261118-interface-palette">
-<script src="./trackside-data-status-ui.js?v=20261124-tracker-name"></script>
+<script src="./trackside-data-status-ui.js?v=20261201-marta-rail"></script>
 <link rel="stylesheet" href="./trackside-map-legend.css?v=20261124-symbol-key">
-<script src="./trackside-legend-core.js?v=20261124-city-limits"></script>
+<script src="./trackside-legend-core.js?v=20261201-bus-source-copy"></script>
 <script src="./trackside-map-legend.js?v=20261124-city-limits"></script>
 <link rel="stylesheet" href="./trackside-ui-polish.css?v=20261123">
 </body></html>
