@@ -25,7 +25,8 @@ test('Approved article reads page beyond 100 and expose no review notes, evidenc
 test('Later page failure rejects the entire fetch instead of silently truncating coverage',async()=>{await assert.rejects(()=>client(true).api.listApprovedNewsHistory(),/Offline/);});
 test('Switching between cached date filters stays ready, synchronizes matches and does not refetch',async()=>{
  const nodes={recentNewsFilter:{value:'all'},recentNewsStatus:{textContent:''},retryRecentNews:{hidden:true}};for(const node of Object.values(nodes))node.addEventListener=(event,fn)=>node[event]=fn;
- let calls=0;const ctx={Date,Set,Promise,console,document:{getElementById:id=>nodes[id]},render(){},TracksideNewsCore:N,tracksideSupabase:{listApprovedNewsHistory:async()=>{calls++;return [article()];}}};ctx.window=ctx;vm.runInNewContext(fs.readFileSync(runtimeFile('trackside-news.js'),'utf8'),ctx);
+ const recent=article('1','a',new Date(Date.now()-86400000).toISOString());
+ let calls=0;const ctx={Date,Set,Promise,console,document:{getElementById:id=>nodes[id]},render(){},TracksideNewsCore:N,tracksideSupabase:{listApprovedNewsHistory:async()=>{calls++;return [recent];}}};ctx.window=ctx;vm.runInNewContext(fs.readFileSync(runtimeFile('trackside-news.js'),'utf8'),ctx);
  await ctx.TracksideNews.load();for(const days of ['90','30']){nodes.recentNewsFilter.value=days;nodes.recentNewsFilter.change();await new Promise(setImmediate);assert.equal(ctx.TracksideNews.matches('a'),true);assert.match(nodes.recentNewsStatus.textContent,/Articles published/);}assert.equal(calls,1);ctx.TracksideNews.clear();assert.equal(ctx.TracksideNews.matches('missing'),true);
 });
 test('Map links retain the news range and older links default to no publication filter',()=>{const M=require(runtimeFile('trackside-map-view-core.js')),base={v:1,map:[33.75,-84.4,12],filters:{news:'90'}};assert.equal(M.decode(M.encode(base)).filters.news,'90');assert.equal(M.normalize({v:1,map:base.map}).filters.news,'all');});

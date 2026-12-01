@@ -1,0 +1,26 @@
+.city-view-card {
+  border: 1px solid var(--line, #d7e0ed);
+  border-radius: 8px;
+  margin: 0 0 12px;
+  padding: 12px;
+  flex: 0 0 auto;
+}
+.city-view-card h2 { margin: 0 0 4px; font-size: 16px; }
+.city-view-layers {
+  display: grid;
+  gap: 3px 8px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  border: 0;
+  margin: 8px 0 0;
+  padding: 0;
+  min-width: 0;
+}
+.city-view-layers legend { font-size: 12px; font-weight: 700; margin-bottom: 4px; padding: 0; }
+.city-layer-option { display: flex; align-items: center; gap: 7px; min-height: 32px; cursor: pointer; font-size: 12px; }
+.city-layer-option input { flex: 0 0 auto; width: 16px; height: 16px; margin: 0; accent-color: var(--accent, #19548e); }
+.city-layer-status { overflow-wrap: anywhere; color: var(--muted, #53657b); font-size: 11px; }
+.city-view-card .land-actions { gap: 6px; margin: 8px 0 0; }
+.city-view-card .land-message { margin: 6px 0 0; }
+.city-view-card .land-message:empty { display: none; }
+#cityFilterStatus { color: var(--muted, #53657b); }

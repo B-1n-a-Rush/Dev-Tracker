@@ -150,6 +150,7 @@ function showBrief(model,buildMap){
  const page=element('article',undefined,'area-brief-page');
  page.append(element('p','Metro Atlanta Transit & Development Tracker · As of '+new Date().toLocaleDateString('en-US',{dateStyle:'long'}),'area-brief-kicker'));
  page.append(element('p',number(totals.rows.length)+' of '+number(nearby)+' projects match the current view. '+scope));
+ if(brief.shareUrl)page.append(link('Open this map view',brief.shareUrl));
  if(brief.filters.length)page.append(element('p','Filters applied · '+brief.filters.join(' · '),'area-brief-context'));
  const map=buildMap(brief,totals.rows.map(row=>row.project));
  if(map){
@@ -158,7 +159,7 @@ function showBrief(model,buildMap){
   void map.ready.then(()=>{print.disabled=false;},()=>{print.disabled=false;});
  }else print.disabled=false;
  page.append(section('Development pipeline',[element('p',coverage(totals)),printRows(totals)]));
- if(totals.masterPlans.length){
+ if(!brief.compact&&totals.masterPlans.length){
   const plans=totals.masterPlans.slice(0,3).map(row=>{
    const text=element('p',row.project.name+' · '+(C.projectScale(row.project)||'Buildout figures unavailable'));
    if(row.source)text.append(document.createTextNode(' · '),link('Source',row.source));
@@ -172,7 +173,16 @@ function showBrief(model,buildMap){
   if(event.sourceUrl)text.append(document.createTextNode(' · '),link('Source',event.sourceUrl));
   return text;
  })));
- if(brief.routes.length)page.append(section('Relevant transit',brief.routes.map(route=>{
+ if(brief.routeSectionTitle){
+  const entries=element('ul',undefined,'area-brief-transit');
+  for(const route of brief.routes){
+   const item=element('li');
+   item.append(route.profile?link(route.name,route.profile):element('strong',route.name),element('span',route.detail));
+   if(route.source)item.append(link('Source',route.source));
+   entries.append(item);
+  }
+  page.append(section(brief.routeSectionTitle,[brief.routes.length?entries:element('p',brief.emptyRoutes)]));
+ }else if(brief.routes.length)page.append(section('Relevant transit',brief.routes.map(route=>{
   const text=element('p',route.name+' · '+route.detail);
   if(route.source)text.append(document.createTextNode(' · '),link('Source',route.source));
   return text;

@@ -7,3 +7,17 @@
 @media(max-width:480px){.bus-dialog{inset:0;width:100%;max-width:100%;height:100dvh;max-height:100dvh;box-sizing:border-box}.bus-dialog .coord-head>div{min-width:0}.bus-dialog .coord-head>button{flex-shrink:0}}
 .bus-filter-chips{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0 14px}.bus-filter-chip{background:var(--brand-blue-soft);color:var(--brand-blue,#174a83);border:1px solid var(--brand-blue-line);border-radius:20px;padding:6px 10px;font:inherit;font-size:12px;cursor:pointer}.bus-progress{padding:10px 14px;border-left:4px solid var(--brand-blue);background:var(--brand-blue-soft);color:var(--brand-blue,#174a83)}.bus-timing-badge{display:inline-block!important;margin:7px 0 3px;padding:3px 7px;border-radius:5px;background:var(--brand-blue-soft);font-size:11px;font-weight:650}.bus-timing-badge.bus-unknown{background:#f0e9f5;color:#6b5884}.bus-low-confidence{color:#8c401e}.bus-review-summary{margin-top:5px;font-weight:600}.bus-list button:focus-visible,.bus-window:focus-visible,.bus-filter-chip:focus-visible{outline:3px solid var(--brand-blue);outline-offset:2px}.bus-list button:disabled{opacity:.65}.bus-window small{display:block;margin-top:4px}.bus-attribute-row{display:contents}.bus-dialog .bus-controls input,.bus-dialog .bus-controls select{min-width:0;max-width:100%}.bus-dialog .bus-controls{align-items:end}.bus-pagination{justify-content:space-between;align-items:center}.bus-pagination p{margin:0}.bus-dialog .coord-time-row:focus-visible{outline:3px solid var(--brand-blue);outline-offset:-3px}
 @media(max-width:600px){.bus-pagination{gap:6px;flex-wrap:wrap}.bus-pagination button{padding:8px;font-size:12px}.bus-meta{gap:5px}.bus-badge{font-size:10px}.bus-banner{font-size:12px}.bus-dialog .coord-scroll{overflow-x:hidden}}
+
+#localBusWorkspace > .coord-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+}
+#closeLocalBusWorkspace {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: end;
+  align-self: start;
+  min-inline-size: 40px;
+  min-block-size: 40px;
+}

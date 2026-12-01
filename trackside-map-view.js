@@ -35,7 +35,7 @@ async function capture(){
  const site=window.TracksideSR2T?.mapView?.selected;if(!selection&&site&&checked('layerSR2T'))selection={type:'sr2t',id:site};
  const sr=window.TracksideSR2T?.mapView||{},bus=window.TracksideLocalBus?.network;
  const routes=[...document.querySelectorAll('#mapRouteOptions input[data-route-name]:checked,#mapLrtRouteOptions input[data-route-name]:checked,#mapExistingRouteOptions input[data-route-name]:checked')].map(e=>brtArtRoutes.find(r=>r.name===e.dataset.routeName)).filter(Boolean).map(routeRef);
- const state=C.normalize({v:1,map:[center.lat,center.lng,map.getZoom()],workspace:selection&&selection.type!=='sr2t'?'explore':window.TracksideWorkspacePreview?.mode||'explore',cluster:projectClusteringEnabled,filters:{q:value('search'),status:value('status'),station:value('station'),type:value('projectTypeFilter'),corridor:routeSetting(corridor),radius:value('stationRadiusFilter'),units:value('residentialUnitsFilter'),verified:value('verifiedDateFilter'),county:value('countyFilter'),news:value('recentNewsFilter'),recent:recentlyUpdatedOnly,dri:checked('driOnlyFilter')},layers:{projects:checked('layerProjects'),boundaries:checked('layerBoundaries'),cities:checked('layerCityLimits'),parcels:checked('layerParcels'),rail:checked('layerRail'),stations:checked('layerStations'),infrastructure:checked('layerInfrastructure'),bus:checked('layerLocalBus'),stops:checked('layerLocalBusStops'),sr2t:checked('layerSR2T'),routes},bus:{search:value('localBusMapSearch'),network:bus?.fingerprint||''},sr2t:{search:sr.search||'',status:sr.status||'',jurisdiction:sr.jurisdiction||''},infrastructure:checked('layerInfrastructure')?window.TracksideLand?.shareFilters:undefined,study:studyAreaGeometry?structuredClone(studyAreaGeometry):null,selection});
+ const state=C.normalize({v:1,map:[center.lat,center.lng,map.getZoom()],workspace:selection&&selection.type!=='sr2t'?'explore':window.TracksideWorkspacePreview?.mode||'explore',cluster:projectClusteringEnabled,filters:{q:value('search'),status:value('status'),station:value('station'),type:value('projectTypeFilter'),corridor:routeSetting(corridor),radius:value('stationRadiusFilter'),units:value('residentialUnitsFilter'),verified:value('verifiedDateFilter'),county:value('countyFilter'),city:window.TracksideCityView?.value,news:value('recentNewsFilter'),recent:recentlyUpdatedOnly,dri:checked('driOnlyFilter')},layers:{projects:checked('layerProjects'),boundaries:checked('layerBoundaries'),cities:checked('layerCityLimits'),parcels:checked('layerParcels'),rail:checked('layerRail'),stations:checked('layerStations'),infrastructure:checked('layerInfrastructure'),bus:checked('layerLocalBus'),stops:checked('layerLocalBusStops'),sr2t:checked('layerSR2T'),routes},bus:{search:value('localBusMapSearch'),network:bus?.fingerprint||''},sr2t:{search:sr.search||'',status:sr.status||'',jurisdiction:sr.jurisdiction||''},infrastructure:checked('layerInfrastructure')?window.TracksideLand?.shareFilters:undefined,study:studyAreaGeometry?structuredClone(studyAreaGeometry):null,selection});
  return{state,omitted};
 }
 function close(){build++;dialog.close();focus?.focus?.();}
@@ -50,6 +50,7 @@ async function apply(state){
  try{await window.tracksideAppReady;guard();if(window.TracksideWorkspacePreview?.activate(state.workspace)===false)throw Error('Close your current tool before opening the shared map.');
   projectUrlSyncPaused=true;clearAllFilters();clearStudyArea({renderAfter:false,clearDetail:false});clearDetailPanel();
   const f=state.filters;$('search').value=f.q;for(const[id,wanted,fallback]of[['status',f.status,'all'],['station',f.station,'all'],['projectTypeFilter',f.type,'all'],['stationRadiusFilter',f.radius,'0.5'],['residentialUnitsFilter',f.units,'all'],['verifiedDateFilter',f.verified,'all'],['countyFilter',f.county,'all'],['recentNewsFilter',f.news,'all']])choose(id,wanted,fallback,warnings);
+  if(f.city!=='all')try{await window.TracksideCityView.select(f.city,{fitMap:false});guard();}catch(error){warnings.push(error.message);}
   recentlyUpdatedOnly=f.recent;driOnlyFilter.checked=f.dri;updateStationBufferRadius();if(f.corridor){const route=findRoute(f.corridor.route,f.corridor.kind);if(route)corridorSelect.value=(f.corridor.kind==='rail'?'rail:':isExistingTransitRoute(route)?'service:':'rapid:')+route.name;else warnings.push('The selected corridor is no longer available.');}
   if(selectedStation())handleStationSelection();else if(selectedCorridor())handleCorridorSelection();projectClusteringEnabled=state.cluster;updateProjectClusteringControl();
   if(state.study){studyAreaGeometry=structuredClone(state.study);if(state.study.type==='buffer')$('studyBufferMiles').value=String(state.study.radiusMeters/1609.344);drawStudyAreaGeometry();updateStudyAreaControls();}
@@ -78,14 +79,20 @@ profileButton($('stationDetail')?.querySelector('.detail-body'),'Share station',
   const [id,lat,lng]=openedStation;
   open({v:1,map:[lat,lng,15],filters:{station:id},selection:{type:'station',id}});
 });
+function corridorProfileState(corridor){
+  const settings=routeSetting(corridor),bounds=L.latLngBounds(routePointParts(corridor.route).flat());
+  if(!bounds.isValid())return null;
+  const center=bounds.getCenter(),zoom=Math.max(9,Math.min(15,map.getBoundsZoom(bounds.pad(.12))));
+  return {v:1,map:[center.lat,center.lng,zoom],filters:{corridor:settings},
+    layers:{routes:settings.kind==='rail'?[]:[settings.route]},selection:{type:'route',...settings}};
+}
 profileButton($('corridorDetail')?.querySelector('.detail-body'),'Share corridor','shareCorridorProfile',()=>{
   if(!openedCorridor)return;
-  const settings=routeSetting(openedCorridor),bounds=L.latLngBounds(routePointParts(openedCorridor.route).flat());
-  if(!bounds.isValid())return notice('This corridor has no available alignment.');
-  const center=bounds.getCenter(),zoom=Math.max(9,Math.min(15,map.getBoundsZoom(bounds.pad(.12))));
-  open({v:1,map:[center.lat,center.lng,zoom],filters:{corridor:settings},
-    layers:{routes:settings.kind==='rail'?[]:[settings.route]},selection:{type:'route',...settings}});
+  const state=corridorProfileState(openedCorridor);
+  if(state)open(state);
+  else notice('This corridor has no available alignment.');
 });
 window.addEventListener('popstate',restore);const restored=Promise.resolve(restore());
-window.TracksideMapView={open,restored};
+window.TracksideMapView={open,restored,async currentLink(){const {state}=await capture();return C.buildUrl(publicBase,state);},
+ corridorLink(route){const state=corridorProfileState({kind:'rapid',route});return state?C.buildUrl(publicBase,state):null;}};
 })();

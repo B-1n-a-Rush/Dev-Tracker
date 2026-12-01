@@ -65,6 +65,34 @@ def compact(feature_id, name, geometry):
     }
 
 
+def write_scopes(catalog, output):
+    """Derive the cross-county and unincorporated areas from the saved snapshot."""
+    counties = {row["name"]: shape(row["geometry"]) for row in catalog["counties"]}
+    cities = {row["id"]: shape(row["geometry"]) for row in catalog["cities"]}
+    united_cities = union_all(list(cities.values()))
+    membership, areas = {}, {}
+    for city_id, city in cities.items():
+        parts = {}
+        for county_name, county in counties.items():
+            part = set_precision(polygons(city.intersection(county)), PRECISION)
+            if not part.is_empty and transform(part, to_meters, interleaved=False).area >= 1:
+                parts[county_name] = part
+        membership[city_id] = list(parts)
+        if len(parts) > 1:
+            for county_name, part in parts.items():
+                key = city_id + "|" + county_name
+                areas[key] = compact(key, county_name, part)
+    for county_name, county in counties.items():
+        key = "unincorporated|" + county_name
+        area = set_precision(polygons(county.difference(united_cities)), PRECISION)
+        areas[key] = compact(key, county_name, area)
+    value = {"version": 1, "checkedOn": catalog["checkedOn"], "membership": membership, "areas": areas}
+    output.with_name("trackside-city-view-scopes.js").write_text(
+        "window.TracksideCityViewScopes=" + json.dumps(value, ensure_ascii=True, separators=(",", ":")) + ";\n",
+        encoding="utf-8",
+    )
+
+
 def collect(checked_on):
     metadata = response(CITIES, f="json")
     vintage = re.search(r"\b([A-Z][a-z]+ \d{1,2}, \d{4}) vintage", metadata.get("description", ""))
@@ -123,12 +151,19 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
     parser.add_argument("--checked-on", type=date.fromisoformat, required=True)
+    parser.add_argument("--scopes-only", action="store_true", help="Derive areas from an existing city limits snapshot")
     args = parser.parse_args()
+    if args.scopes_only:
+        raw = args.output.read_text(encoding="utf-8").strip()
+        catalog = json.loads(raw.removeprefix("window.TracksideCityLimitsData=").removesuffix(";"))
+        write_scopes(catalog, args.output)
+        return
     catalog = collect(args.checked_on)
     args.output.write_text(
         "window.TracksideCityLimitsData=" + json.dumps(catalog, ensure_ascii=True, separators=(",", ":")) + ";\n",
         encoding="utf-8",
     )
+    write_scopes(catalog, args.output)
     print(json.dumps({"vintage": catalog["vintage"], "cities": [row["name"] for row in catalog["cities"]], "bytes": args.output.stat().st_size}))
 
 

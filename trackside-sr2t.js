@@ -42,11 +42,26 @@ function loadGeography(){
  }).finally(()=>{geographyPending=null;});
  return geographyPending;
 }
-function filtered(){return V.filter(sites,filters,admin(),showRemoved,site=>siteLocation(site).summary);}
+function scopedStops(site,key=networkMeta?.fingerprint,contains=window.TracksideCityView?.includesPoint){
+ return C.mappedStops(site,key).filter(stop=>!contains||contains(stop.coordinates));
+}
+function filtered(){
+ const rows=V.filter(sites,filters,admin(),showRemoved,site=>siteLocation(site).summary);
+ return window.TracksideCityView?.active?rows.filter(site=>scopedStops(site).length):rows;
+}
 function visiblePositions(site){return C.positions({...site,profile:{...site.profile,stops:site.profile.stops.filter(s=>networkMeta&&s.network_fingerprint===networkMeta.fingerprint)}});}
 async function load(force=false){
  if(loading&&!force)return;if(loaded&&!force){render();return;}const run=++generation,wasAdmin=admin();loading=true;failed='';say('Loading SR2T inventory…');render();
- try{const rows=await api.listSR2TSites(wasAdmin,wasAdmin);if(run!==generation||wasAdmin!==admin())return;sites=rows;loaded=true;if(rows.length){const networks=await api.listLocalBusNetworks();if(run!==generation||wasAdmin!==admin())return;networkMeta=networks.find(n=>n.is_active)||null;if(idx?.network.fingerprint!==networkMeta?.fingerprint)idx=null;}say(rows.length?'Site inventory refreshed.':admin()?'SR2T inventory not loaded. Add a verified site or import the inventory when it is available.':'SR2T inventory not loaded. Verified sites will appear here when added by staff.');}
+ try{
+  const rows=await api.listSR2TSites(wasAdmin,wasAdmin);
+  if(run!==generation||wasAdmin!==admin())return;
+  const networks=rows.length?await api.listLocalBusNetworks():[];
+  if(run!==generation||wasAdmin!==admin())return;
+  sites=rows;networkMeta=networks.find(n=>n.is_active)||null;
+  if(idx?.network.fingerprint!==networkMeta?.fingerprint)idx=null;
+  loaded=true;
+  say(rows.length?'Site inventory refreshed.':admin()?'SR2T inventory not loaded. Add a verified site or import the inventory when it is available.':'SR2T inventory not loaded. Verified sites will appear here when added by staff.');
+ }
  catch(e){if(run===generation){failed=e.message;say('SR2T inventory unavailable: '+e.message,true);}}
  finally{if(run===generation){loading=false;render();}}
 }
@@ -78,7 +93,7 @@ const workspaceActions={
  filter(key,value){if(saving)return;filters={...filters,[key]:value};render();},clear(){if(saving)return;filters={search:'',status:'',jurisdiction:''};render();},
  refresh(){if(saving||!mayLeave())return;discardEditor();void loadGeography().catch(()=>{});load(true);},
  select(id){if(!mayLeave())return;requestedSite='';discardEditor();selected=id;activeSite=id;currentTab='overview';render();},tab(key){if(saving)return;currentTab=key;render();},
- show(site){const pts=visiblePositions(site);if(!pts.length){say('Select a mapped stop in Edit site, then Save to add its location.',true);return;}if(!site.is_published){say('This site is a staff draft. Its map preview is below; use Edit site → Show this site on the public SR2T map when ready.');return;}mainToggle.checked=true;activeSite=site.site_id;drawMain();map.fitBounds(L.latLngBounds(pts).pad(.7),{maxZoom:17});close();},
+ show(site){const pts=scopedStops(site).map(stop=>stop.latlng);if(!pts.length){say('Select a mapped stop in Edit site, then Save to add its location.',true);return;}if(!site.is_published){say('This site is a staff draft. Its map preview is below; use Edit site → Show this site on the public SR2T map when ready.');return;}mainToggle.checked=true;activeSite=site.site_id;drawMain();map.fitBounds(L.latLngBounds(pts).pad(.7),{maxZoom:17});close();},
  async copy(site){
   if(!site.is_published||site.removed_at){say('Publish this site before sharing its public link.',true);return;}
   const url=new URL(publicTrackerUrl);url.searchParams.set('sr2t',site.site_id);
@@ -107,7 +122,7 @@ function leaveSite(id){clearTimeout(hoverTimer);hoverTimer=setTimeout(()=>{if(ho
 function stopLabel(entry){return 'SR2T · '+entry.site.profile.name+' · Stop '+entry.stop.number;}
 function stopTooltip(entry){const count=C.mappedStops(entry.site,networkMeta?.fingerprint).length;return N('span','',entry.site.profile.name+' · Stop '+entry.stop.number+(count>1?' · '+count+' stops in this site':''));}
 function updateStopMarker(entry){const el=entry.marker.getElement();if(!el)return;el.style.setProperty('--sr2t-color',C.colors[entry.site.profile.status]||C.colors.Unknown);el.classList.toggle('is-compact',entry.view==='main'&&map.getZoom()<13);el.setAttribute('aria-label',stopLabel(entry));el.dataset.sr2tSite=entry.site.site_id;el.dataset.sr2tStop=entry.stop.stop_id||entry.stop.number;}
-function stopPopup(entry){const box=N('div','sr2t-stop-popup');box.append(N('strong','',entry.site.profile.name),N('p','','Stop '+entry.stop.number+' · '+entry.stop.stop_name));const points=C.mappedStops(entry.site,networkMeta?.fingerprint);if(points.length>1)box.append(P(points.length+' linked stops in this site'),B('Show all stops',()=>{activeSite=entry.site.site_id;highlightSite();map.fitBounds(L.latLngBounds(points.map(p=>p.latlng)).pad(.35),{maxZoom:17,padding:[35,35]});}));box.append(B('Open site profile',()=>{activeSite=entry.site.site_id;highlightSite();open(false,entry.site.site_id);}));L.DomEvent.disableClickPropagation(box);return box;}
+function stopPopup(entry){const box=N('div','sr2t-stop-popup');box.append(N('strong','',entry.site.profile.name),N('p','','Stop '+entry.stop.number+' · '+entry.stop.stop_name));const points=scopedStops(entry.site);if(points.length>1)box.append(P(points.length+' linked stops in this site'),B('Show all stops',()=>{activeSite=entry.site.site_id;highlightSite();map.fitBounds(L.latLngBounds(points.map(p=>p.latlng)).pad(.35),{maxZoom:17,padding:[35,35]});}));box.append(B('Open site profile',()=>{activeSite=entry.site.site_id;highlightSite();open(false,entry.site.site_id);}));L.DomEvent.disableClickPropagation(box);return box;}
 function stopMarker(site,stop,view){const body=N('span','sr2t-stop-icon');body.innerHTML=walkIcon;const marker=L.marker(stop.latlng,{keyboard:true,bubblingMouseEvents:false,icon:L.divIcon({className:'sr2t-stop-marker',html:body,iconSize:[44,44],iconAnchor:[22,22],popupAnchor:[0,-12],tooltipAnchor:[0,-16]})}),entry={site,stop,view,marker};
  marker.bindTooltip(()=>stopTooltip(entry),{direction:'top',className:'sr2t-stop-tooltip',opacity:1});
  marker.on('mouseover',()=>hoverSite(entry.site.site_id));marker.on('mouseout',()=>leaveSite(entry.site.site_id));
@@ -115,11 +130,12 @@ function stopMarker(site,stop,view){const body=N('span','sr2t-stop-icon');body.i
  if(view==='main')marker.bindPopup(()=>stopPopup(entry),{sr2tSiteId:site.site_id,maxWidth:270});
  marker.on('click',()=>{activeSite=entry.site.site_id;hoveredSite='';highlightSite();});return entry;
 }
+function notifyMapLayer(){window.dispatchEvent(new Event('trackside:city-layers-updated'));}
 function drawMain(){window.TracksideMapLegend?.refresh();
  map.getContainer().classList.toggle('sr2t-compact-map',map.getZoom()<13);
- if(!mainToggle.checked){mainLayer.clearLayers();mainEntries.clear();if(map.hasLayer(mainLayer))map.removeLayer(mainLayer);highlightSite();return;}
- if(!map.hasLayer(mainLayer))mainLayer.addTo(map);const wanted=new Set();for(const site of filtered().filter(s=>s.is_published&&!s.removed_at))for(const stop of C.mappedStops(site,networkMeta?.fingerprint)){const key=JSON.stringify([site.site_id,stop.stop_id||stop.number]);wanted.add(key);let entry=mainEntries.get(key);if(!entry){entry=stopMarker(site,stop,'main');mainEntries.set(key,entry);entry.marker.addTo(mainLayer);}else{const changed=entry.site.version!==site.version||entry.stop.stop_name!==stop.stop_name;entry.site=site;entry.stop=stop;entry.marker.setLatLng(stop.latlng);if(changed){entry.marker.setTooltipContent(()=>stopTooltip(entry));if(entry.marker.isPopupOpen())entry.marker.setPopupContent(stopPopup(entry));}updateStopMarker(entry);}}
- for(const[key,entry]of mainEntries)if(!wanted.has(key)){mainLayer.removeLayer(entry.marker);mainEntries.delete(key);}highlightSite();
+ if(!mainToggle.checked){mainLayer.clearLayers();mainEntries.clear();if(map.hasLayer(mainLayer))map.removeLayer(mainLayer);highlightSite();notifyMapLayer();return;}
+ if(!map.hasLayer(mainLayer))mainLayer.addTo(map);const wanted=new Set();for(const site of filtered().filter(s=>s.is_published&&!s.removed_at))for(const stop of scopedStops(site)){const key=JSON.stringify([site.site_id,stop.stop_id||stop.number]);wanted.add(key);let entry=mainEntries.get(key);if(!entry){entry=stopMarker(site,stop,'main');mainEntries.set(key,entry);entry.marker.addTo(mainLayer);}else{const changed=entry.site.version!==site.version||entry.stop.stop_name!==stop.stop_name;entry.site=site;entry.stop=stop;entry.marker.setLatLng(stop.latlng);if(changed){entry.marker.setTooltipContent(()=>stopTooltip(entry));if(entry.marker.isPopupOpen())entry.marker.setPopupContent(stopPopup(entry));}updateStopMarker(entry);}}
+ for(const[key,entry]of mainEntries)if(!wanted.has(key)){mainLayer.removeLayer(entry.marker);mainEntries.delete(key);}highlightSite();notifyMapLayer();
 }
 map.on('click',()=>{activeSite='';hoveredSite='';focusedSite='';highlightSite();});map.on('dragstart',()=>hoverSite(''));map.on('popupclose',e=>{if(e.popup.options.sr2tSiteId===activeSite){activeSite='';highlightSite();}});
 
@@ -250,17 +266,28 @@ async function publicLocations(force=false){
   if(!force&&locationsCache&&Date.now()-locationsCache.loadedAt<60000)return locationsCache.sites;
   locationsPending=(async()=>{
     const [rows,networks]=await Promise.all([api.listSR2TSites(false,false),api.listLocalBusNetworks()]);
-    const key=networks.find(network=>network.is_active)?.fingerprint;
+    const network=networks.find(network=>network.is_active);
+    const key=network?.fingerprint;
     if(rows.length&&!key)throw Error('Active stop inventory is unavailable.');
     const sites=rows.filter(site=>site.is_published&&!site.removed_at).map(site=>({
       ...site,positions:C.mappedStops(site,key).map(stop=>({lat:stop.latlng[0],lng:stop.latlng[1]}))
     }));
-    locationsCache={sites,loadedAt:Date.now()};
+    locationsCache={sites,network,loadedAt:Date.now()};
     return sites;
   })().finally(()=>{locationsPending=null;});
   return locationsPending;
 }
-window.TracksideSR2T={publicLocations,get legendState(){return {enabled:mainToggle.checked,statuses:[...new Set([...mainEntries.values()].map(e=>e.site.profile.status))],count:mainEntries.size};},open,applyMapView,get mapView(){return {search:filters.search,status:filters.status,jurisdiction:filters.jurisdiction,selected:filtered().some(s=>s.site_id===activeSite&&s.is_published&&!s.removed_at)?activeSite:''};},refresh:()=>load(true),get sites(){return sites.slice();}};
+async function citySites(contains){
+ const rows=await publicLocations();
+ const network=locationsCache.network;
+ const sites=rows.flatMap(site=>{
+  const stops=scopedStops(site,network?.fingerprint,contains);
+  return stops.length?[{...site,profile:{...site.profile,stops}}]:[];
+ });
+ return {sites,network};
+}
+function refreshCityView(){if(dialog.open)render();else if(mainToggle.checked)drawMain();}
+window.TracksideSR2T={publicLocations,citySites,refreshCityView,get mapLayerStatus(){return {loading,available:loaded&&!failed,count:mainEntries.size};},get legendState(){return {enabled:mainToggle.checked,statuses:[...new Set([...mainEntries.values()].map(e=>e.site.profile.status))],count:mainEntries.size};},open,applyMapView,get mapView(){return {search:filters.search,status:filters.status,jurisdiction:filters.jurisdiction,selected:filtered().some(s=>s.site_id===activeSite&&s.is_published&&!s.removed_at)?activeSite:''};},refresh:()=>load(true),get sites(){return sites.slice();}};
 const sharedId=new URL(location.href).searchParams.get('sr2t');if(sharedId)(window.tracksideAppReady||Promise.resolve()).then(()=>open(false,sharedId));
 })();
 

@@ -306,5 +306,35 @@
       }
     }return Math.sqrt(minSquared);
   }
-  return {text,pick,numeric,http,parcel,groupParcels,dateRange,dateLabel,schedule,constructionDates,category,infrastructure,applyAtlantaProjectPage,joinFulton,geometryDistance,arcJurisdictions,officialIdentifiers,reconcileInfrastructure,isImportedRapidTransit};
+  function prepareIntersector(area) {
+    const parts=geometryParts(area.geometry),buckets=new Map(),bucket=y=>Math.floor(y*200);
+    for(const ring of parts)for(let i=1;i<ring.length;i++){
+      const a=ring[i-1],b=ring[i];
+      for(let j=bucket(Math.min(a[1],b[1]));j<=bucket(Math.max(a[1],b[1]));j++){
+        if(!buckets.has(j))buckets.set(j,[]);
+        buckets.get(j).push([a,b]);
+      }
+    }
+    const [west,south,east,north]=area.bounds;
+    function intersects(geometry){
+      if(geometry?.type==='GeometryCollection')return geometry.geometries.some(intersects);
+      const subject=geometryParts(geometry).filter(part=>part.length);
+      if(!subject.length)return false;
+      let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+      for(const part of subject)for(const [x,y] of part){
+        x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+      }
+      if(x1<west||x0>east||y1<south||y0>north)return false;
+      if(subject.some(part=>contains(area.geometry,part[0]))||parts.some(part=>contains(geometry,part[0])))return true;
+      for(const part of subject)for(let i=1;i<part.length;i++){
+        const a=part[i-1],b=part[i];
+        for(let j=bucket(Math.max(south,Math.min(a[1],b[1])));j<=bucket(Math.min(north,Math.max(a[1],b[1])));j++){
+          if(buckets.get(j)?.some(([c,d])=>segmentsCross(a,b,c,d)))return true;
+        }
+      }
+      return false;
+    }
+    return intersects;
+  }
+  return {text,pick,numeric,http,parcel,groupParcels,dateRange,dateLabel,schedule,constructionDates,category,infrastructure,applyAtlantaProjectPage,joinFulton,geometryDistance,prepareIntersector,arcJurisdictions,officialIdentifiers,reconcileInfrastructure,isImportedRapidTransit};
 });

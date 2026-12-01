@@ -23,24 +23,41 @@ function polygonPosition(point,[outside,...holes]){
  }
  return 1;
 }
+function positionInGeometry(point,{type,coordinates}){
+ const polygons=type==='Polygon'?[coordinates]:coordinates;
+ return Math.max(0,...polygons.map(polygon=>polygonPosition(point,polygon)));
+}
 function matches(point,areas){
  return areas.flatMap(area=>{
   const [x,y]=point,[west,south,east,north]=area.bounds;
   if(x<west||x>east||y<south||y>north)return [];
-  const {type,coordinates}=area.geometry;
-  const polygons=type==='Polygon'?[coordinates]:coordinates;
-  const position=Math.max(...polygons.map(polygon=>polygonPosition(point,polygon)));
-  return position?[{name:area.name,position}]:[];
+  const position=positionInGeometry(point,area.geometry);
+  return position?[{id:area.id,name:area.name,position}]:[];
  });
 }
-function classify(point,catalog){
- if(!catalog||!Array.isArray(point)||point.length!==2||!point.every(Number.isFinite))return unverified;
+function locate(point,catalog){
+ if(!catalog||!Array.isArray(point)||point.length!==2||!point.every(Number.isFinite))return {};
  const counties=matches(point,catalog.counties);
- if(counties.length!==1||counties[0].position!==1)return unverified;
+ if(counties.length!==1||counties[0].position!==1)return {};
  const county=counties[0].name,cities=matches(point,catalog.cities);
- if(!cities.length)return 'Unincorporated '+county;
- if(cities.length!==1||cities[0].position!==1)return county+' · City limits unverified';
- return cities[0].name+' · '+county;
+ if(!cities.length)return {county,unincorporated:true};
+ if(cities.length!==1||cities[0].position!==1)return {county};
+ return {county,city:cities[0].name,cityId:cities[0].id};
+}
+function classify(point,catalog){
+ const {county,city,unincorporated}=locate(point,catalog);
+ if(!county)return unverified;
+ if(unincorporated)return 'Unincorporated '+county;
+ return city?city+' · '+county:county+' · City limits unverified';
+}
+function scopeRegions(catalog,derived,key,county){
+ const counties=county==='all'?catalog.counties.map(row=>row.name):[county];
+ if(key==='unincorporated')return counties.map(name=>derived.areas[key+'|'+name]).filter(Boolean);
+ const city=catalog.cities.find(row=>row.id===key);
+ if(!city)return [];
+ const membership=derived.membership[key]||[];
+ if(county==='all'||(membership.length===1&&membership[0]===county))return [city];
+ return derived.areas[key+'|'+county]?[derived.areas[key+'|'+county]]:[];
 }
 function siteLocations(site,mappedStops,catalog){
  const stopKey=stop=>JSON.stringify([stop.number,stop.stop_id,stop.network_fingerprint]);
@@ -51,7 +68,7 @@ function siteLocations(site,mappedStops,catalog){
 }
 
 if(typeof module==='object'&&module.exports){
- module.exports={classify,siteLocations};
+ module.exports={classify,locate,siteLocations,scopeRegions,positionInGeometry};
  return;
 }
 const checkbox=document.getElementById('layerCityLimits');
@@ -144,6 +161,6 @@ checkbox.addEventListener('change',()=>{
  void setVisible(checkbox.checked).catch(()=>{}).finally(saveVisibility);
 });
 map.on('moveend zoomend',drawLabels);
-window.TracksideCityLimits=Object.freeze({load,siteLocations,setVisible,get visible(){return map.hasLayer(cityLayer);}});
+window.TracksideCityLimits=Object.freeze({load,locate,siteLocations,scopeRegions,setVisible,get visible(){return map.hasLayer(cityLayer);}});
 if(readMapLayerPreferences().cities)void setVisible(true).catch(saveVisibility);
 })();
