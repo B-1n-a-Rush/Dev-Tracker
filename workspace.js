@@ -122,7 +122,31 @@ for(const id of ['studyAreaPanel','studyAreaButton','studyAreaDetail','hereButto
  const element=$(id);
  if(element)analysisObserver.observe(element,{attributes:true,attributeFilter:['hidden','class','style','aria-pressed']});
 }
-const originalDetail=setDetailDrawerOpen;setDetailDrawerOpen=function(open){if(open&&mode==='review')activate('explore');const r=originalDetail(open);if(open)setCollapsed(false);syncAnalysisActions();return r;};
+const originalDetail=setDetailDrawerOpen;
+let listReturn=null;
+const inProjectList=()=>mode==='explore'&&shell.classList.contains('list-mode');
+setDetailDrawerOpen=function(open){
+ if(open&&mode==='review')activate('explore');
+ const wasOpen=shell.classList.contains('detail-open');
+ if(open&&!wasOpen){
+  listReturn=inProjectList()&&selected&&$('detail').style.display==='block'
+   ?{id:selected,scrollTop:sidebar.scrollTop}:null;
+ }
+ const result=originalDetail(open);
+ if(open)setCollapsed(false);
+ else if(wasOpen&&listReturn){
+  const state=listReturn;
+  listReturn=null;
+  // Browser history can rebuild the result cards after closing the project.
+  requestAnimationFrame(()=>{
+   if(!inProjectList()||shell.classList.contains('detail-open'))return;
+   sidebar.querySelector('.project[data-id="'+CSS.escape(state.id)+'"]')?.focus({preventScroll:true});
+   sidebar.scrollTop=state.scrollTop;
+  });
+ }
+ syncAnalysisActions();
+ return result;
+};
 back.addEventListener('click',()=>{
  const tool=currentAnalysis();
  if(tool)backToAnalyze(tool);
@@ -130,7 +154,11 @@ back.addEventListener('click',()=>{
   setDetailDrawerOpen(false);
   $('browseInfrastructure')?.focus({preventScroll:true});
  }
- else if(!window.TracksideAreaNavigation?.back())setDetailDrawerOpen(false);
+ else if(!window.TracksideAreaNavigation?.back()){
+  const returningToList=inProjectList()&&listReturn;
+  setDetailDrawerOpen(false);
+  if(returningToList)syncSelectedProjectUrl(null,{replace:true});
+ }
 });
 clearAnalysis.addEventListener('click',()=>{
  if(currentAnalysis()==='here')backToAnalyze('here');

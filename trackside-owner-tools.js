@@ -404,16 +404,17 @@
         const lastSuccess = Date.parse(run.last_success_at);
         const overdue = Number.isFinite(lastSuccess) && Date.now() - lastSuccess > run.overdue_days * 86400000;
         const states = [];
-        if (run.outcome === 'failed') states.push('Last run failed');
+        if (run.outcome === 'in_progress') states.push('Review in progress');
+        else if (run.outcome === 'failed') states.push('Last run failed');
         else if (run.outcome === 'partial') states.push('Last run completed with gaps');
         if (overdue) states.push('Overdue');
         if (!states.length) states.push(run.last_success_at ? 'Up to date' : 'No successful run recorded');
         item.append(node('strong', run.name), node('span', states.join(' · ')),
-          node('small', 'Last success: ' + timestamp(run.last_success_at)),
-          node('small', 'Last recorded run: ' + timestamp(run.last_finished_at)));
+          node('small', 'Last success: ' + timestamp(run.last_success_at)));
+        if (run.outcome !== 'in_progress') item.append(node('small', 'Last recorded run: ' + timestamp(run.last_finished_at)));
         if (run.pending_news != null) item.append(node('small', run.pending + ' project changes · ' + run.pending_news + ' news matches awaiting review'));
         else if (run.pending != null) item.append(node('small', run.pending + ' project suggestions awaiting review'));
-        if (run.new_items != null) item.append(node('small', run.new_items + ' items in the last run'));
+        if (run.new_items != null) item.append(node('small', run.new_items + (run.outcome === 'in_progress' ? ' items found so far' : ' items in the last run')));
         if (run.note) item.append(node('p', run.note));
         automationList.append(item);
       }
