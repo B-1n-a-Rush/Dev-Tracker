@@ -27,3 +27,18 @@
   margin: 3px 0 0;
   text-align: left;
 }
+
+.bus-stop-popup {
+  display: grid;
+  gap: 4px;
+  min-inline-size: 145px;
+  color: var(--ink, #152c43);
+}
+.bus-stop-popup strong { font-size: 14px; }
+.bus-stop-popup .bus-stop-impact { color: #93451c; }
+.bus-stop-popup .land-link {
+  justify-self: start;
+  padding-block: 5px;
+  font-weight: 600;
+  text-decoration: underline;
+}

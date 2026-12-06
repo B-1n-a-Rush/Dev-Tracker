@@ -9,7 +9,7 @@
   function action(text,fn,cls='land-button'){const b=n('button',cls,text);b.type='button';b.addEventListener('click',fn);return b;}
   function link(text,url){const a=n('a','land-link',text);a.href=C.http(url);a.target='_blank';a.rel='noopener noreferrer';return a;}
   const panel=n('section','land-profile here-profile');panel.id='hereProfile';panel.hidden=true;panel.tabIndex=-1;panel.setAttribute('aria-labelledby','hereTitle');aside.append(panel);
-  panel.innerHTML='<div class="eyebrow">Location overview</div><h2 id="hereTitle">What’s happening here?</h2><p class="land-subtitle" id="hereLocation"></p><div class="here-controls"><label class="land-field">Look around this location<select id="hereRadius"><option value="160.9344">0.1 mile</option><option value="402.336">¼ mile</option><option value="804.672" selected>½ mile</option><option value="1609.344">1 mile</option></select></label><div class="land-actions"><button type="button" class="land-button" id="herePick">Choose another point</button><button type="button" class="land-button" id="hereRefresh">Refresh data</button></div><label class="land-check"><input type="checkbox" id="hereCompleted">Include completed infrastructure</label><label class="land-check"><input type="checkbox" id="hereLongRange">Include long-range infrastructure</label></div><p class="here-status" id="hereStatus" role="status" aria-live="polite"></p><p class="land-note">This overview uses all tracked development in the radius, independently of your active map filters. Distances are straight-line screening distances, not walking routes or confirmed construction conflicts.</p><div id="hereStats" class="here-stats"></div><div id="hereResults"></div><div class="land-actions" id="hereReturn"></div>';
+  panel.innerHTML='<h2 id="hereTitle">What’s happening here?</h2><p class="land-subtitle" id="hereLocation"></p><div class="here-controls"><label class="land-field">Look around this location<select id="hereRadius"><option value="160.9344">0.1 mile</option><option value="402.336">¼ mile</option><option value="804.672" selected>½ mile</option><option value="1609.344">1 mile</option></select></label><div class="land-actions"><button type="button" class="land-button" id="herePick">Choose another point</button><button type="button" class="land-button" id="hereRefresh">Refresh data</button></div><label class="land-check"><input type="checkbox" id="hereCompleted">Include completed infrastructure</label><label class="land-check"><input type="checkbox" id="hereLongRange">Include long-range infrastructure</label></div><p class="here-status" id="hereStatus" role="status" aria-live="polite"></p><p class="land-note">Shows all tracked development within the radius. Distances are straight-line.</p><div id="hereStats" class="here-stats"></div><div id="hereResults"></div><div class="land-actions" id="hereReturn"></div>';
   const toolbar=document.querySelector('.map-toolbar');
   const tool=action('What’s here?',()=>openAtCurrent(),'map-layers-button here-map-button');tool.id='hereButton';tool.setAttribute('aria-controls','hereProfile');tool.setAttribute('aria-label','Explore what is happening around a map location');toolbar.append(tool);
   L.DomEvent.disableClickPropagation(tool);
@@ -25,6 +25,15 @@
   function dataStations(){return (typeof railStations==='undefined'?[]:railStations).map(raw=>({raw,name:raw[0],lat:raw[1],lng:raw[2],lines:raw[3]}));}
   function cancelPick(){if(!picking)return;picking=false;map.off('click',pickPoint);map.getContainer().classList.remove('here-picking');$('herePick').textContent='Choose another point';$('herePick').setAttribute('aria-pressed','false');}
   function dismiss(){cancelPick();panel.hidden=true;overlay.clearLayers();active=null;lastResult=null;repaint=null;generation++;tool.setAttribute('aria-pressed','false');}
+  function dismissSearchPin(pin){
+    if(!pin||active?.searchPin!==pin)return;
+    dismiss();
+    setDetailDrawerOpen(false);
+  }
+  function settingsForSearchPin(pin){
+    if(!pin||active?.searchPin!==pin||!current(generation))return null;
+    return {radiusMeters:Number($('hereRadius').value),includeCompleted:$('hereCompleted').checked,includeLongRange:$('hereLongRange').checked};
+  }
   function openAtCurrent(){
     const p=typeof projects!=='undefined'&&typeof selected!=='undefined'?projects.find(p=>p.id===selected):null;
     return open({center:p||map.getCenter(),label:p?.name||'Selected map center',projectId:p?.id});
@@ -34,10 +43,15 @@
     cancelPick();generation++;repaint=null;active={...options,center};expanded=new Set();A.openContextProfile(panel);panel.hidden=false;panel.style.display='';tool.setAttribute('aria-pressed','true');panel.focus?.({preventScroll:true});
     if(typeof setPage==='function')setPage('explore');
     $('hereLocation').textContent=(options.label||'Selected location')+' · '+center.lat.toFixed(5)+', '+center.lng.toFixed(5);
+    if(options.settings){
+      $('hereRadius').value=String(options.settings.radiusMeters);
+      $('hereCompleted').checked=options.settings.includeCompleted;
+      $('hereLongRange').checked=options.settings.includeLongRange;
+    }
     const ret=$('hereReturn');ret.replaceChildren();
     if(options.projectId)ret.append(action('Return to project',()=>show(options.projectId)));
     if(options.parcelContext)ret.append(action('Return to parcel',()=>A.showParcel(options.parcelContext.group,options.parcelContext.source,center)));
-    return refresh();
+    return refresh(false,options.fitMap!==false);
   }
   function openInfrastructure(row){const center=L.geoJSON(row.geometry).getBounds().getCenter();return open({center,label:row.name});}
   function pickPoint(event){if(!picking)return;const center=event.latlng;cancelPick();open({center,label:'Selected map location'});}
@@ -128,12 +142,12 @@
     root.append(listSection('Safe Routes to Transit sites',result.sr2t,sr2tCard,loading.sr2t?'Loading published SR2T sites…':loading.sr2tError?'SR2T coverage unavailable.':'No published sites with a current linked stop in this radius.','sr2t'));
     if(loading.sr2tError)root.append(note('SR2T sites could not load: '+loading.sr2tError));
     renderParcels(root,parcels,loading.parcels);
-    const coverage=n('details','here-section');coverage.append(n('summary','','Sources, coverage & limitations'));
+    const coverage=n('details','here-section');coverage.append(n('summary','','Sources & method'));
     for(const source of A.sourceResults){const row=n('div','here-source');row.append(link(source.source.name+' ↗',source.source.viewer),note(source.ok?'Connected · dataset update '+C.dateLabel(source.sourceUpdated):source.cached?'Refresh unsuccessful · showing previous records':'Source unavailable on latest attempt'));coverage.append(row);}
     if(A.loadedAt)coverage.append(note('Latest successful infrastructure feed retrieval '+A.loadedAt.toLocaleString()+'. Retrieval is not project verification.'));
     if(result.unlocatedInfrastructure)coverage.append(note(result.unlocatedInfrastructure+' eligible infrastructure records have no usable location and are excluded from proximity counts. Area-wide work may still require coordination.'));
     if(result.unlocatedProjects)coverage.append(note(result.unlocatedProjects+' tracked development records have no usable coordinates and could not be screened.'));
-    coverage.append(note('Possible infrastructure duplicates and imported ART/BRT/LRT alignments are excluded. Uploaded route shapefiles supply rapid-transit geometry. Long-range and completed infrastructure follow the overview settings above.'),note('These feeds do not cover every agency or program. Fulton and Clayton utility capital-project feeds are not connected. Proximity is not proof of a shared construction footprint, conflict, or walking access.'));
+    coverage.append(note('Possible duplicate projects and imported copies of transit routes are excluded.'),note('Agency coverage varies. Fulton and Clayton utility projects are outside the connected feeds.'));
     if(window.TracksideDataStatusUI){const info=action('About these sources',()=>window.TracksideDataStatusUI.open('infra:arc-mtp'));coverage.append(info);}
     root.append(coverage);
   }
@@ -147,7 +161,7 @@
     if(fit)map.fitBounds(circle.getBounds(),{padding:[30,30],maxZoom:16});
   }
   let repaint=null;
-  async function refresh(force=false){
+  async function refresh(force=false,fitMap=true){
     if(!active||panel.hidden)return;
     const token=++generation,center={...active.center},context=active.parcelContext,loading={infrastructure:true,parcels:true,sr2t:true,sr2tError:''};
     let parcels=null,infraError='',sr2t=[];$('hereRefresh').disabled=true;
@@ -161,7 +175,7 @@
       else $('hereStatus').textContent=(Number($('hereRadius').value)/1609.344).toLocaleString('en-US',{maximumFractionDigits:2})+'-mile overview · '+result.projects.length+' development projects'+(unavailable?' · Infrastructure unavailable':failed.length?' · '+failed.length+' infrastructure feed(s) unavailable; counts incomplete':' · Connected infrastructure loaded')+(parcels?.failures.length?' · Parcel coverage incomplete':'');
       if(infraError)$('hereStatus').textContent+=' · '+infraError;
     }
-    repaint=()=>paint();paint(true);
+    repaint=()=>paint();paint(fitMap);
     await Promise.allSettled([
       Promise.resolve().then(()=>{if(!window.TracksideSR2T?.publicLocations)throw Error('SR2T inventory is unavailable.');return window.TracksideSR2T.publicLocations(force);}).then(result=>{sr2t=result;},error=>{loading.sr2tError=error.message;}).finally(()=>{loading.sr2t=false;paint();}),
       A.loadInfrastructure(force).catch(e=>{infraError=e.message;}).finally(()=>{loading.infrastructure=false;paint();}),
@@ -179,5 +193,5 @@
   document.addEventListener('keydown',event=>{if(event.key==='Escape'&&picking){cancelPick();setDetailDrawerOpen(true);$('hereStatus').textContent='Location selection canceled.';}});
   const projectButton=action('What’s happening here?',openAtCurrent,'detail-share');projectButton.id='hereProjectButton';document.querySelector('#detail .detail-actions').append(projectButton);
   if(typeof render==='function'){const previous=render;render=function(...args){const value=previous(...args);if(repaint)repaint();return value;};}
-  window.TracksideHere={open,openAtCurrent,openInfrastructure,dismiss,refresh,get result(){return lastResult;},get picking(){return picking;}};
+  window.TracksideHere={open,openAtCurrent,openInfrastructure,dismiss,dismissSearchPin,settingsForSearchPin,refresh,get result(){return lastResult;},get picking(){return picking;}};
 })();

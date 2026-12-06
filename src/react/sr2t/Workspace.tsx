@@ -13,7 +13,7 @@ interface Actions {
  staff(site:Site):Promise<StaffData>;location(site:Site):{summary:string;stops:string[]};routes(stop:Stop):string[];http(url?:string):string;
 }
 interface View {
- filters:{search:string;status:string;jurisdiction:string};jurisdictions:string[];data:Site[];site?:Site;
+ filters:{search:string;status:string;jurisdiction:string};jurisdictions:string[];data:Site[];site?:Site;streetViews?:ReadonlyMap<string,string>;
  selected:string;tab:string;admin:boolean;removed:boolean;loading:boolean;loaded:boolean;failed:string;busy:boolean;
  stats:[number,string][];network:{fingerprint?:string;map_name?:string;verification_status?:string}|null;
  hiddenSelection:boolean;hasSites:boolean;boundaryVintage?:string;colors:Record<string,string>;actions:Actions;
@@ -47,7 +47,16 @@ function Overview({v,site}:{v:View;site:Site}){const p=site.profile,geography=v.
  <dl>{pairs.map(([title,value])=><div key={title}><dt>{title}</dt><dd>{value||'Not provided'}</dd></div>)}</dl>
  <MapPreview v={v} site={site}/>
  <h4>Stops served</h4>{v.boundaryVintage?<Note>Jurisdictions are based on mapped stop locations and U.S. Census boundaries from {v.boundaryVintage}.</Note>:null}
- {p.stops.map((s,i)=>{const stale=s.match_status==='matched'&&s.network_fingerprint!==v.network?.fingerprint,names=v.actions.routes(s);return <div className="sr2t-review" key={`${s.number}-${i}`}><strong>Stop {s.number}</strong> <Tag text={stale?'Needs review · network changed':s.match_status==='matched'?'Linked to current stop':s.match_status==='needs_review'?'Needs review':'Unmatched'}/><Note>{s.stop_name||'Stop name pending confirmation'}</Note><Note>{geography.stops[i]}</Note>{names.length?<Note>Imported route associations: {names.join(' · ')}</Note>:null}</div>})}
+ {p.stops.map((s,i)=>{
+  const stale=s.match_status==='matched'&&s.network_fingerprint!==v.network?.fingerprint;
+  const names=v.actions.routes(s),streetView=v.streetViews?.get(s.number);
+  return <div className="sr2t-review" key={`${s.number}-${i}`}>
+   <strong>Stop {s.number}</strong> <Tag text={stale?'Needs review · network changed':s.match_status==='matched'?'Linked to current stop':s.match_status==='needs_review'?'Needs review':'Unmatched'}/>
+   <Note>{s.stop_name||'Stop name pending confirmation'}</Note><Note>{geography.stops[i]}</Note>
+   {names.length?<Note>Imported route associations: {names.join(' · ')}</Note>:null}
+   {streetView?<a className="land-link" href={streetView} target="_blank" rel="noopener noreferrer" aria-label={`Open Street View for stop ${s.number}`}>Open Street View</a>:null}
+  </div>
+ })}
  {p.public_notes?<><h4>Additional information</h4><Note>{p.public_notes}</Note></>:null}<div className="sr2t-notice">A stop match identifies a linked network stop. Planned, delivered and field-verified improvements are separate states; this profile does not certify an entire walking connection as accessible.</div>
  </>}
 function Plan({v,document:d}:{v:View;document:Document}){const [busy,setBusy]=useState(false),[error,setError]=useState(''),[fallback,setFallback]=useState('');async function open(){const viewer=window.open('about:blank','_blank');if(viewer)viewer.opener=null;setBusy(true);setError('');setFallback('');try{const url=await v.actions.plan(d);if(viewer)viewer.location.replace(url);else setFallback(url);}catch(e){viewer?.close();setError(e instanceof Error?e.message:'Plan unavailable');}finally{setBusy(false)}}return <div className="sr2t-plan-link"><Button onClick={open} disabled={busy}>{busy?'Opening PDF…':'Open PDF · '+(d.title||d.filename||'Site plan')}</Button><Note>{(d.size/1048576).toFixed(1)} MB · {d.is_public?'Available with the published site':'File access: staff only'}</Note>{error?<p role="alert">Could not open this plan: {error}</p>:null}{fallback?<a className="land-link" href={fallback} target="_blank" rel="noopener noreferrer">Open PDF ↗</a>:null}</div>}

@@ -30,6 +30,11 @@ function currentArea(){
   const corridor=corridorProfile;
   return {panel:'corridorDetail',label:corridor.name,open:()=>showCorridorOverview(corridor)};
  }
+ const bus=window.TracksideBusProjectFilter;
+ if(visible('busRouteDetail')&&bus?.route){
+  const {id,name}=bus.route;
+  return {panel:'busRouteDetail',label:name,open:()=>{if(bus.selectRoute(id))bus.showOverview();}};
+ }
  const reach=window.TracksideReach,zone=reach?.get(reach.selected);
  if(visible('reachDetail')&&zone){
   const nearby=reach.legendState.nearby;

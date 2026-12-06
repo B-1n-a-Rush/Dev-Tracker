@@ -46,27 +46,93 @@ function openPanel(){panel.hidden=false;}
 function closePanel(focus=false){if(focus)placeInput.focus({preventScroll:true});panel.hidden=true;}
 function message(text,error=false){status.textContent=text;status.classList.toggle('error',error);}
 function cancel(){generation++;controller?.abort();controller=null;busy=false;submit.disabled=false;list.removeAttribute('aria-busy');}
-function openNearby(place=selectedPlace){if(!place||!window.TracksideHere?.open)return;closePanel();marker?.closePopup();const parcelContext=place.feature?{group:[place.feature],source:place.source}:null;return window.TracksideHere.open({center:L.latLng(place.lat,place.lon),label:place.title,parcelContext});}
+function openNearby({settings,fitMap=true}={}){
+ const place=selectedPlace;
+ if(!place||!window.TracksideHere?.open)return;
+ closePanel();marker?.closePopup();
+ const parcelContext=place.feature?{group:[place.feature],source:place.source}:null;
+ return window.TracksideHere.open({center:L.latLng(place.lat,place.lon),label:place.title,parcelContext,searchPin:marker,settings,fitMap});
+}
 nearby.addEventListener('click',()=>openNearby());
-function clearPin(){nearby.hidden=true;if(parcelOutline){map.removeLayer(parcelOutline);parcelOutline=null;}if(marker){map.removeLayer(marker);marker=null;}selectedPlace=null;clear.hidden=true;message('Search pin removed. Enter another address or place.');}
+function removePinLayers(){
+ if(marker){window.TracksideHere?.dismissSearchPin?.(marker);map.removeLayer(marker);marker=null;}
+ if(parcelOutline){map.removeLayer(parcelOutline);parcelOutline=null;}
+}
+function clearPin(){
+ cancel();
+ const hadPin=!!marker;
+ removePinLayers();selectedPlace=null;nearby.hidden=true;clear.hidden=true;
+ if(hadPin){
+  message('Search pin removed. Enter another address or place.');
+  document.dispatchEvent(new Event('trackside:place-cleared'));
+ }
+}
 async function selectPlace(place){
  cancel();const token=generation;controller=new AbortController();busy=true;submit.disabled=true;
  try{
  if(place.kind==='parcel'){openPanel();message('Loading the selected parcel footprint…');place=await client.resolve(place,{signal:controller.signal});if(token!==generation)return;if(window.TracksideDataStatus){const checked=window.TracksideDataStatus.begin('parcels:'+place.sourceId);window.TracksideDataStatus.success(checked,{count:1,partial:false});}}
  else if(!Number.isFinite(place.lat)||!Number.isFinite(place.lon))throw Error('This location is unavailable. Search again.');
  if(window.TracksideWorkspacePreview?.activate('explore')===false){message('Finish or discard your current edit before opening a location.',true);return;}
+ drawPlace(place);
+ }catch(e){if(token===generation&&e.name!=='AbortError'){openPanel();message(e.message||'The selected location could not load. Search again.',true);}}finally{if(token===generation){busy=false;controller=null;submit.disabled=false;}}
+}
+function drawPlace(place,{fitMap=true,showPopup=true}={}){
  const mapButton=document.querySelector('.view-switch [data-view="map"]');if(document.querySelector('.shell')?.classList.contains('list-mode'))mapButton?.click();
- if(marker)map.removeLayer(marker);if(parcelOutline){map.removeLayer(parcelOutline);parcelOutline=null;}
- const popup=make('div','ts-place-popup'),title=make('strong','',place.title);popup.append(title);if(place.detail)popup.append(make('p','',place.detail));popup.append(make('small','',place.kind==='parcel'?'County parcel footprint · marker is inside the parcel, not a surveyed entrance.':'Supplemental place result · approximate location'));
- window.TracksideReach?.appendLookup(popup,[place.lon,place.lat],place.feature?.geometry,{always:true});
- if(window.TracksideHere?.open){const here=make('button','','What’s near this address?');here.type='button';here.addEventListener('click',()=>openNearby(place));popup.append(here);}
+ removePinLayers();
+ const nearbyLabel=place.kind==='parcel'||place.savedParcel?'What’s near this address?':'What’s near this place?';
+ const popup=make('div','ts-place-popup'),title=make('strong','',place.title);popup.append(title);if(place.detail)popup.append(make('p','',place.detail));popup.append(make('small','',place.note||(place.kind==='parcel'?'County parcel footprint · marker is inside the parcel, not a surveyed entrance.':'Supplemental place result · approximate location')));
+ if(window.TracksideHere?.open){const here=make('button','',nearbyLabel);here.type='button';here.addEventListener('click',()=>openNearby());popup.append(here);}
  if(place.kind==='parcel'&&window.TracksideLand?.showParcel){const details=make('button','','View parcel overview');details.type='button';details.addEventListener('click',()=>{marker?.closePopup();window.TracksideLand.showParcel([place.feature],place.source,L.latLng(place.lat,place.lon));});popup.append(details);}
  if(place.source?.viewer){const source=make('a','','Official parcel viewer ↗');source.href=place.source.viewer;source.target='_blank';source.rel='noopener noreferrer';popup.append(source);}
  const remove=make('button','','Remove search pin');remove.type='button';remove.addEventListener('click',clearPin);popup.append(remove);
- marker=L.marker([place.lat,place.lon],{title:place.title,alt:'Search location: '+place.title,zIndexOffset:900,bubblingMouseEvents:false,icon:L.divIcon({className:'ts-place-marker',html:'<span aria-hidden="true"></span>',iconSize:[26,34],iconAnchor:[13,34],popupAnchor:[0,-32]})}).addTo(map).bindPopup(popup,{maxWidth:290});
- selectedPlace={...place};nearby.hidden=!window.TracksideHere?.open;nearby.textContent=place.kind==='parcel'?'What’s near this address?':'What’s near this place?';clear.hidden=false;closePanel();map.invalidateSize();if(place.feature){parcelOutline=L.geoJSON(place.feature,{style:{color:'#174a83',weight:3,fillColor:'#174a83',fillOpacity:.15},interactive:false}).addTo(map);map.fitBounds(parcelOutline.getBounds(),{padding:[45,45],maxZoom:18});}else map.setView([place.lat,place.lon],17);marker.openPopup();
+ marker=L.marker([place.lat,place.lon],{title:place.title,alt:'Search location: '+place.title,zIndexOffset:900,bubblingMouseEvents:false,icon:L.divIcon({className:'ts-place-marker',html:'<span aria-hidden="true"></span>',iconSize:[26,34],iconAnchor:[13,34],popupAnchor:[0,-32]})}).addTo(map).bindPopup(popup,{maxWidth:290,autoPan:fitMap});
+ selectedPlace=place;nearby.hidden=!window.TracksideHere?.open;nearby.textContent=nearbyLabel;clear.hidden=false;closePanel();map.invalidateSize();
+ if(place.feature)parcelOutline=L.geoJSON(place.feature,{style:{color:'#174a83',weight:3,fillColor:'#174a83',fillOpacity:.15},interactive:false}).addTo(map);
+ if(fitMap){
+  if(parcelOutline)map.fitBounds(parcelOutline.getBounds(),{padding:[45,45],maxZoom:18});
+  else map.setView([place.lat,place.lon],17);
+ }
+ if(showPopup)marker.openPopup();
  document.dispatchEvent(new CustomEvent('trackside:place-selected',{detail:{title:place.title,lat:place.lat,lon:place.lon,kind:place.kind,sourceId:place.sourceId}}));
- }catch(e){if(token===generation&&e.name!=='AbortError'){openPanel();message(e.message||'The selected location could not load. Search again.',true);}}finally{if(token===generation){busy=false;controller=null;submit.disabled=false;}}
+}
+function shareSettings(){
+ const p=selectedPlace;
+ if(!p)return null;
+ const parcel=p.kind==='parcel'&&p.parcelId?{sourceId:p.sourceId,objectId:p.objectId,parcelId:p.parcelId}:p.savedParcel;
+ const nearby=window.TracksideHere?.settingsForSearchPin?.(marker);
+ return {title:p.title,center:[p.lat,p.lon],parcel,nearby};
+}
+async function restoreSharedPlace(saved){
+ cancel();
+ const token=generation;
+ let place={kind:'place',title:saved.title,lat:saved.center[0],lon:saved.center[1],note:'Shared search location · saved map pin'};
+ let warning='';
+ if(saved.parcel){
+  controller=new AbortController();busy=true;submit.disabled=true;
+  try{
+   const resolved=await client.resolve({...saved.parcel,kind:'parcel',title:saved.title},{signal:controller.signal});
+   const properties=resolved.feature.properties||resolved.feature.attributes;
+   const parcelId=String(properties?.[resolved.source.parcel]??'').trim().replace(/\s+/g,' ');
+   if(parcelId!==saved.parcel.parcelId)throw Error('Parcel ID changed.');
+   const address=String(properties?.[resolved.source.address]??'').trim();
+   place={...resolved,title:address||saved.title,detail:resolved.source.name+' parcel · '+parcelId};
+  }catch(error){
+   if(token!==generation)return 'Opening the shared address was canceled.';
+   warning='The county parcel footprint could not be verified. Showing the saved address pin.';
+   place.savedParcel=saved.parcel;
+   place.note=warning;
+  }finally{
+   if(token===generation){controller=null;busy=false;submit.disabled=false;}
+  }
+ }
+ if(token!==generation)return 'Opening the shared address was canceled.';
+ placeInput.value=place.title;renderRows([]);
+ message('Shared location opened. Search for another address or place.');
+ const reopenNearby=!!saved.nearby&&!!window.TracksideHere?.open;
+ drawPlace(place,{fitMap:false,showPopup:!reopenNearby});
+ if(reopenNearby)await openNearby({settings:saved.nearby,fitMap:false});
+ else if(saved.nearby)warning=[warning,'The nearby analysis tool is unavailable.'].filter(Boolean).join(' ');
+ return warning;
 }
 function renderRows(rows){list.replaceChildren();rows.forEach(place=>{const li=make('li'),button=make('button','ts-place-result');button.type='button';button.append(make('strong','',place.title));if(place.detail)button.append(make('span','',place.detail));button.addEventListener('click',()=>selectPlace(place));li.append(button);list.append(li);});}
 async function search(){
@@ -89,5 +155,5 @@ function find(query){
  placeInput.focus({preventScroll:true});
  return search();
 }
-window.TracksidePlaceSearch={clear:clearPin,find,syncProjectSearch,get selection(){return selectedPlace?{...selectedPlace}:null;},get mode(){return 'places';}};
+window.TracksidePlaceSearch={clear:clearPin,find,syncProjectSearch,shareSettings,restoreSharedPlace,get selection(){return selectedPlace?{...selectedPlace}:null;},get mode(){return 'places';}};
 })();

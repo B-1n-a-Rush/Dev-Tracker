@@ -38,8 +38,14 @@ function match(number,idx){const candidates=idx.byCode.get(code(number))||[];if(
 function resolved(stop,idx){const s=idx?.byId.get(stop.stop_id);return stop.match_status==='matched'&&s&&stop.network_fingerprint===idx.network.fingerprint?{...stop,stop_name:s.stop_name,coordinates:s.geometry.coordinates,stale:false}: {...stop,stale:stop.match_status==='matched'&&(!s||stop.network_fingerprint!==idx?.network.fingerprint)};}
 function positions(site){return(site.profile.stops||[]).filter(s=>s.match_status==='matched'&&Array.isArray(s.coordinates)&&s.coordinates.length===2&&s.coordinates.every(Number.isFinite)).map(s=>[s.coordinates[1],s.coordinates[0]]);}
 function mappedStops(site,fingerprint){const seen=new Set();return(site.profile.stops||[]).filter(s=>{if(!fingerprint||s.match_status!=='matched'||s.network_fingerprint!==fingerprint||!Array.isArray(s.coordinates)||s.coordinates.length!==2||!s.coordinates.every(Number.isFinite)||Math.abs(s.coordinates[0])>180||Math.abs(s.coordinates[1])>90)return false;const key=s.stop_id||s.number;if(seen.has(key))return false;seen.add(key);return true;}).map(s=>({...s,coordinates:[...s.coordinates],latlng:[s.coordinates[1],s.coordinates[0]]}));}
+function streetViewUrl(stop){
+ const [lng,lat]=stop.coordinates;
+ const url=new URL('https://www.google.com/maps/@');
+ url.search=new URLSearchParams({api:'1',map_action:'pano',viewpoint:lat+','+lng}).toString();
+ return url.href;
+}
 function summary(sites){sites=sites.filter(s=>!s.removed_at);const stops=new Set();for(const s of sites)for(const p of s.profile.stops)if(p.match_status==='matched')stops.add((p.network_key||p.network_fingerprint)+'|'+p.stop_id);return{sites:sites.length,stops:stops.size,unmapped:sites.filter(s=>!positions(s).length).length};}
 const csvCell=v=>{let s=String(v??'');if(/^[\s]*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
 function exportCSV(sites){return [['site_id','name','stop_numbers','status','phase','jurisdiction','location','improvements','source_url','source_title','start_date','finish_date','date_certainty','verified_date','public_notes'].map(csvCell).join(','),...sites.map(s=>[s.site_id,s.profile.name,s.profile.stops.map(s=>s.number).join(';'),s.profile.status,s.profile.phase,s.profile.jurisdiction,s.profile.location,s.profile.improvements.map(i=>i.type).join(';'),s.profile.source_url,s.profile.source_title,s.profile.start_date,s.profile.finish_date,s.profile.date_certainty,s.profile.verified_date,s.profile.public_notes].map(csvCell).join(','))].join('\r\n');}
-return{colors,types,states,code,numbers,http,date,normalize,parseCSV,parseImport,index,match,resolved,positions,summary,exportCSV,planMaxBytes,planPath,validatePlan,documentRecord,searchStops,selectedStop,prepareStopLinks,mappedStops};
+return{colors,types,states,code,numbers,http,date,normalize,parseCSV,parseImport,index,match,resolved,positions,summary,exportCSV,planMaxBytes,planPath,validatePlan,documentRecord,searchStops,selectedStop,prepareStopLinks,mappedStops,streetViewUrl};
 });

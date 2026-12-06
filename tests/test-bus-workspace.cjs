@@ -56,6 +56,71 @@ test('90-day starts use Atlanta dates and stay synchronized across results, map,
  assert.equal(snap(h).controls.busSchedule.value,'');
  assert.equal(snap(h).rows.length,screened);
 });
+test('Under construction now uses the infrastructure outlook throughout local bus results',async()=>{
+ const h=fixture({admin:false,now:Date.parse('2027-01-02T02:00:00Z')});
+ const [agency,confirmed]=h.rows;
+ Object.assign(agency,{sourceStatus:'Under construction',start:null,finish:null});
+ Object.assign(confirmed,{start:'2026-12-01',finish:'2027-01-01',
+  manualSchedule:{construction_start:'2026-12-01',construction_finish:'2027-01-01',start_certainty:'confirmed'}});
+ h.rows.push(
+  {...confirmed,id:'estimate',name:'Estimated only',manualSchedule:{...confirmed.manualSchedule,start_certainty:'estimated'}},
+  {...confirmed,id:'finished',name:'Finish window passed',finish:'2026-12-31',manualSchedule:{...confirmed.manualSchedule,construction_finish:'2026-12-31'}},
+  {...confirmed,id:'next',name:'Starting later',start:'2027-01-02',manualSchedule:{...confirmed.manualSchedule,construction_start:'2027-01-02',construction_finish:'2027-04-01'}},
+  {...agency,id:'paused',name:'Suspended construction',sourceStatus:'Construction suspended'}
+ );
+ dates(h);
+ const blobs=[];
+ h.ctx.URL=class extends URL{static createObjectURL(blob){blobs.push(blob);return 'blob:fixture'}static revokeObjectURL(){}};
+ await h.ctx.TracksideLocalBus.open();
+ assert(snap(h).controls.busSchedule.options.some(o=>o.value==='under-construction'&&o.textContent==='Under construction now'));
+ const screened=snap(h).rows.length,screens=h.metrics.screens;
+ await h.actions.input('busSchedule','under-construction');
+ const ids=rows=>[...new Set(Array.from(rows,r=>r.id))].sort();
+ assert.deepEqual(ids(snap(h).rows),['one','two']);
+ assert.deepEqual(ids(snap(h).timeline.rows),['one','two']);
+ assert.deepEqual(Array.from(h.ctx.TracksideLocalBus.visibleFindings,f=>f.project_id).sort(),['one','two']);
+ assert.equal(h.metrics.screens,screens);
+ await h.registry.get('busExport').fire('click');
+ const csv=await blobs[0].text();
+ assert.match(csv,/Road work one/);assert.match(csv,/Utility work two/);
+ assert.doesNotMatch(csv,/Estimated only|Finish window passed|Starting later|Suspended construction/);
+ h.actions.clear();
+ assert.equal(snap(h).controls.busSchedule.value,'');
+ assert.equal(snap(h).rows.length,screened);
+});
+test('Stop cards use unique local routes, correct Street View coordinates and persist while the map pans',async()=>{
+ const h=fixture({admin:false});
+ const [direction]=h.net.data.directions;
+ h.net.data.routes.push({line_id:'r7',line_name:'7 Second Route',line_color:'#854421'});
+ h.net.mode_overrides={r7:{mode:'local_bus',evidence:'Fixture classifies bus mode'}};
+ h.net.data.directions.push({...direction,dir_id:'inbound',dir_name:'inbound'},{...direction,dir_id:'second',line_id:'r7'});
+ h.net.data.relationships.push({record_id:'2',dir_id:'inbound',stop_id:'s1',distfeet:80},{record_id:'3',dir_id:'second',stop_id:'s1',distfeet:85});
+ h.ctx.requestAnimationFrame=fn=>fn();
+ await h.ctx.TracksideLocalBus.open();
+ await h.ctx.TracksideLocalBus.applyMapView({enabled:true,stops:true,search:'14'});
+ assert.equal(h.stopMarkers.length,2);
+ for(const marker of h.stopMarkers){
+  assert.equal(marker.options.renderer.pane,'localBusStopsPane');
+  const card=marker.popupContent();
+  assert.match(card.textContent,/Example stop Stop ID s1 Routes served: 7, 14/);
+  const view=card.children.find(e=>e.tagName==='A');
+  assert.equal(view.textContent,'Open Street View');
+  assert.equal(view.target,'_blank');
+  const url=new URL(view.href);
+  assert.equal(url.origin,'https://www.google.com');
+  assert.equal(url.searchParams.get('map_action'),'pano');
+  assert.equal(url.searchParams.get('viewpoint'),'33.75,-84.44');
+ }
+ h.view.bbox='after-pan';
+ await h.fireMap('moveend');
+ assert.equal(h.stopMarkers.length,2);
+ await h.ctx.TracksideLocalBus.applyMapView({enabled:false,stops:false});
+ await h.ctx.TracksideLocalBus.applyMapView({enabled:true,stops:true,search:'14'});
+ assert.equal(h.stopMarkers.length,3);
+ const singleRoute=fixture({admin:false});
+ await singleRoute.ctx.TracksideLocalBus.applyMapView({enabled:true,stops:true});
+ assert.match(singleRoute.stopMarkers[0].popupContent().textContent,/Route served: 14/);
+});
 test('One nearby project creates a selectable reviewable finding',async()=>{const h=fixture({admin:false});h.rows.splice(1);dates(h);await h.ctx.TracksideLocalBus.open();assert.equal(snap(h).rows.length,1);assert.equal(snap(h).windows.length,0);assert.match(snap(h).rows[0].review,/review needed/);assert.equal(snap(h).selected,'one');assert.equal(snap(h).busy,false)});
 test('Network verification is available in coverage without repeating the source name in controls',async()=>{const h=fixture({admin:false});await h.ctx.TracksideLocalBus.open();assert.match(h.registry.get('busNetworkMeta').textContent,/Source network: Test local routes/);assert.match(h.registry.get('busNetworkMeta').textContent,/Operational verification: Unverified/);assert.equal(h.registry.get('localBusLayerHelp').textContent,'1 local bus route');assert.doesNotMatch(JSON.stringify(snap(h).controls.busNetworkVersion.options),/Test local routes/);assert.equal(h.registry.has('busNetworkBanner'),false);});
 test('Different sections of one route produce the June–August combined window',async()=>{const h=fixture({admin:false});dates(h);await h.ctx.TracksideLocalBus.open();assert.equal(snap(h).windows.length,1);assert.equal(snap(h).windows[0].start,'2028-06-01');assert.equal(snap(h).windows[0].finish,'2028-08-31');assert.match(snap(h).windows[0].physical,/Different route sections/);assert(snap(h).rows.every(r=>r.combined));assert.equal(snap(h).timeline.rows.length,2)});

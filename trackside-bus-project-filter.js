@@ -1,0 +1,196 @@
+/* A development filter based on stops served by the selected local bus route. */
+(function () {
+  'use strict';
+  const proximity = window.TracksideBusProximity, api = window.tracksideSupabase;
+  const select = document.getElementById('localBusProjectFilter');
+  const status = document.getElementById('localBusProjectFilterStatus');
+  if (!proximity || !api || !select || !status) return;
+
+  const defaultNote = '¼ mile from a served stop, measured in a straight line.';
+  const overlay = L.featureGroup().addTo(map);
+  const profile = document.createElement('section');
+  profile.id = 'busRouteDetail';
+  profile.className = 'corridor-detail';
+  profile.style.display = 'none';
+  profile.setAttribute('aria-labelledby', 'busRouteDetailName');
+  profile.innerHTML = `<div class="detail-hero corridor-detail-hero">
+      <span class="tag">LOCAL BUS ROUTE</span><div class="corridor-route-mark" aria-hidden="true"></div>
+    </div><div class="detail-body">
+      <h2 id="busRouteDetailName" tabindex="-1"></h2>
+      <div class="corridor-buffer-note"><i aria-hidden="true"></i><strong>Development within ¼ mile of route stops</strong></div>
+      <div class="station-stat-grid">
+        <div class="station-stat"><strong id="busRouteProjectCount">0</strong><span>nearby projects</span></div>
+        <div class="station-stat matching"><strong id="busRouteMatchingCount">0</strong><span>match active filters</span></div>
+        <div class="station-stat"><strong id="busRouteResidentialUnits">—</strong><span>known homes in matches</span></div>
+      </div>
+      <section class="station-section"><h3>Project status</h3><div class="station-status-grid">
+        <div class="station-status planning"><strong id="busRoutePlanningCount">0</strong><span>Planning</span></div>
+        <div class="station-status construction"><strong id="busRouteConstructionCount">0</strong><span>Construction</span></div>
+        <div class="station-status complete"><strong id="busRouteCompleteCount">0</strong><span>Complete</span></div>
+      </div></section>
+      <section class="station-section"><h3>Development mix</h3><div class="station-type-mix" id="busRouteTypeMix"></div></section>
+      <section class="station-section"><p class="station-summary" id="busRouteDetailSummary"></p></section>
+      <div class="area-brief-launch">
+        <button class="area-view-button" id="busRouteConstructionImpacts" type="button">Construction impacts</button>
+      </div>
+    </div>`;
+  document.getElementById('corridorDetail').after(profile);
+  const viewButton = document.createElement('button');
+  viewButton.type = 'button';
+  viewButton.className = 'area-view-button';
+  viewButton.textContent = 'Open route overview';
+  viewButton.hidden = true;
+  select.parentElement.after(viewButton);
+
+  let networkKey = '', checkedAt = 0, loading, selectedRoute;
+  let routes = new Map();
+
+  function hideOverview() {
+    profile.style.display = 'none';
+  }
+
+  function clear() {
+    const wasOpen = profile.style.display === 'block';
+    select.value = '';
+    useRoute(null, false);
+    if (wasOpen) clearDetailPanel();
+  }
+
+  const routeColor = route => /^#?[0-9a-f]{6}$/i.test(route.color)
+    ? '#' + route.color.replace(/^#/, '') : '#174a83';
+  const routeGeometry = route => ({ type: 'GeometryCollection', geometries: route.alignments });
+
+  function useRoute(route, fit) {
+    overlay.clearLayers();
+    selectedRoute = route;
+    viewButton.hidden = !route;
+    if (!route) return;
+    const color = routeColor(route), geometry = routeGeometry(route);
+    L.geoJSON(geometry, { interactive: false, style: { color: '#fffefa', weight: 7, opacity: .97 } }).addTo(overlay);
+    L.geoJSON(geometry, { interactive: false, style: { color, weight: 4, opacity: .96 } }).addTo(overlay);
+    const bounds = overlay.getBounds();
+    if (fit && bounds.isValid()) map.fitBounds(bounds.pad(.08), { padding: [24, 24], maxZoom: 15 });
+  }
+
+  function load() {
+    if (loading) return loading;
+    if (Date.now() - checkedAt < 300000) return Promise.resolve();
+    status.textContent = 'Loading local bus routes…';
+    loading = (async () => {
+      const active = (await api.listLocalBusNetworks()).find(version => version.is_active);
+      if (!active) throw Error('No active local bus network.');
+      const key = active.fingerprint + ':' + active.updated_at;
+      if (key !== networkKey) {
+        const shared = window.TracksideLocalBus?.network;
+        const source = shared?.fingerprint === active.fingerprint ? shared : await api.getLocalBusNetwork(active.fingerprint);
+        const result = proximity.fromImportedNetwork({ ...source, ...active }, window.TRACKSIDE_BUS_MODE_REFERENCE);
+        if (!result.length) throw Error('No local bus routes with usable stop locations.');
+        routes = new Map(result.map(route => [route.id, route]));
+        const previous = selectedRoute?.id;
+        select.replaceChildren(new Option('Any local bus route', ''));
+        for (const route of routes.values()) select.add(new Option(route.name, route.id));
+        if (previous && !routes.has(previous)) clear();
+        else {
+          select.value = previous || '';
+          useRoute(routes.get(select.value), false);
+        }
+        networkKey = key;
+        if (previous) render();
+      }
+      select.disabled = false;
+      status.textContent = defaultNote;
+      checkedAt = Date.now();
+    })().catch(error => {
+      status.textContent = routes.size
+        ? 'Showing previously loaded bus routes. Reopen Filters to retry the refresh.'
+        : 'Local bus routes could not load. Reopen Filters to retry.';
+      throw error;
+    }).finally(() => { loading = null; });
+    return loading;
+  }
+
+  function distance(project) {
+    const point = proximity.projectPoint(project.lng, project.lat);
+    return proximity.nearestStop(point, selectedRoute.stops)?.distanceMeters ?? Infinity;
+  }
+
+  function nearbyProjects() {
+    return selectedRoute ? projects.filter(project => distance(project) <= proximity.radiusMeters) : [];
+  }
+
+  function updateOverview(matching) {
+    if (profile.style.display !== 'block' || !selectedRoute) return;
+    const nearby = nearbyProjects();
+    const filtered = matching || nearby.filter(project => projectMatchesActiveFilters(project));
+    const color = routeColor(selectedRoute);
+    document.getElementById('busRouteDetailName').textContent = selectedRoute.name;
+    for (const node of profile.querySelectorAll('.corridor-route-mark,.corridor-buffer-note')) node.style.setProperty('--corridor-color', color);
+    renderAreaOverview('busRoute', 'busRouteDetailSummary', nearby, filtered, defaultNote, {
+      kind: 'bus route', name: selectedRoute.name, localBus: { color, geometry: routeGeometry(selectedRoute) },
+      note: 'Distances are measured from project pins to mapped stops served by this route.'
+    });
+  }
+
+  function selectRoute(id) {
+    const route = routes.get(id);
+    if (!route) return false;
+    select.value = route.id;
+    useRoute(route, false);
+    return true;
+  }
+
+  function showOverview({ focus = true } = {}) {
+    if (!selectedRoute) return false;
+    window.TracksideLand.openContextProfile(profile);
+    profile.style.display = 'block';
+    updateProjectDetailActions();
+    updateOverview();
+    if (focus) {
+      profile.closest('aside').scrollTop = 0;
+      document.getElementById('busRouteDetailName').focus({ preventScroll: true });
+    }
+    return true;
+  }
+
+  async function openOverview(id) {
+    await load();
+    const route = routes.get(id);
+    if (!route || window.TracksideWorkspacePreview?.activate('explore') === false) return false;
+    document.querySelector('.shell.list-mode .view-switch [data-view="map"]')?.click();
+    select.value = id;
+    useRoute(route, true);
+    setDiscoveryPanel(false);
+    showOverview();
+    render();
+    return true;
+  }
+
+  select.addEventListener('change', () => {
+    const route = routes.get(select.value);
+    if (route) {
+      useRoute(route, true);
+      setDiscoveryPanel(false);
+      showOverview();
+    } else clear();
+    render();
+  });
+  viewButton.addEventListener('click', () => {
+    setDiscoveryPanel(false);
+    showOverview();
+  });
+  document.getElementById('busRouteConstructionImpacts').addEventListener('click', () => {
+    if (selectedRoute) window.TracksideLocalBus.open(false, selectedRoute.id);
+  });
+
+  window.TracksideBusProjectFilter = {
+    load, clear, hideOverview, showOverview, openOverview, updateOverview, distance, nearbyProjects, selectRoute,
+    get route() { return selectedRoute; },
+    matches(project) {
+      return !selectedRoute || distance(project) <= proximity.radiusMeters;
+    },
+    async restore(id) {
+      await load();
+      if (!selectRoute(id)) throw Error('The shared local bus route is unavailable.');
+    }
+  };
+})();

@@ -56,3 +56,22 @@ test('share links round-trip the construction outlook and corridor identity', ()
   assert.equal(restored.infrastructure.dates,'starts-next-90');
   assert.deepEqual(restored.selection,state.selection);
 });
+
+test('share links retain address pins and optional nearby controls with a public parcel reference', () => {
+  const map={v:1,map:[33.75,-84.39,15],layers:{parcels:true,stations:false}};
+  const place={title:'2424 Piedmont Rd NE',center:[33.75,-84.4],parcel:{sourceId:'fulton',objectId:42,parcelId:'A-12'}};
+  const nearby={radiusMeters:402.336,includeCompleted:true,includeLongRange:false};
+  const saved=view.decode(view.encode({...map,place:{...place,nearby,owner:'private',geometry:{type:'Polygon'}}}));
+  assert.deepEqual(saved.place,{...place,nearby});
+  assert.equal(saved.layers.parcels,true);
+  assert.equal(saved.layers.stations,false);
+  assert.deepEqual(view.decode(view.encode({...map,place})).place,place);
+  assert.equal(view.decode(view.encode(map)).place,undefined);
+});
+
+test('share links reject unsupported parcel sources, positions and nearby radii', () => {
+  const map={v:1,map:[33.75,-84.39,15]},place={title:'A place',center:[33.75,-84.4]};
+  assert.throws(()=>view.encode({...map,place:{...place,parcel:{sourceId:'unknown',objectId:42,parcelId:'A'}}}),/unsupported option/);
+  assert.throws(()=>view.encode({...map,place:{...place,center:[999,0]}}),/location/);
+  assert.throws(()=>view.encode({...map,place:{...place,nearby:{radiusMeters:1}}}),/unsupported option/);
+});

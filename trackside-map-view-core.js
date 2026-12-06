@@ -10,14 +10,36 @@ function point(v){if(!Array.isArray(v)||v.length!==2)throw Error('A map-view poi
 function ref(value){const v=object(value),id=text(v.id,40),name=text(v.name,120);if(!id&&!name)throw Error('A route reference is missing.');if(id&&!/^\d+$/.test(id))throw Error('A route ID is invalid.');return id?{id,name}:{name};}
 function refKey(r){return r.id?'id:'+r.id:'name:'+r.name;}
 function study(value){if(value==null)return null;const v=object(value);if(v.type==='buffer')return{type:'buffer',center:point(v.center),radiusMeters:number(v.radiusMeters,160.9344,16093.44)};if(v.type!=='polygon'||!Array.isArray(v.points)||v.points.length<3||v.points.length>120)throw Error('Share a study polygon with 3–120 points.');return{type:'polygon',points:v.points.map(p=>{const q=object(p);const a=point([q.lat,q.lng]);return{lat:a[0],lng:a[1]};})};}
+function place(value){
+ const v=object(value);
+ const title=text(v.title,300).trim();
+ if(!title)throw Error('The shared map location has no name.');
+ const out={title,center:point(v.center)};
+ if(v.parcel!=null){
+  const p=object(v.parcel);
+  const sourceId=choice(p.sourceId,['fulton','dekalb','clayton']);
+  const parcelId=text(p.parcelId,100).trim();
+  if(!parcelId||!Number.isSafeInteger(p.objectId)||p.objectId<0)throw Error('The shared map parcel reference is invalid.');
+  out.parcel={sourceId,objectId:p.objectId,parcelId};
+ }
+ if(v.nearby!=null){
+  const n=object(v.nearby);
+  out.nearby={radiusMeters:choice(n.radiusMeters,[160.9344,402.336,804.672,1609.344]),includeCompleted:bool(n.includeCompleted),includeLongRange:bool(n.includeLongRange)};
+ }
+ return out;
+}
 function normalize(value){const v=object(value);if(v.v!==1)throw Error('This map link uses an unsupported version.');const f=object(v.filters||{}),l=object(v.layers||{}),b=object(v.bus||{}),s=object(v.sr2t||{});if(!Array.isArray(v.map)||v.map.length!==3)throw Error('The map position is missing.');const routes=l.routes||[];if(!Array.isArray(routes)||routes.length>80)throw Error('This map view contains too many routes.');const seen=new Set(),visible=routes.map(ref).filter(r=>{const k=refKey(r);if(seen.has(k))return false;seen.add(k);return true;});
  const out={v:1,map:[...point(v.map.slice(0,2)),number(v.map[2],0,20)],workspace:choice(v.workspace,['explore','layers','analyze','coordinate'],'explore'),cluster:bool(v.cluster,true),filters:{q:text(f.q,160),status:choice(f.status,['all','Planning','Construction','Complete'],'all'),station:text(f.station,80,'all'),type:text(f.type,80,'all'),corridor:f.corridor==null?null:{kind:choice(f.corridor.kind,['rail','rapid','service'],'rapid'),route:ref(f.corridor.route)},radius:choice(f.radius,['0.25','0.5','1'],'0.5'),units:choice(f.units,['all','1-99','100-249','250-499','500-999','1000-plus','unknown'],'all'),verified:choice(f.verified,['all','30','90','365','older','unknown'],'all'),county:choice(f.county,['all','Fulton County','DeKalb County','Clayton County','Unknown'],'all'),city:typeof f.city==='string'&&/^(13\d{5}|unincorporated)$/.test(f.city)?f.city:'all',news:choice(f.news,['all','30','90'],'all'),recent:bool(f.recent),dri:bool(f.dri)},layers:{projects:bool(l.projects,true),boundaries:bool(l.boundaries,true),cities:bool(l.cities),parcels:bool(l.parcels),rail:bool(l.rail,true),stations:bool(l.stations,true),infrastructure:bool(l.infrastructure),bus:bool(l.bus),stops:bool(l.stops),sr2t:bool(l.sr2t),routes:visible},bus:{search:text(b.search,120),network:text(b.network,80)},sr2t:{search:text(s.search,120),status:choice(s.status,['','Planning','Construction','Complete','Unknown'],''),jurisdiction:text(s.jurisdiction,80)},study:study(v.study),selection:null};
+ const localBusRoute=text(f.localBusRoute,160);
+ if(localBusRoute)out.filters.localBusRoute=localBusRoute;
  const i=object(v.infrastructure||{});
  const q=text(i.search,160),dates=choice(i.dates,['','missing','start','finish','both','invalid','manual','changed','under-construction','starts-next-90'],'');
  if(q||dates)out.infrastructure={search:q,dates};
  if(out.filters.station!=='all'&&out.filters.corridor)throw Error('Choose a station or corridor, rather than conflicting geographic filters.');
- if(v.selection){const q=object(v.selection),type=choice(q.type,['project','station','route','sr2t','infrastructure','study'],'project');out.selection=type==='route'?{type,kind:choice(q.kind,['rail','rapid','service'],'rapid'),route:ref(q.route)}:type==='study'?{type}:{type,id:text(q.id,200)};if(type!=='route'&&type!=='study'&&!out.selection.id)throw Error('The selected item is missing.');}
+ if(v.selection){const q=object(v.selection),type=choice(q.type,['project','station','route','sr2t','infrastructure','study','local-bus'],'project');out.selection=type==='route'?{type,kind:choice(q.kind,['rail','rapid','service'],'rapid'),route:ref(q.route)}:type==='study'?{type}:{type,id:text(q.id,200)};if(type!=='route'&&type!=='study'&&!out.selection.id)throw Error('The selected item is missing.');}
+ if(out.selection?.type==='local-bus'&&out.selection.id!==out.filters.localBusRoute)throw Error('The bus route for this overview is missing.');
  if(out.selection?.type==='study'&&!out.study)throw Error('The selected study area is missing.');
+ if(v.place!=null)out.place=place(v.place);
  if(out.layers.stops)out.layers.bus=true;
  return out;
 }
