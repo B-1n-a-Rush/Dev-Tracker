@@ -7,7 +7,6 @@
  const streetTypes=new Set(['ST','RD','AVE','BLVD','DR','LN','CT','CIR','PKWY','HWY','PL','TER','TRL','WAY']);
  const directions=new Set(['N','S','E','W','NE','NW','SE','SW']);
  const matchToleranceM=2;
- const maxParcelDistanceM=250;
  function address(value){
   const text=String(value||'').trim();
   const parsed=text.length>=3&&text.length<=160?P.parse(text):null;
@@ -34,29 +33,30 @@
   }
   return outer;
  }
- function nearParcel(geometry,point){
-  const outer=rings(geometry);
-  if(!outer.length)return false;
-  if(P.contains(geometry,point))return true;
-  return outer.some(ring=>ring.slice(1).some((b,i)=>C.project(point,ring[i],b).distance<=maxParcelDistanceM));
- }
  function linkedParcel(project,point){
-  const matches=(project.parcels||[]).map(parcel=>parcel.geometry?.geometry||parcel.geometry)
-   .filter(geometry=>rings(geometry).length&&P.contains(geometry,point));
+  const geometries=(project.parcels||[]).map(parcel=>parcel.geometry?.geometry||parcel.geometry)
+   .filter(geometry=>rings(geometry).length);
+  if(!geometries.length)return undefined;
+  const matches=geometries.filter(geometry=>P.contains(geometry,point));
   return matches.length===1?matches[0]:null;
  }
  function create(client=P.createClient({timeout:6000})){
   const pending=new WeakMap();
   async function find(project,point){
+   // Linked footprints are what the project map highlights. If the pin disagrees
+   // with those footprints, keep the case unresolved until the record is corrected.
+   const linked=linkedParcel(project,point);
+   if(linked!==undefined)return linked;
    const value=[project.location,project.name].find(value=>address(value));
-   if(!value)return linkedParcel(project,point);
+   if(!value)return null;
    const desired=address(value);
    const result=await client.search(value);
    if(result.limited)return null;
    const matches=result.rows.filter(row=>sameAddress(desired,address(row.title)));
-   if(matches.length!==1)return matches.length===0&&!result.failures.length?linkedParcel(project,point):null;
+   if(matches.length!==1)return null;
    const parcel=await client.resolve(matches[0]);
-   return nearParcel(parcel.feature.geometry,point)?parcel.feature.geometry:null;
+   const geometry=parcel.feature.geometry;
+   return rings(geometry).length&&P.contains(geometry,point)?geometry:null;
   }
   return {
    forProject(project,point){

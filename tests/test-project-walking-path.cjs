@@ -116,19 +116,26 @@ test('A large parcel uses the mapped frontage, with no connector across a street
  assert.deepEqual(near.trace.coordinates[0],[.001,0]);
  assert.equal(C.busStopAssessment(graph,pin,farSide,{frontageStarts:starts}).state,'project-gap');
 });
-test('Parcel frontage uses the verified address ahead of a conflicting linked footprint',async()=>{
+test('An address match must contain the project pin before its frontage can be used',async()=>{
  let queries=0;
- const pin=[.0024,-.001],linked={type:'Polygon',coordinates:[[[.0021,-.002],[.003,-.002],[.003,0],[.0021,0],[.0021,-.002]]]};
- const project={location:'',name:'1060 Donald Hollowell Pkwy',parcels:[{geometry:linked}]};
+ const onsite=[.001,-.001],acrossStreet=[.001,.00015],project={location:'',name:'1060 Donald Hollowell Pkwy'};
  const row={title:'1060 Donald Lee Hollowell Pkwy NW'};
  const client={
   async search(){queries++;return {rows:[row],failures:[]};},
   async resolve(place){assert.equal(place,row);return {feature:{geometry:frontageParcel}};}
  };
  const lookup=F.create(client);
- assert.deepEqual(await Promise.all([lookup.forProject(project,pin),lookup.forProject(project,pin)]),[frontageParcel,frontageParcel]);
+ assert.deepEqual(await Promise.all([lookup.forProject(project,onsite),lookup.forProject(project,onsite)]),[frontageParcel,frontageParcel]);
  assert.equal(queries,1);
- assert.equal(await lookup.forProject(project,[.04,-.001]),null);
+ assert.equal(await lookup.forProject(project,acrossStreet),null);
  const ambiguous=F.create({...client,async search(){return {rows:[row,{title:'1060 Donald Lee Hollowell Pkwy SW'}],failures:[]};}});
- assert.equal(await ambiguous.forProject(project,pin),null);
+ assert.equal(await ambiguous.forProject(project,onsite),null);
+});
+test('A frontage lookup stays on the parcel outlined on the project map',async()=>{
+ const north={type:'Polygon',coordinates:[[[0,.00015],[.002,.00015],[.002,.002],[0,.002],[0,.00015]]]};
+ const lookup=F.create({async search(){assert.fail('An existing mapped parcel needs no address lookup');}});
+ const project={name:'1060 Donald Hollowell Pkwy',parcels:[{geometry:north}]};
+ assert.deepEqual(await lookup.forProject(project,[.001,.001]),north);
+ assert.equal(await lookup.forProject(project,[.001,-.001]),null);
+ assert.deepEqual(await lookup.forProject({...project,parcels:[{geometry:frontageParcel}]},[.001,-.001]),frontageParcel);
 });
