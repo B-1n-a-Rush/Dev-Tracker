@@ -90,8 +90,44 @@ function renderCoverage(summary,totals,openProject){
   summary.append(element('span','District-wide figures are reported separately.'),plans);
  }
 }
+const overviewBriefs=new WeakMap();
+function renderBriefLauncher(prefix,summary,model,openBrief){
+ const overview=prefix==='busRoute'||prefix==='corridor'?$(prefix+'Detail'):null;
+ const existing=overview&&overviewBriefs.get(overview);
+ if(existing){
+  existing.launch.hidden=!model.brief;
+  existing.open=()=>openBrief(model);
+  return;
+ }
+ let bar;
+ if(!overview){
+  bar=summary.parentElement.querySelector('.area-brief-launch');
+  if(!bar){bar=element('div',undefined,'area-brief-launch');summary.after(bar);}
+  bar.replaceChildren();
+ }
+ if(!model.brief)return;
+
+ const entry={open:()=>openBrief(model)};
+ const launch=button('Open '+model.brief.kind+' brief',async()=>{
+  launch.disabled=true;
+  const label=launch.textContent;
+  launch.textContent='Preparing brief…';
+  bar.querySelector('.area-brief-context[role="alert"]')?.remove();
+  try{await entry.open();}catch(error){
+   const message=element('p','Could not prepare this brief. Refresh the tracker and try again.','area-brief-context');
+   message.setAttribute('role','alert');
+   bar.append(message);
+  }finally{launch.disabled=false;launch.textContent=label;}
+ });
+ launch.setAttribute('aria-haspopup','dialog');
+ if(overview){
+  bar=window.TracksideOverviewActions.add(overview,'brief',launch);
+  entry.launch=launch;
+  overviewBriefs.set(overview,entry);
+ }else bar.append(launch);
+}
 function render(prefix,model,openProject,openBrief){
- const {totals,nearby,scope,brief}=model;
+ const {totals,nearby,scope}=model;
  $(prefix+'ProjectCount').textContent=number(nearby);
  $(prefix+'MatchingCount').textContent=number(totals.rows.length);
  $(prefix+'ResidentialUnits').textContent=totals.known?number(totals.units):'—';
@@ -100,24 +136,7 @@ function render(prefix,model,openProject,openBrief){
  renderStatus(prefix,totals,openProject);
  const summary=$(model.summaryId);
  renderCoverage(summary,totals,openProject);
- let bar=summary.parentElement.querySelector('.area-brief-launch');
- if(!bar){bar=element('div',undefined,'area-brief-launch');summary.after(bar);}
- bar.replaceChildren();
- if(brief){
-  const launch=button('Open '+brief.kind+' brief',async()=>{
-   launch.disabled=true;
-   const label=launch.textContent;
-   launch.textContent='Preparing brief…';
-   try{await openBrief(model);}catch(error){
-    const message=element('p','Could not prepare this brief. Refresh the tracker and try again.','area-brief-context');
-    message.setAttribute('role','alert');
-    bar.querySelector('[role="alert"]')?.remove();
-    bar.append(message);
-   }finally{launch.disabled=false;launch.textContent=label;}
-  });
-  launch.setAttribute('aria-haspopup','dialog');
-  bar.append(launch);
- }
+ renderBriefLauncher(prefix,summary,model,openBrief);
  if(scope)summary.append(element('span',scope));
 }
 function printRows(totals){

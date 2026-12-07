@@ -89,6 +89,7 @@ function restore(){let state;try{state=C.readUrl(location.href);}catch(e){notice
 function profileButton(host,label,id,openProfile){
   const control=N('button','detail-share',label);
   control.id=id;control.type='button';control.addEventListener('click',openProfile);host?.append(control);
+  return control;
 }
 let openedStation,openedCorridor;
 const previousStation=showStationOverview;
@@ -107,12 +108,14 @@ function corridorProfileState(corridor){
   return {v:1,map:[center.lat,center.lng,zoom],filters:{corridor:settings},
     layers:{routes:settings.kind==='rail'?[]:[settings.route]},selection:{type:'route',...settings}};
 }
-profileButton($('corridorDetail')?.querySelector('.detail-body'),'Share corridor','shareCorridorProfile',()=>{
+const shareCorridor=profileButton(null,'Share corridor','shareCorridorProfile',()=>{
   if(!openedCorridor)return;
   const state=corridorProfileState(openedCorridor);
   if(state)open(state);
   else notice('This corridor has no available alignment.');
 });
+const corridorProfile=$('corridorDetail');
+if(corridorProfile)window.TracksideOverviewActions.add(corridorProfile,'share',shareCorridor);
 window.addEventListener('popstate',restore);
 const restored=document.readyState==='loading'
  ?new Promise(resolve=>document.addEventListener('DOMContentLoaded',()=>resolve(restore()),{once:true}))

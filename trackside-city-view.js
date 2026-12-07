@@ -15,20 +15,20 @@ const create=(tag,label,classes)=>{
 const card=create('section','','city-view-card'),title=create('h2','City view'),caption=create('p','','land-note');
 card.hidden=true;
 card.setAttribute('aria-label','City view');
-const actions=create('div','','land-actions'),report=create('p','','land-message');
+const report=create('p','','land-message');
+caption.setAttribute('data-overview-subtitle','');
 const layers=create('fieldset','','city-view-layers'),legend=create('legend','Layers in this view');
 layers.append(legend);
 report.setAttribute('role','status');
-card.append(title,caption,layers,actions,report);
+card.append(title,caption,report,layers);
 $('projectSidebar').querySelector('.intro').after(card);
 let catalog,derived,derivedRequest,scope=null,revision=0,busy=false,originalLayers=null;
 function say(message){feedback.textContent=message;feedback.hidden=!message;}
-function button(label,action){
- const control=create('button',label,'land-button');
+function button(key,label,action){
+ const control=create('button',label);
  control.type='button';
  control.addEventListener('click',action);
- actions.append(control);
- return control;
+ window.TracksideOverviewActions.add(card,key,control);
 }
 function setLayer(input,checked){
  if(input.checked===checked)return;
@@ -66,11 +66,11 @@ function refreshLayerControls(){
  }
 }
 window.addEventListener('trackside:city-layers-updated',refreshLayerControls);
-button('Fit city view',fit);
-button('Share city view',()=>window.TracksideMapView?.open());
-button('SR2T stops CSV',()=>void run('Preparing SR2T stop data…',current=>exportStops(current,'csv')));
-button('SR2T stops shapefile',()=>void run('Preparing SR2T stop data…',current=>exportStops(current,'shp')));
-button('Open city brief',()=>void run('Preparing the city brief…',brief));
+button('brief','Open brief',()=>void run('Preparing the city brief…',brief));
+button('share','Share city view',()=>window.TracksideMapView?.open());
+button('fit-city','Fit city view',fit);
+button('stops-csv','SR2T stops CSV',()=>void run('Preparing SR2T stop data…',current=>exportStops(current,'csv')));
+button('stops-shapefile','SR2T stops shapefile',()=>void run('Preparing SR2T stop data…',current=>exportStops(current,'shp')));
 function prepare(){
  if(catalog)return Promise.resolve(catalog);
  return limits.load().then(data=>{
@@ -193,12 +193,13 @@ async function select(value,{fitMap=true}={}){
 async function run(message,work){
  if(!scope||busy)return;
  const current=scope;
+ const controls=card.querySelectorAll('.overview-action');
  busy=true;
- for(const control of actions.querySelectorAll('button'))control.disabled=true;
+ for(const control of controls)control.disabled=true;
  report.textContent=message;
  try{await work(current);if(current===scope)report.textContent='';}
  catch(error){if(current===scope)report.textContent=error.message;}
- finally{busy=false;for(const control of actions.querySelectorAll('button'))control.disabled=false;}
+ finally{busy=false;for(const control of controls)control.disabled=false;}
 }
 function requireCurrent(current){
  if(current!==scope)throw Error('The city selection changed. Start again with the current view.');

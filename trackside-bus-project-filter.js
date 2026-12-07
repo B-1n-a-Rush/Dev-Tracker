@@ -17,7 +17,7 @@
       <span class="tag">LOCAL BUS ROUTE</span><div class="corridor-route-mark" aria-hidden="true"></div>
     </div><div class="detail-body">
       <h2 id="busRouteDetailName" tabindex="-1"></h2>
-      <div class="corridor-buffer-note"><i aria-hidden="true"></i><strong>Development within ¼ mile of route stops</strong></div>
+      <div class="corridor-buffer-note" data-overview-subtitle><i aria-hidden="true"></i><strong>Development within ¼ mile of route stops</strong></div>
       <div class="station-stat-grid">
         <div class="station-stat"><strong id="busRouteProjectCount">0</strong><span>nearby projects</span></div>
         <div class="station-stat matching"><strong id="busRouteMatchingCount">0</strong><span>match active filters</span></div>
@@ -30,11 +30,19 @@
       </div></section>
       <section class="station-section"><h3>Development mix</h3><div class="station-type-mix" id="busRouteTypeMix"></div></section>
       <section class="station-section"><p class="station-summary" id="busRouteDetailSummary"></p></section>
-      <div class="area-brief-launch">
-        <button class="area-view-button" id="busRouteFollow" type="button">Follow this route</button>
-        <button class="area-view-button" id="busRouteConstructionImpacts" type="button">Construction impacts</button>
-      </div>
     </div>`;
+  const actions = window.TracksideOverviewActions;
+  const followButton = document.createElement('button');
+  followButton.type = 'button';
+  followButton.id = 'busRouteFollow';
+  followButton.textContent = 'Follow this route';
+  actions.add(profile, 'follow', followButton);
+
+  const impactsButton = document.createElement('button');
+  impactsButton.type = 'button';
+  impactsButton.id = 'busRouteConstructionImpacts';
+  impactsButton.textContent = 'Construction impacts';
+  actions.add(profile, 'construction', impactsButton);
   document.getElementById('corridorDetail').after(profile);
   const viewButton = document.createElement('button');
   viewButton.type = 'button';
@@ -119,7 +127,6 @@
     return selectedRoute ? projects.filter(project => distance(project) <= proximity.radiusMeters) : [];
   }
 
-  const followButton=document.getElementById('busRouteFollow');
   function paintFollow(){
     const following=!!selectedRoute&&!!window.TracksideDigest?.hasBusWatch(selectedRoute.id);
     followButton.textContent=following?'Following':'Follow this route';
@@ -193,7 +200,7 @@
     setDiscoveryPanel(false);
     showOverview();
   });
-  document.getElementById('busRouteConstructionImpacts').addEventListener('click', () => {
+  impactsButton.addEventListener('click', () => {
     if (selectedRoute) window.TracksideLocalBus.open(false, selectedRoute.id);
   });
 

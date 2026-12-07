@@ -19,8 +19,14 @@ function context(id,text,target,quick=false){
   const description=N('p','','See new and changed development projects nearby in Following.');
   description.id=id+'FollowHelp';
   button.setAttribute('aria-describedby',description.id);
-  group.append(button,description);
-  host?.append(group);
+  if(id==='corridorDetail'&&host){
+   const row=window.TracksideOverviewActions.add(host,'follow',button);
+   description.className='overview-actions-note';
+   row.append(description);
+  }else{
+   group.append(button,description);
+   host?.append(group);
+  }
  }else host?.append(button);
  return button;
 }

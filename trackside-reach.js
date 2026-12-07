@@ -290,16 +290,13 @@
     const mark=element('div','reach-zone-mark');
     mark.setAttribute('aria-hidden','true');
     hero.append(element('span','tag','MARTA REACH'),mark);
-    const main=element('div','detail-body'),actions=element('div','reach-actions');
+    const main=element('div','detail-body');
     const include=element('input');include.type='checkbox';
     const band=element('label','reach-band');
     band.append(include,document.createTextNode('Include nearby projects in this watch'));
-    const brief=button('Open printable brief',()=>printBrief(model));
-    brief.setAttribute('aria-haspopup','dialog');
-    actions.append(button('Show zone on map',()=>focusZone(zone,true)),brief,
-      button('Follow this Reach zone',()=>{
-        window.TracksideDigest.open({type:'reach',key:zone.id,includeBoundary:include.checked,name:'Reach '+zone.id+' · '+name(zone)},{quick:true});
-      }),band);
+    const follow=button('Follow this Reach zone',()=>{
+      window.TracksideDigest.open({type:'reach',key:zone.id,includeBoundary:include.checked,name:'Reach '+zone.id+' · '+name(zone)},{quick:true});
+    });
     const metrics=element('div','station-stat-grid');
     metrics.append(metric(count(groups.inside.length),'projects inside zone'),
       metric(count(groups.near.length),'nearby projects',true),
@@ -331,10 +328,15 @@
     paintSR2T(sites,model);
     const source=section('Sources',link('Official service and zone profiles',S.source),
       element('p','reach-note','Boundaries: '+data.source.filename+' · imported '+data.source.imported_on+' · effective date unavailable. Service and transfer sources checked '+S.checked+'.'));
-    main.append(element('div','eyebrow','Zone overview'),title,
-      element('div','location','Curb-to-curb service · '+S.hours),
-      metrics,actions,section('Project status inside the zone',statuses),section('Development mix inside the zone',mix),
+    const subtitle=element('div','location','Curb-to-curb service · '+S.hours);
+    subtitle.setAttribute('data-overview-subtitle','');
+    main.append(element('div','eyebrow','Zone overview'),title,subtitle,
+      metrics,section('Project status inside the zone',statuses),section('Development mix inside the zone',mix),
       development,connections,section('Safe Routes to Transit',sites),source);
+    const actions=window.TracksideOverviewActions;
+    actions.add(main,'brief',button('Open brief',()=>printBrief(model)));
+    actions.add(main,'follow',follow,band);
+    actions.add(main,'show-zone',button('Show zone on map',()=>focusZone(zone,true)));
     panel.replaceChildren(hero,main);
     window.TracksideAreaViews.renderStatus('reach',totals,openProject);
     window.TracksideAreaViews.renderCoverage(coverage,totals,openProject);
