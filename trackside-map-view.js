@@ -86,17 +86,19 @@ async function apply(state){
 }
 function requestApply(state){if(applying){pendingState=state;return;}return apply(state).finally(()=>{if(pendingState){const next=pendingState;pendingState=null;requestApply(next);}});}
 function restore(){let state;try{state=C.readUrl(location.href);}catch(e){notice(e.message);return;}if(!state)return;if(document.querySelector('dialog[open],.modal.open')){notice('Close your current tool, then reload to open this shared map view.');return;}return requestApply(state);}
-function profileButton(host,label,id,openProfile){
-  const control=N('button','detail-share',label);
-  control.id=id;control.type='button';control.addEventListener('click',openProfile);host?.append(control);
-  return control;
+function profileButton(profileId,label,id,openProfile){
+  const profile=$(profileId);
+  if(!profile)return;
+  const control=N('button','',label);
+  control.id=id;control.type='button';control.addEventListener('click',openProfile);
+  window.TracksideOverviewActions.add(profile,'share',control);
 }
 let openedStation,openedCorridor;
 const previousStation=showStationOverview;
 showStationOverview=function (station,...args){openedStation=station;return previousStation.call(this,station,...args);};
 const previousCorridor=showCorridorOverview;
 showCorridorOverview=function (corridor,...args){openedCorridor=corridor;return previousCorridor.call(this,corridor,...args);};
-profileButton($('stationDetail')?.querySelector('.detail-body'),'Share station','shareStationProfile',()=>{
+profileButton('stationDetail','Share station','shareStationProfile',()=>{
   if(!openedStation)return;
   const [id,lat,lng]=openedStation;
   open({v:1,map:[lat,lng,15],filters:{station:id},selection:{type:'station',id}});
@@ -108,14 +110,12 @@ function corridorProfileState(corridor){
   return {v:1,map:[center.lat,center.lng,zoom],filters:{corridor:settings},
     layers:{routes:settings.kind==='rail'?[]:[settings.route]},selection:{type:'route',...settings}};
 }
-const shareCorridor=profileButton(null,'Share corridor','shareCorridorProfile',()=>{
+profileButton('corridorDetail','Share corridor','shareCorridorProfile',()=>{
   if(!openedCorridor)return;
   const state=corridorProfileState(openedCorridor);
   if(state)open(state);
   else notice('This corridor has no available alignment.');
 });
-const corridorProfile=$('corridorDetail');
-if(corridorProfile)window.TracksideOverviewActions.add(corridorProfile,'share',shareCorridor);
 window.addEventListener('popstate',restore);
 const restored=document.readyState==='loading'
  ?new Promise(resolve=>document.addEventListener('DOMContentLoaded',()=>resolve(restore()),{once:true}))

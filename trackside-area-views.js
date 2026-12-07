@@ -92,7 +92,8 @@ function renderCoverage(summary,totals,openProject){
 }
 const overviewBriefs=new WeakMap();
 function renderBriefLauncher(prefix,summary,model,openBrief){
- const overview=prefix==='busRoute'||prefix==='corridor'?$(prefix+'Detail'):null;
+ const profile=$(prefix+'Detail');
+ const overview=profile?.querySelector('[data-overview-subtitle]')?profile:null;
  const existing=overview&&overviewBriefs.get(overview);
  if(existing){
   existing.launch.hidden=!model.brief;

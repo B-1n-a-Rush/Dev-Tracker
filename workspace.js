@@ -182,7 +182,7 @@ const resizeObserver=new ResizeObserver(()=>requestAnimationFrame(()=>map.invali
 
 // Embed the existing walking calculation UI as an analysis workspace, without a modal backdrop.
 const walking=$('walkingAccessDialog');if(walking){walking.classList.add('ws-walking');main.append(walking);const actions=walking.querySelector('.walk-actions');actions.classList.add('ws-walk-actions');walking.querySelector('.walk-side').append(actions);new ResizeObserver(()=>window.dispatchEvent(new Event('resize'))).observe($('walkMap'));walking.showModal=function(){if(!activate('analyze'))return;currentDock=walking;shell.classList.add('ws-walking-open');walking.setAttribute('open','');};walking.addEventListener('close',()=>{shell.classList.remove('ws-walking-open');if(currentDock===walking)currentDock=null;resizeMaps();if(mode==='analyze'&&(walking.contains(document.activeElement)||document.activeElement===document.body))$('walkingAccessButton')?.focus({preventScroll:true});});}
-if(walking){const walkBack=$('walkClose');walkBack.textContent='Back to Analyze';walkBack.setAttribute('aria-label',walkBack.textContent);}
+if(walking){const walkBack=$('walkClose');walkBack.classList.add('ws-back');walkBack.textContent='Back to Analyze';walkBack.setAttribute('aria-label',walkBack.textContent);}
 if(walking&&$('walkLegend')){const key=make('details','ws-walk-map-key');key.append(make('summary','','Estimated walking time'),$('walkLegend'));key.open=!phoneQuery.matches;phoneQuery.addEventListener('change',e=>{if(e.matches)key.open=false;});$('walkMap').append(key);walking.querySelector('.walk-legend-title').hidden=true;}
 
 // The coordination watchlist keeps its original standalone modal, timeline and close guards.

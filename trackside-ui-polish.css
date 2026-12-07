@@ -13,7 +13,7 @@
     min-height: 35px;
     gap: 8px;
   }
-  .workspace-preview .ws-panel-head button {
+  .workspace-preview .ws-panel-head button, .workspace-preview .walk-head > .ws-back {
     min-height: 30px;
     flex-shrink: 0;
     white-space: nowrap;
@@ -36,8 +36,8 @@
   }
   .project-react-body .detail-route-access-item { min-width: 0; }
   .walk-head > div, .walk-compare-header > div { min-width: 0; }
-  .walk-head > #walkClose, .walk-compare-header > button { flex: 0 0 auto; }
-  .walk-head > #walkClose {
+  .walk-head > #walkClose:not(.ws-back), .walk-compare-header > button { flex: 0 0 auto; }
+  .walk-head > #walkClose:not(.ws-back) {
     align-self: start;
     display: grid;
     place-items: center;

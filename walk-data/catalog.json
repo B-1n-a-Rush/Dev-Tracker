@@ -1599,6 +1599,111 @@
       "sha256": "56f569054e4ae5281b641a995605752d19e1686f0cf0d780a3fae1a8ab7c9a2a",
       "source_way_count": 1024,
       "data_status": "available"
+    },
+    {
+      "id": "rapid-a-carver",
+      "name": "Carver",
+      "center": [
+        -84.388243,
+        33.722287
+      ],
+      "radius_m": 1400,
+      "file": "walk-data/rapid-a-carver.json",
+      "retrieved_at": "2026-10-28T22:15:47.943Z",
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "sha256": "bd9ed1b524246f25ee6504eda87860ab3c4fc5bd7b3e215c6e2748d2d783f11e",
+      "source_way_count": 1843,
+      "data_status": "available"
+    },
+    {
+      "id": "rapid-a-peoplestown",
+      "name": "Peoplestown",
+      "center": [
+        -84.3880435,
+        33.726391
+      ],
+      "radius_m": 1400,
+      "file": "walk-data/rapid-a-peoplestown.json",
+      "retrieved_at": "2026-10-28T22:15:47.943Z",
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "sha256": "1d67f1cf7da13c8353c76c48072fa38707cad1a5b76cc4e3f9d415a5a94c7319",
+      "source_way_count": 2237,
+      "data_status": "available"
+    },
+    {
+      "id": "rapid-a-ormond",
+      "name": "Ormond Street",
+      "center": [
+        -84.387949,
+        33.7317515
+      ],
+      "radius_m": 1400,
+      "file": "walk-data/rapid-a-ormond.json",
+      "retrieved_at": "2026-10-28T22:15:47.943Z",
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "sha256": "c64d2048dba9220bc0c377a73e701c1b75dc9390606ecc9427cec1bb0314753b",
+      "source_way_count": 2407,
+      "data_status": "available"
+    },
+    {
+      "id": "rapid-a-summerhill",
+      "name": "Summerhill",
+      "center": [
+        -84.38788650000001,
+        33.736992
+      ],
+      "radius_m": 1400,
+      "file": "walk-data/rapid-a-summerhill.json",
+      "retrieved_at": "2026-10-28T22:15:47.943Z",
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "sha256": "12b8b0ceaf88e15a3e4af3a180217cb2c7823bbc593022682a26d0f5b3a09252",
+      "source_way_count": 2850,
+      "data_status": "available"
+    },
+    {
+      "id": "rapid-a-convocation",
+      "name": "Convocation Center",
+      "center": [
+        -84.387825,
+        33.7415065
+      ],
+      "radius_m": 1400,
+      "file": "walk-data/rapid-a-convocation.json",
+      "retrieved_at": "2026-10-28T22:15:47.943Z",
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "sha256": "51fde9d4e2895ce984e192ea26accd6e71546d689d23de626a7248153188625b",
+      "source_way_count": 3425,
+      "data_status": "available"
+    },
+    {
+      "id": "rapid-a-city-hall",
+      "name": "City Hall and Fulton Government Center",
+      "center": [
+        -84.38990050000001,
+        33.750037
+      ],
+      "radius_m": 1400,
+      "file": "walk-data/rapid-a-city-hall.json",
+      "retrieved_at": "2026-10-28T22:15:47.943Z",
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "sha256": "c3a5cddd1d3fb7a7a1c33875e4c242f943cdc5353a75ecefb4c023931d8098ce",
+      "source_way_count": 4104,
+      "data_status": "available"
+    },
+    {
+      "id": "rapid-a-south-downtown",
+      "name": "South Downtown",
+      "center": [
+        -84.394084,
+        33.751442
+      ],
+      "radius_m": 1400,
+      "file": "walk-data/rapid-a-south-downtown.json",
+      "retrieved_at": "2026-10-28T22:15:47.943Z",
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "sha256": "8a938102f10ff3e7b774a5039b42e0a03cad198331eb7ede4503c71b05725795",
+      "source_way_count": 4204,
+      "data_status": "available"
     }
   ],
   "source_extract": {

@@ -303,7 +303,7 @@ function renderCorridorSummary(){
  for(const source of D.routeDateSources(s))target.append(link(source.label+' ↗',source.url));
  if(s.source_url)target.append(link('Schedule source · checked '+(s.checked_at?LCore.dateLabel(s.checked_at):'not researched'),s.source_url));if(s.notes)target.append(P(s.notes));if(liveError)target.append(P(liveError));
 }
-const corridorSummary=N('section','coord-corridor-schedule');corridorSummary.id='corridorConstructionSchedule';$('corridorDetail').append(corridorSummary);
+const corridorSummary=N('section','station-section');corridorSummary.id='corridorConstructionSchedule';$('corridorDetail').querySelector('.detail-body').append(corridorSummary);
 const originalCorridor=showCorridorOverview;showCorridorOverview=function(...args){const value=originalCorridor(...args);renderCorridorSummary();if(!schedulesLoaded&&!existingService(args[0]))void loadSchedules().then(renderCorridorSummary);return value;};
 const originalAdmin=updateAdminUi;updateAdminUi=function(...args){const value=originalAdmin(...args);adminEntry.hidden=!admin();if(!admin()){reviews.clear();reviewsReady=false;alignmentContext=null;alignmentChanges.clear();alignmentError='';window.TracksideCoordinationBriefing?.close();$('coordPrintReport')?.remove();document.body.classList.remove('coord-printing');}if(dialog.open){notesDirty=false;scheduleDirty=false;if(admin())loadReviews(generation).then(()=>{if(dialog.open)screen();});else screen();renderSchedule();}return value;};adminEntry.hidden=!admin();
 const watched=['coordDistance','coordJurisdiction','coordCategory','coordCompleted','coordLongRange','coordDuplicates','coordFilter','coordReviewFilter'],previous=new Map();

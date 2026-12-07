@@ -14,19 +14,11 @@ function context(id,text,target,quick=false){
  const button=B(text,()=>{try{open(target(),{quick});}catch(e){say(e.message,true);}});
  button.classList.add('digest-context-button');
  const host=$(id);
- if(quick){
-  const group=N('div','digest-context-help');
-  const description=N('p','','See new and changed development projects nearby in Following.');
+ if(quick&&host){
+  const description=N('p','overview-actions-note','See new and changed development projects nearby in Following.');
   description.id=id+'FollowHelp';
   button.setAttribute('aria-describedby',description.id);
-  if(id==='corridorDetail'&&host){
-   const row=window.TracksideOverviewActions.add(host,'follow',button);
-   description.className='overview-actions-note';
-   row.append(description);
-  }else{
-   group.append(button,description);
-   host?.append(group);
-  }
+  window.TracksideOverviewActions.add(host,'follow',button).append(description);
  }else host?.append(button);
  return button;
 }

@@ -132,17 +132,13 @@ async function download(){if(busy)return;const ids=model.selected();if(!ids.leng
 
 const section=N('section','map-layer-section'),button=N('button','land-button','Export map data (.shp)');button.type='button';button.id='shapeExportOpen';button.setAttribute('aria-haspopup','dialog');button.addEventListener('click',()=>open());section.append(N('div','map-layer-section-title','GIS export'),button,N('p','land-note','Published map layers and the current map view.'));$('mapLayersPanel')?.append(section);
 const prior=updateAdminUi;updateAdminUi=function(...args){const value=prior(...args),next=admin();if(next!==lastAdmin){lastAdmin=next;cancel();model.authChanged();if(dialog.open)message('Session changed. Review the export selection and start again.');}model.refresh();return value;};
-for(const [panel,id,label] of [
- ['stationDetail','station_buffer','Export station buffer (.shp)'],
- ['studyAreaDetail','study_area','Export study boundary (.shp)']
-]){
- const profile=$(panel)?.querySelector('.detail-body');
- if(!profile)continue;
- const action=N('button','area-view-button',label);
+const studyProfile=$('studyAreaDetail')?.querySelector('.detail-body');
+if(studyProfile){
+ const action=N('button','area-view-button','Export study boundary (.shp)');
  action.type='button';
  action.setAttribute('aria-haspopup','dialog');
- action.addEventListener('click',()=>open(id));
- profile.append(action);
+ action.addEventListener('click',()=>open('study_area'));
+ studyProfile.append(action);
 }
 window.TracksideShapeExport={open};
 })();

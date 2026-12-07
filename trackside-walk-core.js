@@ -72,7 +72,38 @@ function bandedFeatureCollection(result,{speed=1.2}={}){
  return{type:'FeatureCollection',features};
 }
 function projectAccess(result,projects,{connectorMeters=30,speed=1.2}={}){if(!Number.isFinite(speed)||speed<=0||!Number.isFinite(connectorMeters)||connectorMeters<0||connectorMeters>100)throw Error('Invalid access settings.');return projects.map(p=>{const point=[p.lng,p.lat];if(!valid(point))return{project:p,kind:'location_unknown'};let best=null;for(const s of result.segments){const hit=project(point,...s.coordinates);if(hit.distance>connectorMeters)continue;const t=s.t0+(s.t1-s.t0)*hit.t,cost=costAt(result,s.edge,t)+hit.distance;if(cost<=result.budget&&(!best||cost<best.meters))best={meters:cost,connector_m:hit.distance,way_id:s.edge.way_id,point:hit.point};}return{project:p,kind:best?'near_reachable_path':'access_unresolved',...(best||{}),minutes:best?best.meters/speed/60:null};});}
-function origins(stations,routes,legacy=[]){const out=stations.map(s=>({id:'rail:'+s[0],label:s[0]+' Station',kind:'Rail station reference · selected mapped entrance requires review',point:[s[2],s[1]]})).filter(o=>valid(o.point));for(const r of routes){if(r.published===false||r.isPublished===false||!['ART','BRT'].includes(r.mode||(/\bART\b/i.test(r.name)?'ART':'BRT')))continue;const original=legacy.find(l=>l.name===r.name),isLegacy=!Array.isArray(r.stops)&&Array.isArray(original?.stops),stops=Array.isArray(r.stops)?r.stops:isLegacy?original.stops:[];for(let i=0;i<stops.length;i++){const s=stops[i],point=Array.isArray(s)?[s[2],s[1]]:[s.lng,s.lat];if(!valid(point))continue;const parts=r.lines||(r.points?[r.points]:null);if(isLegacy&&(!parts||!parts.some(line=>line.slice(1).some((b,k)=>project(point,[line[k][1],line[k][0]],[b[1],b[0]]).distance<=100))))continue;out.push({id:'rapid:'+r.name+':'+i,label:r.name+' · '+(Array.isArray(s)?s[0]:s.name||'Mapped stop')+(isLegacy?' · planning reference':''),kind:isLegacy?'Legacy tracker planning stop · verify against the current stop plan and boarding location':'Mapped ART/BRT stop · boarding point and operating status unverified',route:r.name,point,legacy:isLegacy});}}return out;}
+function origins(stations,routes,legacy=[]){
+ const out=stations.map(s=>({
+  id:'rail:'+s[0],label:s[0]+' Station',
+  kind:'Rail station reference · selected mapped entrance requires review',point:[s[2],s[1]]
+ })).filter(o=>valid(o.point));
+ for(const route of routes){
+  const mode=route.mode||(/\bART\b/i.test(route.name)?'ART':'BRT');
+  if(route.published===false||route.isPublished===false||!['ART','BRT'].includes(mode))continue;
+  const original=legacy.find(item=>item.name===route.name);
+  const isLegacy=!Array.isArray(route.stops)&&Array.isArray(original?.stops);
+  const stops=Array.isArray(route.stops)?route.stops:isLegacy?original.stops:[];
+  const parts=route.lines||(route.points?[route.points]:null);
+  const source=route.walkingStopSource;
+  for(const [i,stop] of stops.entries()){
+   const point=Array.isArray(stop)?[stop[2],stop[1]]:[stop.lng,stop.lat];
+   if(!valid(point))continue;
+   if(isLegacy&&!parts?.some(line=>line.slice(1).some((end,k)=>
+    project(point,[line[k][1],line[k][0]],[end[1],end[0]]).distance<=100
+   )))continue;
+   const name=Array.isArray(stop)?stop[0]:stop.name||'Mapped stop';
+   const kind=source?'MARTA Rapid A-Line stop · '+stop.stopId
+    :isLegacy?'Legacy tracker planning stop · verify against the current stop plan and boarding location'
+    :'Mapped ART/BRT stop · boarding point and operating status unverified';
+   out.push({
+    id:'rapid:'+route.name+':'+(source?stop.stopId:i),
+    label:route.name+' · '+name+(isLegacy?' · planning reference':''),
+    kind,route:route.name,point,legacy:isLegacy,...(source?{stopSource:source}:{})
+   });
+  }
+ }
+ return out;
+}
 function featureCollection(result){return{type:'FeatureCollection',features:result.segments.map(s=>({type:'Feature',properties:{osm_way_id:s.edge.way_id,classification:s.edge.tags.highway,footway:s.edge.tags.footway||null,basis:'Mapped connected pedestrian path; field verification required'},geometry:{type:'LineString',coordinates:s.coordinates}}))};}
 
 const incomingByGraph=new WeakMap();
