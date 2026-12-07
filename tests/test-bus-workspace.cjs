@@ -183,21 +183,34 @@ test('Repeated saves retain the optimistic baseline and conflicts retain the dra
 test('Changed dates preserve review notes and require renewed review',async()=>{const h=fixture();dates(h);await h.ctx.TracksideLocalBus.open();h.registry.get('busCoordinationNotes').value='Retain this';h.registry.get('busReviewCheckpoint').checked=true;await h.registry.get('busReviewForm').fire('submit');h.rows[0].finish='2029-02';await h.ctx.TracksideLocalBus.refresh();assert.equal(h.registry.get('busCoordinationNotes').value,'Retain this');assert.match(h.registry.get('busFindingDetail').textContent,/changed since review/);assert.match(snap(h).rows[0].review,/renewed review/)});
 test('Sign-out clears staff row summaries and ignores late private responses',async()=>{const h=fixture({lateReviews:true});const opening=h.ctx.TracksideLocalBus.open();for(let i=0;i<8;i++)await tick();h.ctx.supabaseAdmin=false;h.ctx.updateAdminUi();h.release([{infrastructure_id:'one',assigned_to:'PRIVATE OWNER',notes:'PRIVATE NOTE',status:'in-discussion'}]);await opening;assert.equal(snap(h).staff,false);assert(!JSON.stringify(snap(h)).includes('PRIVATE'));assert.equal(snap(h).controls.busReviewStatus.hidden,true);assert(!h.registry.get('busFindingDetail').textContent.includes('PRIVATE'))});
 test('Returning to an unchanged network reuses geometry, spatial index and screening',async()=>{const h=fixture({admin:false});await h.ctx.TracksideLocalBus.open();const before={...h.metrics};h.advance(61000);await h.fireWindow('focus');assert.equal(h.metrics.downloads,1);assert.equal(h.metrics.indexBuilds,1);assert.equal(h.metrics.screens,before.screens)});
-test('Reopening restores a filtered route selection and redraws all cached impact overlays',async()=>{
+test('Reopening keeps a filtered route selection and all impact overlays visible',async()=>{
  const h=fixture({admin:false});
  await h.ctx.TracksideLocalBus.open();
  await h.actions.input('busJurisdiction','Fulton');
  h.actions.select('two');
  const counts=()=>h.busGroups.slice(-5).map(group=>group.items.length);
- const before=counts(),scans=h.metrics.screens;
+ const before=counts(),scans=h.metrics.screens,reopened=[];
  assert.ok(before.every(count=>count>0),JSON.stringify(before));
  await h.registry.get('closeLocalBusWorkspace').fire('click');
+ const stopListening=h.ui.subscribe(()=>reopened.push({rows:snap(h).rows.length,counts:counts()}));
  await h.ctx.TracksideLocalBus.open();
+ stopListening();
+ assert.ok(reopened.every(state=>state.rows===2&&state.counts.every((count,i)=>count===before[i])));
  assert.equal(snap(h).controls.busRoute.value,'r14');
  assert.equal(snap(h).controls.busJurisdiction.value,'Fulton');
  assert.equal(snap(h).selected,'two');
  assert.deepEqual(counts(),before);
  assert.equal(h.metrics.screens,scans);
+});
+test('Reopening screens again if the infrastructure source data changed while closed',async()=>{
+ const h=fixture({admin:false});
+ await h.ctx.TracksideLocalBus.open();
+ await h.registry.get('closeLocalBusWorkspace').fire('click');
+ h.ctx.TracksideLand.infrastructureRows=h.rows.filter(row=>row.id==='two');
+ const scans=h.metrics.screens;
+ await h.ctx.TracksideLocalBus.open();
+ assert.deepEqual(Array.from(snap(h).rows,row=>row.id),['two']);
+ assert.ok(h.metrics.screens>scans);
 });
 test('Explicit source failure is visible without a zero-impact conclusion',async()=>{const h=fixture({admin:false});await h.ctx.TracksideLocalBus.open();h.ctx.TracksideLand.loadInfrastructure=async()=>{throw Error('Construction outage')};await h.ctx.TracksideLocalBus.refresh();assert.equal(snap(h).rows.length,0);assert.match(snap(h).message,/Screening unavailable/);assert.match(snap(h).error,/cannot establish/);assert.equal(snap(h).busy,false)});
 
