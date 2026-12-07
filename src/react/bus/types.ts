@@ -1,5 +1,5 @@
 export interface Control {id:string;label:string;select:boolean;value:string;options:{value:string;textContent:string}[];hidden:boolean;type:string;placeholder:string}
-export interface FindingRow {id:string;name:string;agency:string;jurisdiction:string;category?:string;location:string;stops:number;timing:string;unknown:boolean;review:string;workflow:string;owner:string;combined:boolean;low:boolean}
+export interface FindingRow {id:string;name:string;agency:string;jurisdiction:string;category?:string;evidence:string[];location:string;stops:number;timing:string;unknown:boolean;review:string;workflow:string;owner:string;combined:boolean;low:boolean}
 export interface CombinedWindow {key:string;start:string;finish:string;count:number;certainty:string;physical:string;ids:string[]}
 export interface TimelineRow {id:string;key:string;name:string;agency:string;phase:string;timing:string;label:string;kind:string;left:number;width:number;confirmed:boolean;bands:{left:number;width:number}[]}
 export interface Timeline {width:number;ticks:{label:string;left:number;width:number}[];rows:TimelineRow[]}

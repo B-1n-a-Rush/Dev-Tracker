@@ -32,5 +32,22 @@ function createClient({fetch:fetcher=globalThis.fetch,endpoint=DEFAULT_ENDPOINT,
  }
  return Object.freeze({search,clearCache:()=>cache.clear()});
 }
-return Object.freeze({BBOX:Object.freeze(BBOX),DEFAULT_ENDPOINT,query,normalize,requestUrl,createClient});
+function trackerMatches(value,rows,limitPerType=5){
+ const tokenize=text=>String(text||'').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g,' ').trim();
+ const target=tokenize(value),tokens=target.split(' ').filter(Boolean);
+ if(!tokens.length)return [];
+ const counts=new Map(),seen=new Set();
+ return rows.map(row=>{
+  const title=tokenize(row.title),index=tokenize([row.title,row.keywords,row.detail].join(' '));
+  const words=index.split(' ');
+  return {row,rank:!tokens.every(token=>/^\d+$/.test(token)?words.includes(token):index.includes(token))?Infinity:
+   title===target?0:title.startsWith(target)?1:title.includes(target)?2:3};
+ }).filter(item=>Number.isFinite(item.rank)).sort((a,b)=>a.rank-b.rank||a.row.title.localeCompare(b.row.title))
+  .filter(({row})=>{
+   const key=row.kind+':'+row.id,count=counts.get(row.kind)||0;
+   if(seen.has(key)||count>=limitPerType)return false;
+   seen.add(key);counts.set(row.kind,count+1);return true;
+  }).map(({row})=>row);
+}
+return Object.freeze({BBOX:Object.freeze(BBOX),DEFAULT_ENDPOINT,query,normalize,requestUrl,createClient,trackerMatches});
 });

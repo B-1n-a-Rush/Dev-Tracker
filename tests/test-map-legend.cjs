@@ -16,7 +16,7 @@ test('Hotspot unknown timing never becomes a potential overlap by itself',()=>{c
 test('Briefing keys follow the report geometry and distinguish unknown from overlap',()=>{const m=C.briefing({route:{name:'ART',kind:'rapid',color:'#654321'},rows:[{state:'unknown'}]});assert.equal(g(m,'route').rows[0].kind,'dash');assert.deepEqual(g(m,'screening').rows.map(r=>r.label),['Other nearby infrastructure']);assert.equal(g(C.briefing({rows:[]}),'screening').rows.length,0);assert.equal(g(C.briefing({route:{kind:'rail'}}),'route').rows[0].kind,'line');});
 test('Unsafe colors cannot become CSS values and names remain plain data',()=>{assert.equal(C.color('url(https://bad.test)'),'#136647');assert.equal(C.routes([{name:'<img onerror=bad()>',color:'red'}])[0].label,'<img onerror=bad()>');});
 test('Legend scripts parse, coalesce updates and introduce no requests or database calls',()=>{for(const f of ['trackside-legend-core.js','trackside-map-legend.js']){const code=fs.readFileSync(runtimeFile(f),'utf8');new vm.Script(code);assert(!/fetch\(|setInterval\(|\.from\(|\.rpc\(/.test(code));}const ui=fs.readFileSync(runtimeFile('trackside-map-legend.js'),'utf8');assert(!ui.includes('innerHTML'));assert.match(ui,/requestAnimationFrame\(update\)/);assert.match(ui,/beforeprint/);assert.match(ui,/afterprint/);});
-test('Briefing key uses report data and modified external scripts parse',()=>{const root=runtimeFile('');assert.match(fs.readFileSync(path.join(root,'trackside-briefing-map.js'),'utf8'),/elementFor\('briefing',\{route:opts.route,rows\}\)/);for(const f of ['trackside-local-bus.js','trackside-land.js','trackside-sr2t.js','trackside-walk.js','trackside-coordination-hotspots.js','trackside-briefing-map.js'])new vm.Script(fs.readFileSync(path.join(root,f),'utf8'));});
+test('Modified map scripts parse',()=>{for(const f of ['trackside-local-bus.js','trackside-land.js','trackside-sr2t.js','trackside-walk.js','trackside-coordination-hotspots.js','trackside-briefing-map.js'])new vm.Script(fs.readFileSync(runtimeFile(f),'utf8'));});
 
 function uiHarness(){
  const callbacks={},frames=[],observed=[];
@@ -39,4 +39,25 @@ test('Main legend connects compact symbols to grouped marker and route examples'
 test('Printing expands keys and restores both outer and nested disclosure states',()=>{const h=uiHarness(),box=h.area.children[0],fold=box.querySelectorAll('details[data-key-group]')[0];assert.equal(box.open,false);fold.open=true;h.callbacks.beforeprint();assert.equal(box.open,true);assert.equal(fold.open,true);h.callbacks.afterprint();assert.equal(box.open,false);assert.equal(fold.open,true);h.callbacks.beforeprint();h.callbacks.beforeprint();h.callbacks.afterprint();assert.equal(box.open,false);});
 test('Static briefing DOM uses plain text for source titles and no unrelated main-map layers',()=>{const h=uiHarness(),key=h.context.window.TracksideMapLegend.elementFor('briefing',{route:{name:'<img onerror=bad()>',color:'#123456',kind:'rapid'},rows:[]});assert.match(key.textContent,/<img onerror=bad\(\)>/);assert.doesNotMatch(key.textContent,/Planning|Rail stations/);assert(key.children.length>0);});
 
+test('The printable key includes only drawn symbols and preserves their color and dash',()=>{
+ class Element {
+  constructor(tag){this.tag=tag;this.children=[];this.attributes={};this.style={};}
+  append(...children){this.children.push(...children);}
+  insertBefore(node,before){this.children.splice(this.children.indexOf(before),0,node);}
+  setAttribute(key,value){this.attributes[key]=String(value);}
+  getAttribute(key){return this.attributes[key];}
+ }
+ const document={createElement:tag=>new Element(tag),createElementNS:(_,tag)=>new Element(tag)};
+ const route={kind:'rapid',name:'Example BRT',color:'#553377',dashArray:'4 6',geometry:{type:'LineString',coordinates:[[-84.4,33.7],[-84.39,33.71]]}};
+ const map=require(runtimeFile('trackside-briefing-map.js')).create({document,route,tileUrl:'https://example.org/{z}/{x}/{y}',loadImage:()=>true,rows:[
+  {row:{geometry:{type:'Point',coordinates:[-84.396,33.705]}},legendLabel:'Mapped project',state:'overlap'},
+  {row:{geometry:{type:'Point',coordinates:[-85,34.7]}},legendLabel:'Outside frame'}
+ ]});
+ const [line,marker]=map.element.children.find(e=>e.className==='brief-map-key').children;
+ assert.equal(line.children[0].children[0].attributes['stroke-dasharray'],'4 6');
+ assert.equal(line.children[0].children[0].attributes.stroke,route.color);
+ assert.equal(marker.children[0].children[0].tag,'circle');
+ assert.equal(marker.children[1].textContent,'Mapped project');
+ assert.equal(map.element.children.find(e=>e.className==='brief-map-key').children.length,2);
+});
 console.log(count+' adaptive legend checks passed');

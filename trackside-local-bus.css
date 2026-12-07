@@ -46,3 +46,7 @@
 @media (min-width: 951px) {
   .bus-primary-controls { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 }
+.bus-finding-card > button { width: 100%; }
+.bus-finding-card details { padding: .32rem .7rem; font-size: .82rem; }
+.bus-finding-card ul { margin: .35rem 0; padding-left: 1.12rem; }
+@media (max-width: 780px) { #busResultsGrid > section:last-child { order: -1; } }

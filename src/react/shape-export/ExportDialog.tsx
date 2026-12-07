@@ -31,19 +31,18 @@ export function ExportDialog({ bridge }: { bridge: ExportBridge }) {
           <button type="button" className="land-button" id="shapeExportRefresh" disabled={state.busy} onClick={actions.refresh}>Refresh available layers</button>
         </div>
         <LayerChoices state={state} actions={actions} />
-        {state.isAdmin ? (
-          <label id="shapeExportDraftLabel" className="shape-drafts" htmlFor="shapeExportDrafts">
-            <input type="checkbox" id="shapeExportDrafts" disabled={state.busy} checked={state.includeDrafts} onChange={event => actions.setIncludeDrafts(event.currentTarget.checked)} />
-            Include staff-draft SR2T sites (removed sites stay excluded)
-          </label>
-        ) : null}
-        <p className="land-note">
-          Published project and route exports include all records, regardless of map filters. Parcels and infrastructure use loaded source data.
-          Drawn areas and walking results use the current analysis. Private staff notes, plans and signed links are excluded. Basemap imagery is not included.
-        </p>
+        <p className="land-note">Downloads contain public vector data and attribute CSVs. Current analysis uses the active analysis filters. Basemap imagery and private records are excluded.</p>
       </div>
       <div className="shape-footer">
         <p id="shapeExportMessage" role="status" aria-live="polite" data-error={state.error}>{state.message}</p>
+        <label className="shape-scope">Export scope
+          <select id="shapeExportScope" value={state.scope} disabled={state.busy} onChange={event => actions.setScope(event.currentTarget.value as typeof state.scope)}>
+            <option value="published">All published records</option>
+            <option value="analysis">Current analysis</option>
+            <option value="view">Current map view</option>
+          </select>
+          {state.scope === 'view' ? <small>Enabled layers and active filters. Intersecting features are kept whole.</small> : null}
+        </label>
         <button type="button" className="land-button shape-primary" id="shapeExportDownload" disabled={state.busy || selectedCount === 0} onClick={actions.download}>
           {state.busy ? 'Preparing download…' : 'Download shapefiles (.zip)'}
         </button>

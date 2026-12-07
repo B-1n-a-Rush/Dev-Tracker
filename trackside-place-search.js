@@ -19,12 +19,12 @@ syncProjectSearch();
 projectInput.placeholder='Search projects…';projectInput.setAttribute('aria-label','Search projects');
 const root=make('div','ts-place-search'),row=make('div','ts-place-search-row'),field=make('label','search ts-map-search');root.id='tracksidePlaceSearch';root.setAttribute('role','search');root.setAttribute('aria-label','Find an address or place');mapArea.append(root);root.append(row);row.append(field);
 const icon=original.querySelector('svg')?.cloneNode(true);if(icon){icon.setAttribute('aria-hidden','true');field.append(icon);}
-const placeInput=make('input');placeInput.id='placeSearchQuery';placeInput.type='search';placeInput.placeholder='Address or place…';placeInput.setAttribute('aria-label','Search addresses and places');placeInput.setAttribute('aria-describedby','placeSearchHelp');placeInput.autocomplete='off';placeInput.spellcheck=false;placeInput.maxLength=160;placeInput.enterKeyHint='search';field.append(placeInput);
+const placeInput=make('input');placeInput.id='placeSearchQuery';placeInput.type='search';placeInput.placeholder='Projects, routes, work or addresses…';placeInput.setAttribute('aria-label','Search tracker and addresses');placeInput.setAttribute('aria-describedby','placeSearchHelp');placeInput.autocomplete='off';placeInput.spellcheck=false;placeInput.maxLength=160;placeInput.enterKeyHint='search';field.append(placeInput);
 const submit=make('button','ts-place-submit','Find');submit.type='button';submit.id='placeSearchSubmit';row.append(submit);
 L.DomEvent.disableClickPropagation(root);L.DomEvent.disableScrollPropagation(root);
 const panel=make('section','ts-place-panel');panel.id='placeSearchPanel';panel.hidden=true;panel.setAttribute('aria-label','Address and place search');
 const head=make('div','ts-place-head'),heading=make('strong','','Find a location'),close=make('button','ts-place-close','×');close.type='button';close.setAttribute('aria-label','Close address search results');head.append(heading,close);
-const help=make('p','ts-place-help','Search county parcel site addresses in the MARTA service-area jurisdictions: Fulton, DeKalb and Clayton, including Atlanta. Enter a street number and name; place names use a supplemental search.');help.id='placeSearchHelp';
+const help=make('p','ts-place-help','Search development projects, transit routes, public infrastructure or a street address.');help.id='placeSearchHelp';
 const status=make('p','ts-place-status','Enter an address or place, then press Find or Enter.');status.id='placeSearchStatus';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
 const list=make('ul','ts-place-results');list.id='placeSearchResults';list.setAttribute('aria-label','Matching places');
 const foot=make('div','ts-place-foot'),credit=make('span'),osm=make('a','','OpenStreetMap'),photon=make('a','','Photon');osm.href='https://www.openstreetmap.org/copyright';photon.href='https://photon.komoot.io/';for(const a of[osm,photon]){a.target='_blank';a.rel='noopener noreferrer';}credit.append('Addresses: county parcel GIS · Place names: ',osm,' / ',photon);
@@ -68,6 +68,7 @@ function clearPin(){
  }
 }
 async function selectPlace(place){
+ if(place.open){cancel();closePanel();return place.open();}
  cancel();const token=generation;controller=new AbortController();busy=true;submit.disabled=true;
  try{
  if(place.kind==='parcel'){openPanel();message('Loading the selected parcel footprint…');place=await client.resolve(place,{signal:controller.signal});if(token!==generation)return;if(window.TracksideDataStatus){const checked=window.TracksideDataStatus.begin('parcels:'+place.sourceId);window.TracksideDataStatus.success(checked,{count:1,partial:false});}}
@@ -134,15 +135,62 @@ async function restoreSharedPlace(saved){
  else if(saved.nearby)warning=[warning,'The nearby analysis tool is unavailable.'].filter(Boolean).join(' ');
  return warning;
 }
-function renderRows(rows){list.replaceChildren();rows.forEach(place=>{const li=make('li'),button=make('button','ts-place-result');button.type='button';button.append(make('strong','',place.title));if(place.detail)button.append(make('span','',place.detail));button.addEventListener('click',()=>selectPlace(place));li.append(button);list.append(li);});}
+const resultType={project:'Project',route:'Transit route',infrastructure:'Infrastructure',parcel:'Parcel address',place:'Place'};
+function renderRows(rows){
+ list.replaceChildren();
+ for(const place of rows){
+  const li=make('li'),button=make('button','ts-place-result');
+  button.type='button';
+  button.append(make('span','ts-result-kind',resultType[place.kind]||'Place'),make('strong','',place.title));
+  if(place.detail)button.append(make('span','',place.detail));
+  button.addEventListener('click',()=>Promise.resolve(selectPlace(place)).catch(error=>{openPanel();message(error.message,true);}));
+  li.append(button);list.append(li);
+ }
+}
+async function trackerSearch(query){
+ await window.tracksideAppReady;
+ const local=window.TracksideBusProjectFilter,infra=window.TracksideLand;
+ const status=await Promise.allSettled([local?.load(),infra?.loadInfrastructure()]);
+ const prepare=()=>{
+  if(window.TracksideWorkspacePreview?.activate('explore')===false)throw Error('Finish your current edit before opening a result.');
+  document.querySelector('.shell.list-mode .view-switch [data-view="map"]')?.click();
+ };
+ const rows=[
+  ...projects.map(p=>({kind:'project',id:p.id,title:p.name,detail:p.location?.trim()||p.area,keywords:p.dri,open(){prepare();show(p.id,true);}})),
+  ...[...railLines.map(r=>({r,key:'rail:'+r.name})),...brtArtRoutes.map(r=>({r,key:'rapid:'+r.name}))].map(({r,key})=>({
+   kind:'route',id:key,title:r.name,detail:key.startsWith('rail:')?'MARTA rail':transitDisplayMode(r),open(){
+    prepare();corridorSelect.value=key;handleCorridorSelection();
+   }})),
+  ...(local?.searchRoutes||[]).map(r=>({kind:'route',id:'bus:'+r.id,title:r.name,detail:'MARTA local bus',keywords:'route',open(){return local.openOverview(r.id);}})),
+  ...(infra?.infrastructureRows||[]).map(r=>({kind:'infrastructure',id:r.id,title:r.name,detail:[r.category,r.jurisdiction].filter(Boolean).join(' · '),keywords:[r.sourceId,r.municipality,r.kind,r.street].join(' '),open(){prepare();infra.focusInfrastructure(r);}}))
+ ];
+ const partial=status.some(result=>result.status==='rejected')||infra?.sourceResults.some(source=>!source.ok||source.truncated);
+ return {rows:window.TracksidePlaceSearchCore.trackerMatches(query,rows),partial};
+}
 async function search(){
- if(busy)return;try{window.TracksidePlaceSearchCore.query(placeInput.value);}catch(e){openPanel();message(e.message,true);return;}cancel();const token=generation;controller=new AbortController();busy=true;submit.disabled=true;list.setAttribute('aria-busy','true');renderRows([]);openPanel();message(window.TracksideParcelSearchCore.parse(placeInput.value)?'Searching county parcel addresses…':'Finding places within the MARTA service-area jurisdictions…');
- try{const result=await client.search(placeInput.value,{signal:controller.signal});if(token!==generation)return;renderRows(result.rows);let text=result.rows.length?result.rows.length+' '+(result.supplemental?'supplemental place':'parcel address')+' result'+(result.rows.length===1?'':'s')+' found. Choose a result to locate it on the map.':result.scopeUnavailable?'Supplemental place results could not be checked against the service-area boundary. Try a numbered street address.':result.placeUnavailable?'Supplemental place search is unavailable. Try a numbered street address or retry shortly.':'No matching location found in the connected service-area sources. Try the street number and street name; parcel addresses can be missing or recorded differently.';if(result.failures.length)text+=' Parcel coverage incomplete: '+result.failures.join(', ')+' unavailable; retry to check those counties.';if(result.limited)text+=' Results limited; add more of the street name to narrow the search.';message(text,!!result.failures.length||result.scopeUnavailable||result.placeUnavailable);
- }catch(e){if(token===generation&&e.name!=='AbortError')message(e.message||'Address search is unavailable. Please try again.',true);
- }finally{if(token===generation){busy=false;controller=null;submit.disabled=false;list.removeAttribute('aria-busy');}}
+ if(busy)return;
+ const value=placeInput.value.trim(),routeNumber=/^\d{1,3}$/.test(value);
+ try{if(!routeNumber)window.TracksidePlaceSearchCore.query(value);}catch(error){openPanel();message(error.message,true);return;}
+ cancel();const token=generation;controller=new AbortController();busy=true;submit.disabled=true;list.setAttribute('aria-busy','true');
+ renderRows([]);openPanel();message('Searching tracker records…');
+ try{
+  const address=routeNumber?null:window.TracksideParcelSearchCore.parse(value);
+  const placeTask=address?client.search(value,{signal:controller.signal}).catch(()=>null):null;
+  const tracker=await trackerSearch(value);
+  if(token!==generation)return;
+  let places=placeTask?await placeTask:null;
+  if(!routeNumber&&!address&&!tracker.rows.length)places=await client.search(value,{signal:controller.signal});
+  if(token!==generation)return;
+  const matches=[...tracker.rows,...(places?.rows||[])];
+  renderRows(matches);
+  const incomplete=tracker.partial||places?.failures?.length||places?.scopeUnavailable||places?.placeUnavailable||!!address&&!places;
+  const text=matches.length?matches.length+' result'+(matches.length===1?'':'s')+'.':incomplete?'No matches from the sources that responded.':'No matches in the connected records.';
+  message(text+(incomplete?' Some search sources are unavailable or incomplete.':''),!!incomplete&&!matches.length);
+ }catch(error){if(token===generation&&error.name!=='AbortError')message(error.message||'Search is unavailable. Please try again.',true);}
+ finally{if(token===generation){busy=false;submit.disabled=false;list.removeAttribute('aria-busy');}}
 }
 submit.addEventListener('click',search);close.addEventListener('click',()=>closePanel(true));clear.addEventListener('click',clearPin);
-placeInput.addEventListener('input',()=>{cancel();renderRows([]);message('Press Find or Enter to search. Project filters stay as set.');openPanel();});
+placeInput.addEventListener('input',()=>{cancel();renderRows([]);message('Press Find or Enter to search.');openPanel();});
 placeInput.addEventListener('focus',openPanel);placeInput.addEventListener('keydown',e=>{if(e.isComposing)return;if(e.key==='Enter'){e.preventDefault();search();}else if(e.key==='ArrowDown'){e.preventDefault();openPanel();list.querySelector('button')?.focus();}});
 root.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){e.preventDefault();e.stopPropagation();cancel();closePanel(true);}else if((e.key==='ArrowDown'||e.key==='ArrowUp')&&e.target.closest('.ts-place-result')){e.preventDefault();const buttons=[...list.querySelectorAll('button')],i=buttons.indexOf(e.target.closest('button')),next=i+(e.key==='ArrowDown'?1:-1);if(next<0)placeInput.focus();else buttons[Math.min(next,buttons.length-1)]?.focus();}});
 document.addEventListener('pointerdown',e=>{if(!root.contains(e.target))closePanel();});

@@ -46,3 +46,4 @@
 }
 }
 @media print{.ts-place-search,.ts-project-search-row{display:none!important}}
+.ts-place-result .ts-result-kind { font-size:.68rem; font-weight:700; color:#174a83; letter-spacing:.025em; }

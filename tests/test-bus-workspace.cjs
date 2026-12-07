@@ -91,6 +91,19 @@ test('Project type narrows results, timeline, overlap windows and CSV with other
  assert.equal(snap(h).windows.length,1);
  assert.equal(h.metrics.screens,screens);
 });
+test('Active and near-term findings lead the list and unknown timing stays visible',async()=>{
+ const h=fixture({admin:false,now:Date.parse('2026-12-07T15:00:00Z')});
+ const [planned,active]=h.rows;
+ Object.assign(planned,{name:'A future project',start:'2026-12-20',finish:'2027-02-01',source:{kind:'atlanta'},scheduleType:'Construction'});
+ Object.assign(active,{name:'Z agency reports construction',sourceStatus:'Under construction',start:null,finish:null,source:{kind:'atlanta'}});
+ h.rows.push({...planned,id:'unknown',name:'0 Unknown timing',start:null,finish:null});
+ await h.ctx.TracksideLocalBus.open();
+ assert.deepEqual(Array.from(snap(h).rows,r=>r.id),['two','one','unknown']);
+ assert.ok(snap(h).rows[1].evidence.some(text=>text.includes('Proximity alone')));
+ assert.equal(snap(h).rows[2].unknown,true);
+ assert.match(h.registry.get('busNetworkMeta').textContent,/Service effective date: Not provided/);
+ assert.match(h.registry.get('busNetworkMeta').textContent,/Network last checked:/);
+});
 test('Under construction now uses the infrastructure outlook throughout local bus results',async()=>{
  const h=fixture({admin:false,now:Date.parse('2027-01-02T02:00:00Z')});
  const [agency,confirmed]=h.rows;
@@ -170,6 +183,22 @@ test('Repeated saves retain the optimistic baseline and conflicts retain the dra
 test('Changed dates preserve review notes and require renewed review',async()=>{const h=fixture();dates(h);await h.ctx.TracksideLocalBus.open();h.registry.get('busCoordinationNotes').value='Retain this';h.registry.get('busReviewCheckpoint').checked=true;await h.registry.get('busReviewForm').fire('submit');h.rows[0].finish='2029-02';await h.ctx.TracksideLocalBus.refresh();assert.equal(h.registry.get('busCoordinationNotes').value,'Retain this');assert.match(h.registry.get('busFindingDetail').textContent,/changed since review/);assert.match(snap(h).rows[0].review,/renewed review/)});
 test('Sign-out clears staff row summaries and ignores late private responses',async()=>{const h=fixture({lateReviews:true});const opening=h.ctx.TracksideLocalBus.open();for(let i=0;i<8;i++)await tick();h.ctx.supabaseAdmin=false;h.ctx.updateAdminUi();h.release([{infrastructure_id:'one',assigned_to:'PRIVATE OWNER',notes:'PRIVATE NOTE',status:'in-discussion'}]);await opening;assert.equal(snap(h).staff,false);assert(!JSON.stringify(snap(h)).includes('PRIVATE'));assert.equal(snap(h).controls.busReviewStatus.hidden,true);assert(!h.registry.get('busFindingDetail').textContent.includes('PRIVATE'))});
 test('Returning to an unchanged network reuses geometry, spatial index and screening',async()=>{const h=fixture({admin:false});await h.ctx.TracksideLocalBus.open();const before={...h.metrics};h.advance(61000);await h.fireWindow('focus');assert.equal(h.metrics.downloads,1);assert.equal(h.metrics.indexBuilds,1);assert.equal(h.metrics.screens,before.screens)});
+test('Reopening restores a filtered route selection and redraws all cached impact overlays',async()=>{
+ const h=fixture({admin:false});
+ await h.ctx.TracksideLocalBus.open();
+ await h.actions.input('busJurisdiction','Fulton');
+ h.actions.select('two');
+ const counts=()=>h.busGroups.slice(-5).map(group=>group.items.length);
+ const before=counts(),scans=h.metrics.screens;
+ assert.ok(before.every(count=>count>0),JSON.stringify(before));
+ await h.registry.get('closeLocalBusWorkspace').fire('click');
+ await h.ctx.TracksideLocalBus.open();
+ assert.equal(snap(h).controls.busRoute.value,'r14');
+ assert.equal(snap(h).controls.busJurisdiction.value,'Fulton');
+ assert.equal(snap(h).selected,'two');
+ assert.deepEqual(counts(),before);
+ assert.equal(h.metrics.screens,scans);
+});
 test('Explicit source failure is visible without a zero-impact conclusion',async()=>{const h=fixture({admin:false});await h.ctx.TracksideLocalBus.open();h.ctx.TracksideLand.loadInfrastructure=async()=>{throw Error('Construction outage')};await h.ctx.TracksideLocalBus.refresh();assert.equal(snap(h).rows.length,0);assert.match(snap(h).message,/Screening unavailable/);assert.match(snap(h).error,/cannot establish/);assert.equal(snap(h).busy,false)});
 
 test('Explicitly classified rail remains excluded from the local bus choices',async()=>{const h=fixture({admin:false});h.net.data.routes.push({line_id:'rail',line_name:'QA Rail',line_color:'#123456'});h.net.mode_overrides={rail:{mode:'rail',evidence:'Explicit rail reference'}};await h.ctx.TracksideLocalBus.open();assert(!snap(h).controls.busRoute.options.some(o=>o.value==='rail'));assert.equal(snap(h).controls.busRoute.options.length,1)});

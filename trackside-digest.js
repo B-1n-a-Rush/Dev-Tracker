@@ -31,7 +31,7 @@ const busWatch=B('Watch this bus route',()=>{const line=$('busRoute')?.value;if(
 function savedIds(){return (typeof projects!=='undefined'?projects:[]).filter(p=>p.saved).map(p=>p.id);}
 function say(text,error=false){$('digestMessage').textContent=text;$('digestMessage').dataset.error=String(error);}
 function read(){try{watches=C.read(localStorage);storageError='';}catch(e){storageError=e.message;watches=[];}}
-function commit(next){const saved=C.write(localStorage,next);watches=saved;storageError='';}
+function commit(next){const saved=C.write(localStorage,next);watches=saved;storageError='';window.dispatchEvent(new Event('trackside:watches-updated'));}
 function mayLeave(){return !formDirty||confirm('Discard the unsaved watch settings?');}
 function hideForm(){formDirty=false;formSeed=null;$('digestFormHost').hidden=true;$('digestFormHost').replaceChildren();}
 function close(){if(!mayLeave())return;generation++;busy=false;hideForm();dialog.close();lastFocus?.focus?.();}
@@ -93,7 +93,7 @@ async function build(w,data){const input={at:data.at,groups:data.groups,geometry
 async function check(force=true,targets=watches){if(busy||!targets.length)return;const run=++generation;busy=true;render();say(targets.every(w=>w.scope.projectsOnly)?'Checking published projects in your followed areas…':'Checking published projects, approved coverage, route schedules, SR2T sites and connected infrastructure sources…');try{await window.tracksideAppReady;if(run!==generation)return;const data=await sources(targets,force);for(const w of targets){if(run!==generation)return;try{const current=await build(w,data);if(run!==generation)return;results.set(w.id,current);}catch(e){if(run!==generation)return;results.set(w.id,{error:e.message});}await tick();}if(run===generation)say('Check finished. Opening this digest has not marked any changes as reviewed.');}catch(e){if(run===generation)say('Check failed: '+e.message+'. Stored baselines were retained.',true);}finally{if(run===generation){busy=false;render();}}}
 async function followArea(seed){
  if(busy)return;
- const scope=C.scope(seed),same=w=>C.stable(w.scope)===C.stable(scope);
+ const scope=C.scope(seed),same=w=>scope.type==='bus'?w.scope.type==='bus'&&w.scope.key===scope.key:C.stable(w.scope)===C.stable(scope);
  const duplicate=watches.find(same);
  filter='all';page=1;selectFollowingTab('updates',true);
  if(duplicate){selection=duplicate.id;render();await check(false,[duplicate]);return;}
@@ -347,7 +347,9 @@ function renderManagedWatches(){const root=$('followingManageList');if(!root)ret
  for(const w of watches){const card=N('article','digest-card');card.append(N('h3','',w.name),P(w.id===C.savedWatchId?'Automatically follows your saved projects. Membership is managed through Save & follow and Unsave.':scopeLabel(w.scope)),N('p','digest-meta','Started '+date(w.createdAt)+' · last review '+date(w.reviewedAt)));const actions=N('div','digest-actions');actions.append(B('View updates',()=>{selection=w.id;selectFollowingTab('updates');if(!results.has(w.id))check(false);}));if(w.id===C.savedWatchId)actions.append(B('Manage saved projects',()=>selectFollowingTab('saved')));else actions.append(B('Adjust watch',()=>form({...structuredClone(w.scope),name:w.name,editWatchId:w.id})),B('Rename',()=>renameWatch(w)),B('Stop following',()=>removeWatch(w)));card.append(actions);root.append(card);}
 }
 
-setupFollowing();read();if(storageError)say(storageError,true);window.TracksideDigest={open,openSaved:()=>open(null,{tab:'saved'}),check,syncSavedProjects,hydrateSavedFlags,savedStatus,get watches(){return structuredClone(watches);}};
+function hasBusWatch(id){return watches.some(w=>w.scope.type==='bus'&&w.scope.key==='bus:'+id);}
+function followBusRoute(id,name){return open({type:'bus',key:'bus:'+id,name,radius:804.672},{quick:true,tab:'updates'});}
+setupFollowing();read();if(storageError)say(storageError,true);window.TracksideDigest={open,hasBusWatch,followBusRoute,openSaved:()=>open(null,{tab:'saved'}),check,syncSavedProjects,hydrateSavedFlags,savedStatus,get watches(){return structuredClone(watches);}};
 (window.tracksideAppReady||Promise.resolve()).then(()=>syncSavedProjects());
-window.addEventListener('storage',e=>{if(e.key===(typeof projectStorageKey==='string'?projectStorageKey:'trackside-atl-projects-v1')){hydrateSavedFlags();syncSavedProjects();}});
+window.addEventListener('storage',e=>{if(e.key===C.storageKey){read();window.dispatchEvent(new Event('trackside:watches-updated'));if(dialog.open)render();}if(e.key===(typeof projectStorageKey==='string'?projectStorageKey:'trackside-atl-projects-v1')){hydrateSavedFlags();syncSavedProjects();}});
 })();

@@ -31,6 +31,7 @@
       <section class="station-section"><h3>Development mix</h3><div class="station-type-mix" id="busRouteTypeMix"></div></section>
       <section class="station-section"><p class="station-summary" id="busRouteDetailSummary"></p></section>
       <div class="area-brief-launch">
+        <button class="area-view-button" id="busRouteFollow" type="button">Follow this route</button>
         <button class="area-view-button" id="busRouteConstructionImpacts" type="button">Construction impacts</button>
       </div>
     </div>`;
@@ -118,8 +119,22 @@
     return selectedRoute ? projects.filter(project => distance(project) <= proximity.radiusMeters) : [];
   }
 
+  const followButton=document.getElementById('busRouteFollow');
+  function paintFollow(){
+    const following=!!selectedRoute&&!!window.TracksideDigest?.hasBusWatch(selectedRoute.id);
+    followButton.textContent=following?'Following':'Follow this route';
+    followButton.setAttribute('aria-pressed',String(following));
+  }
+  followButton.addEventListener('click',async()=>{
+    if(!selectedRoute||!window.TracksideDigest)return;
+    followButton.disabled=true;
+    try{await window.TracksideDigest.followBusRoute(selectedRoute.id,selectedRoute.name);}
+    finally{followButton.disabled=false;paintFollow();}
+  });
+  window.addEventListener('trackside:watches-updated',paintFollow);
   function updateOverview(matching) {
     if (profile.style.display !== 'block' || !selectedRoute) return;
+    paintFollow();
     const nearby = nearbyProjects();
     const filtered = matching || nearby.filter(project => projectMatchesActiveFilters(project));
     const color = routeColor(selectedRoute);
@@ -185,6 +200,7 @@
   window.TracksideBusProjectFilter = {
     load, clear, hideOverview, showOverview, openOverview, updateOverview, distance, nearbyProjects, selectRoute,
     get route() { return selectedRoute; },
+    get searchRoutes() { return [...routes.values()].map(route=>({id:route.id,name:route.name})); },
     matches(project) {
       return !selectedRoute || distance(project) <= proximity.radiusMeters;
     },

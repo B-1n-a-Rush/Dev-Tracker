@@ -80,7 +80,7 @@ function summarize(input,getStatus=project=>project.status){
 }
 function projectScale(project){
  const units=housing(project),aff=affordability(project),{kind}=scope(project);
- if(units!==null)return [number(units),aff?.units===units&&units>0?'affordable homes':'homes',kind==='master-plan'?'· district-wide':''].filter(Boolean).join(' ');
+ if(units!==null)return [number(units),aff?.units===units&&units>0?'affordable homes':'homes',kind==='master-plan'?'· district-wide':kind==='phase'?'· individual phase':''].filter(Boolean).join(' ');
  for(const [key,suffix] of [['hotelUnits','hotel rooms'],['retailSpaceSqFt','sq ft retail'],['commercialSpaceSqFt','sq ft commercial'],['medicalSpaceSqFt','sq ft medical']]){
   const value=count(project[key]);
   if(value>0)return number(value)+' '+suffix+(kind==='master-plan'?' · district-wide':'');

@@ -484,14 +484,28 @@
     lastScreened.sort((a,b)=>(a.distance??0)-(b.distance??0)||a.name.localeCompare(b.name));
     const unknown=counted.filter(r=>r.coverage.missingStart||r.coverage.missingFinish).length,overlap=counted.filter(r=>r.screen==='overlap').length;
     $('infraStats').replaceChildren();for(const [n,label] of [[counted.length,reference?'near alignment':'mapped projects'],[overlap,'possible overlaps'],[unknown,'missing dates']]){const s=node('div');s.append(node('strong','',String(n)),node('span','',label));$('infraStats').append(s);}
+    const boundaryRows=typeof countyBoundaryFeatures==='undefined'?[]:countyBoundaryFeatures;
+    const outside=!!reference&&boundaryRows.length>=3&&boundaryRows.every(f=>C.geometryDistance(reference,f.geometry)>threshold);
+    const coverageState=C.coverageState(sourceResults,{outside,loading:!!infrastructureLoad&&!sourceResults.length});
+    const coverageText={
+      outside:'Outside coverage. This alignment and buffer are outside the loaded service-area boundaries.',
+      failed:'Public infrastructure sources could not load. Retry before drawing conclusions about work here.',
+      loading:'Loading published infrastructure sources…',
+      partial:'Source coverage is partial. Unavailable or capped feeds may omit matches.',
+      covered:'No mapped projects match these filters in the connected sources.',
+      idle:'Enable the layer to load public sources.'
+    };
     const failed=sourceResults.filter(r=>!r.ok).length;let message=loadedAt?String(lastScreened.length)+' mapped shown · '+lastUnlocated.length+' unmapped / area-wide · '+lastPotential.length+' possible duplicates'+(failed?' · '+failed+' source(s) unavailable':'')+' · latest successful feed '+loadedAt.toLocaleTimeString():sourceResults.length?failed+' source(s) unavailable · no successful source data loaded. Retry the sources.':'Enable the layer to load public sources.';
+    if(coverageState!=='covered')message=coverageText[coverageState]+(lastScreened.length?' '+lastScreened.length+' available matches shown.':'');
+    else if(!lastScreened.length)message=coverageText.covered+(lastUnlocated.length?' '+lastUnlocated.length+' source records have no usable location.':'');
+    $('infraMessage').dataset.coverage=coverageState;
     if((start&&!finish)||(!start&&finish))message+=' · Set both comparison dates.';
     if(start&&finish&&C.schedule(null,null,start,finish)==='invalid-reference')message='Finish must be on or after start. No overlap results are available.';
     $('infraMessage').textContent=message;$('infraExport').disabled=!loadedAt||!lastScreened.length;
     if(outlook)$('infraMessage').textContent+=' · Uses dated construction evidence or the agency’s active-work phase. Undated planned work is excluded.';
     if(cityView?.active)$('infraMessage').textContent+=' · '+cityView.label+' boundary. Unmapped records are outside this view.';
     if(manualDateError)$('infraMessage').textContent+=' · '+manualDateError;
-    layerHelp.textContent=loadedAt?String(lastScreened.length)+' mapped projects shown'+(failed?' · '+failed+' source(s) unavailable':''):'Four-jurisdiction infrastructure';
+    layerHelp.textContent=['failed','outside','loading'].includes(coverageState)?coverageText[coverageState]:loadedAt?String(lastScreened.length)+' mapped shown'+(coverageState==='partial'?' · partial source coverage':''):'Four-jurisdiction infrastructure';
     renderInfrastructureMap();
     renderInfrastructureCards($('infrastructureList'),lastScreened,40,'Mapped projects',row=>{
       const card=node('article','land-project'),head=button(row.name,()=>focusInfrastructure(row),'land-project-name'),badge=node('span','land-badge '+row.screen,row.screen==='unknown'&&row.coverage.missingStart!==row.coverage.missingFinish?'Timing incomplete':labels[row.screen]);
@@ -504,7 +518,7 @@
       const stale=warnings(row).filter(v=>!v.startsWith('Representative'));if(stale.length)card.append(note(stale.join(' ')));
       return card;
     });
-    if(loadedAt&&!lastScreened.length)$('infrastructureList').append(note('No mapped projects match within the connected sources. Unmapped records and other agency work may still be relevant.'));
+    if(!lastScreened.length)$('infrastructureList').append(note(coverageText[coverageState]));
     $('infraUnlocatedSummary').textContent='Unmapped / area-wide records ('+lastUnlocated.length+')';
     $('infraExportUnlocated').disabled=!lastUnlocated.length;
     renderInfrastructureCards($('infraUnlocatedList'),lastUnlocated,30,'Unmapped projects',row=>{

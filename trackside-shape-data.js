@@ -18,5 +18,23 @@ return[
 ];}
 function infrastructure(rows,results,loadedAt){return{id:'public_infrastructure',title:'Public infrastructure',geometryType:'Point',scope:'All currently loaded and reconciled public infrastructure records, independent of map filters. This is not an exhaustive jurisdiction inventory. Unlocated records retain Null Shapes. Duplicate ART/BRT/LRT alignments excluded by the existing reconciliation are not reintroduced.',source:'Official municipal/county GIS and ARC MTP/TIP sources',metadata:{retrieved_at:loadedAt||'',sources:results.map(r=>({name:r.source?.name,url:r.source?.url,ok:r.ok,count:r.count,truncated:!!r.truncated,source_updated:r.sourceUpdated||''}))},features:rows.map(r=>feature(r.geometry||null,{...r.raw,id:r.id,name:r.name,agency:r.agency,jurisdiction:r.jurisdiction,municipality:r.municipality,category:r.category,source_status:r.sourceStatus,construction_start:r.start,construction_finish:r.finish,manual_start_certainty:r.manualSchedule?.start_certainty,manual_finish_certainty:r.manualSchedule?.finish_certainty,construction_date_source:r.manualSchedule?.source_url,agency_start:r.agencySchedule?r.agencySchedule.start:r.start,agency_finish:r.agencySchedule?r.agencySchedule.finish:r.finish,schedule_type:r.scheduleType,geometry_basis:r.geometryBasis,location_note:r.locationNote,source_url:r.projectUrl||r.source?.viewer||r.source?.url,source_layer:r.source?.url,source_updated:r.updated,geometry_updated:r.geometryUpdated,possible_duplicate:!!r.possibleMatches?.length,arc_references:r.arcReferences?.map(a=>({id:a.sourceId,status:a.sourceStatus,url:a.projectUrl||a.source?.url}))}))};}
 function circle(center,radius,vertices=128){const R=6371008.8,toRad=d=>d*Math.PI/180,toDeg=d=>d*180/Math.PI,a=toRad(center[0]),o=toRad(center[1]),d=radius/R,ring=[];if(!point([center[1],center[0]])||!Number.isFinite(radius)||radius<=0)throw Error('Invalid buffer');for(let i=0;i<vertices;i++){const b=i/vertices*2*Math.PI,lat=Math.asin(Math.sin(a)*Math.cos(d)+Math.cos(a)*Math.sin(d)*Math.cos(b)),lng=o+Math.atan2(Math.sin(b)*Math.sin(d)*Math.cos(a),Math.cos(d)-Math.sin(a)*Math.sin(lat));ring.push([toDeg(lng),toDeg(lat)]);}ring.push([...ring[0]]);return{type:'Polygon',coordinates:[ring]};}
-return{point,feature,projects,projectProps,sr2t,localBus,infrastructure,circle};
+function mapView(layers,bounds,prepareIntersector,accept=()=>true){
+ const [west,south,east,north]=bounds;
+ if(!bounds.every(Number.isFinite)||west>=east||south>=north)throw Error('The map extent is unavailable.');
+ const geometry={type:'Polygon',coordinates:[[[west,south],[east,south],[east,north],[west,north],[west,south]]]};
+ const intersects=prepareIntersector({bounds,geometry});
+ function within(g){
+  if(!g)return false;
+  if(g.type==='GeometryCollection')return g.geometries.some(within);
+  if(g.type==='Point'){
+   const [x,y]=g.coordinates;
+   return x>=west&&x<=east&&y>=south&&y<=north;
+  }
+  return intersects(g);
+ }
+ return layers.map(({tables,...layer})=>({...layer,scope:'Current map view. Enabled layers and active filters. Intersecting features kept whole; unmapped records and supplementary tables excluded.',
+  metadata:{...layer.metadata,export_scope:'map_view',bounds,geometry_policy:'whole_intersections'},
+  features:layer.features.filter(f=>accept(layer.id,f.properties)&&within(f.geometry))}));
+}
+return{point,feature,projects,projectProps,sr2t,localBus,infrastructure,circle,mapView};
 });

@@ -268,6 +268,7 @@
     window.TracksideAreaViews.showBrief({brief,totals,nearby,scope:'Inside the imported MARTA Reach boundary.'},()=>{
       const rows=Object.entries(model.groups).flatMap(([key,items])=>items.map(({project,location})=>({
         color:key==='inside'?'#174a83':transferColor,
+        legendLabel:key==='inside'?'Inside Reach zone':'Nearby development',
         row:{geometry:Number.isFinite(project.lng)&&Number.isFinite(project.lat)?point(project.lng,project.lat):location.geometry}
       })));
       return window.TracksideBriefingMap.create({

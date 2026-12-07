@@ -161,6 +161,6 @@ checkbox.addEventListener('change',()=>{
  void setVisible(checkbox.checked).catch(()=>{}).finally(saveVisibility);
 });
 map.on('moveend zoomend',drawLabels);
-window.TracksideCityLimits=Object.freeze({load,locate,siteLocations,scopeRegions,setVisible,get visible(){return map.hasLayer(cityLayer);}});
+window.TracksideCityLimits=Object.freeze({load,locate,siteLocations,scopeRegions,setVisible,get visible(){return map.hasLayer(cityLayer);},get exportFeatures(){return catalog?.display?.features||[];}});
 if(readMapLayerPreferences().cities)void setVisible(true).catch(saveVisibility);
 })();

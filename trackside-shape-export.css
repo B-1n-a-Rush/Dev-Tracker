@@ -3,3 +3,6 @@
 @media(max-width:620px){.shape-choices{grid-template-columns:1fr}.shape-head,.shape-body{padding:15px}.shape-footer{padding:12px 15px;align-items:stretch;flex-direction:column}.shape-primary{width:100%}.shape-head h2{font-size:24px}}
 
 .shape-react-root,.shape-react-window{display:flex;flex-direction:column;min-height:0;max-height:calc(100dvh - 38px);overflow:hidden}.shape-react-root{width:100%}.shape-react-window>.shape-body{flex:1 1 auto}.shape-react-window>.shape-head,.shape-react-window>.shape-footer{flex:0 0 auto}.shape-loading{padding:24px}.shape-loading .land-button{margin:8px 8px 0 0}
+.shape-scope { display:grid; gap:.2rem; color:var(--ink); font-size:.82rem; }
+.shape-scope select { max-width:100%; padding:.35rem; }
+.shape-scope small { max-width:24ch; }
