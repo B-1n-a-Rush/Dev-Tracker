@@ -11,6 +11,7 @@ export interface ExportSnapshot {
   readonly isAdmin: boolean;
   readonly includeDrafts: boolean;
   readonly scope: 'published' | 'analysis' | 'view';
+  readonly toolLayer?: string;
   readonly busy: boolean;
   readonly message: string;
   readonly error: boolean;

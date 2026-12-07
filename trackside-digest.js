@@ -350,6 +350,12 @@ function renderManagedWatches(){const root=$('followingManageList');if(!root)ret
 function hasBusWatch(id){return watches.some(w=>w.scope.type==='bus'&&w.scope.key==='bus:'+id);}
 function followBusRoute(id,name){return open({type:'bus',key:'bus:'+id,name,radius:804.672},{quick:true,tab:'updates'});}
 setupFollowing();read();if(storageError)say(storageError,true);window.TracksideDigest={open,hasBusWatch,followBusRoute,openSaved:()=>open(null,{tab:'saved'}),check,syncSavedProjects,hydrateSavedFlags,savedStatus,get watches(){return structuredClone(watches);}};
-(window.tracksideAppReady||Promise.resolve()).then(()=>syncSavedProjects());
+async function refreshFollowingBadge(){
+ await (window.tracksideAppReady||Promise.resolve());
+ await syncSavedProjects();
+ if(!storageError)await check(false);
+}
+void refreshFollowingBadge();
+window.addEventListener('pageshow',event=>{if(event.persisted)void refreshFollowingBadge();});
 window.addEventListener('storage',e=>{if(e.key===C.storageKey){read();window.dispatchEvent(new Event('trackside:watches-updated'));if(dialog.open)render();}if(e.key===(typeof projectStorageKey==='string'?projectStorageKey:'trackside-atl-projects-v1')){hydrateSavedFlags();syncSavedProjects();}});
 })();

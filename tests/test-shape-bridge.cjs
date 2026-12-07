@@ -13,6 +13,36 @@ test('Closing a build terminates its worker and settles the pending export',asyn
 test('Role loss cancels a pending export and clears draft intent',async()=>{const f=fixture({admin:true,deferred:true});await f.open('development_projects');f.bridge.actions.setIncludeDrafts(true);const p=f.bridge.actions.download();await tick();f.ctx.supabaseAdmin=false;f.ctx.updateAdminUi();f.resolveRead([]);await p;assert.equal(f.metrics.downloads,0);assert.equal(f.bridge.getSnapshot().includeDrafts,false);assert.match(f.bridge.getSnapshot().message,/Session changed/);});
 test('SR2T GIS exports stay public-only even for administrators',async()=>{for(const staff of [false,true]){const f=fixture({admin:staff,worker:false});await f.open('sr2t_stops');f.bridge.actions.setIncludeDrafts(true);await f.bridge.actions.download();assert.equal(f.calls[0].staff,false);assert.equal(f.metrics.downloads,1);}});
 test('Unavailable selection cannot start a download and refresh does not restore cleared defaults',async()=>{const f=fixture();await f.open('study_area');await f.bridge.actions.download();assert.equal(f.metrics.downloads,0);f.bridge.actions.clearSelection();f.bridge.actions.refresh();assert.equal(f.bridge.getSnapshot().layers.some(l=>l.checked),false);});
+test('Bus tool exports stay scoped to the active findings and restore the general map selection',async()=>{
+ const f=fixture({worker:false});
+ f.ctx.TracksideLocalBus={
+  visibleFindings:[{project_id:'filtered'}],
+  exportFindings:[{project_id:'filtered',project_name:'Filtered road work',geometry:null,stop_ids:[]}],
+ };
+ f.ctx.TracksideShapeData.feature=(geometry,properties)=>({geometry,properties});
+ let captured;
+ const build=f.ctx.TracksideShapefile.build;
+ f.ctx.TracksideShapefile.build=layers=>{captured=layers;return build(layers);};
+ await f.open();
+ f.bridge.actions.clearSelection();
+ f.bridge.actions.toggleLayer('rail_stations',true);
+ f.bridge.actions.setScope('analysis');
+ assert.equal(f.bridge.getSnapshot().scope,'published');
+ assert.equal(f.bridge.getSnapshot().layers.some(layer=>layer.id==='bus_impacts'),false);
+ await f.open('bus_impacts');
+ assert.equal(f.bridge.getSnapshot().toolLayer,'bus_impacts');
+ f.bridge.actions.setScope('published');
+ f.bridge.actions.selectAll();
+ assert.equal(f.bridge.getSnapshot().scope,'analysis');
+ assert.deepEqual(Array.from(f.bridge.getSnapshot().layers,layer=>layer.id),['bus_impacts']);
+ await f.bridge.actions.download();
+ assert.equal(captured.length,1);
+ assert.equal(captured[0].features[0].properties.project_id,'filtered');
+ assert.equal(captured[0].metadata.export_scope,'analysis');
+ f.bridge.actions.close();
+ await f.open();
+ assert.deepEqual(Array.from(f.bridge.getSnapshot().layers.filter(layer=>layer.checked),layer=>layer.id),['rail_stations']);
+});
 test('Worker-unavailable fallback still builds and downloads',async()=>{const f=fixture({worker:false});await f.open('development_projects');await f.bridge.actions.download();assert.equal(f.metrics.downloads,1);});
 (async()=>{for(const[n,fn]of tests){await fn();console.log('PASS '+n);}console.log(tests.length+' export bridge checks passed');})().catch(e=>{console.error(e);process.exitCode=1;});
 

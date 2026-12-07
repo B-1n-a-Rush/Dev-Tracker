@@ -44,8 +44,10 @@
 }
 
 @media (min-width: 951px) {
-  .bus-primary-controls { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .bus-primary-controls { grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr)); }
 }
+.bus-export-actions { align-items: center; flex-wrap: wrap; margin: .35rem 0 .65rem; }
+.bus-export-actions span { font-size: .85rem; font-weight: 600; }
 .bus-finding-card > button { width: 100%; }
 .bus-finding-card details { padding: .32rem .7rem; font-size: .82rem; }
 .bus-finding-card ul { margin: .35rem 0; padding-left: 1.12rem; }

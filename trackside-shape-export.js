@@ -25,7 +25,7 @@ const descriptions=[
 ['walking_paths','Current walking-access paths','Calculated reachable paths with walking-time bands and OSM provenance.'],
 ['bus_impacts','Current bus construction findings','Potential matches from the last route screening; no private review notes.']
 ];
-function available(id){switch(id){case'reach_zones':return !!window.TRACKSIDE_REACH_DATA;case'loaded_parcels':return !!window.TracksideLand?.parcelFeatures?.length;case'service_area':return !!(typeof serviceAreaLayer!=='undefined'&&serviceAreaLayer.getLayers().length);case'study_area':return typeof studyAreaGeometry!=='undefined'&&!!studyAreaGeometry;case'station_buffer':return typeof stationBuffer!=='undefined'&&!!stationBuffer;case'walking_paths':return !!window.TracksideWalkingAccess?.result;case'bus_impacts':return !!window.TracksideLocalBus?.findings?.length;case'public_infrastructure':return !!window.TracksideLand;default:return true;}}
+function available(id){switch(id){case'reach_zones':return !!window.TRACKSIDE_REACH_DATA;case'loaded_parcels':return !!window.TracksideLand?.parcelFeatures?.length;case'service_area':return !!(typeof serviceAreaLayer!=='undefined'&&serviceAreaLayer.getLayers().length);case'study_area':return typeof studyAreaGeometry!=='undefined'&&!!studyAreaGeometry;case'station_buffer':return typeof stationBuffer!=='undefined'&&!!stationBuffer;case'walking_paths':return !!window.TracksideWalkingAccess?.result;case'bus_impacts':return !!window.TracksideLocalBus?.visibleFindings?.length;case'public_infrastructure':return !!window.TracksideLand;default:return true;}}
 
 const analysisLayers=new Set(['public_infrastructure','study_area','station_buffer','walking_paths','bus_impacts']);
 const publishedLayers=new Set(descriptions.map(([id])=>id).filter(id=>!analysisLayers.has(id)||id==='public_infrastructure'));
@@ -51,10 +51,11 @@ function viewLayer(id){
   default:return false;
  }
 }
-function availableInScope(id,scope){
- return available(id)&&(scope==='view'?viewLayer(id):scope==='analysis'?analysisLayers.has(id):publishedLayers.has(id));
+function listedInScope(id,scope){
+ return scope==='view'?viewLayer(id):scope==='analysis'?analysisLayers.has(id):publishedLayers.has(id);
 }
-const model=State.create(descriptions,availableInScope,admin,id=>analysisLayers.has(id)&&id!=='public_infrastructure'?'analysis':'published');
+function availableInScope(id,scope){return available(id)&&listedInScope(id,scope);}
+const model=State.create(descriptions,availableInScope,admin,id=>analysisLayers.has(id)?'analysis':'published',listedInScope);
 function exportView(){
  const bounds=map.getBounds();
  const select=new Set(lastVisibleProjects.map(project=>String(project.id)));
@@ -67,8 +68,8 @@ function message(text,error=false){model.message(text,error);}
 function sync(){model.setBusy(busy);}
 function cancel(){run++;worker?.terminate();worker=null;abortBuild?.(Error('Export canceled.'));abortBuild=null;busy=false;sync();}
 function close(){viewRequest++;cancel();dialog.close();focus?.focus?.();}
-function loading(failed=false){if(view)return;const box=N('div','shape-loading');box.append(N('h2','','Export map data'));box.querySelector('h2').id='shapeExportTitle';const note=N('p','',failed?'The export controls could not load. Retry or close this window.':'Opening export controls…');note.setAttribute('role',failed?'alert':'status');box.append(note);if(failed){const retry=N('button','land-button','Retry loading exports');retry.type='button';retry.addEventListener('click',()=>open());box.append(retry);}const b=N('button','land-button','Close shapefile export');b.type='button';b.addEventListener('click',close);box.append(b);host.replaceChildren(box);}
-function renderer(){if(window.TracksideShapeReact?.mount)return Promise.resolve(window.TracksideShapeReact);if(rendererPromise)return rendererPromise;rendererPromise=new Promise((resolve,reject)=>{const script=N('script');let finished=false;const finish=(err)=>{if(finished)return;finished=true;clearTimeout(timer);if(err){script.remove();reject(err);}else resolve(window.TracksideShapeReact);};const timer=setTimeout(()=>finish(Error('Export controls took too long to load.')),20000);script.src=new URL('react-ui/trackside-shape-react.js?v=128064855da0',document.baseURI).href;script.onload=()=>finish(window.TracksideShapeReact?.mount?null:Error('Export controls did not initialize.'));script.onerror=()=>finish(Error('Export controls could not load.'));document.head.append(script);}).finally(()=>{rendererPromise=null;});return rendererPromise;}
+function loading(failed=false){if(view)return;const box=N('div','shape-loading');box.append(N('h2','','Export map data'));box.querySelector('h2').id='shapeExportTitle';const note=N('p','',failed?'The export controls could not load. Retry or close this window.':'Opening export controls…');note.setAttribute('role',failed?'alert':'status');box.append(note);if(failed){const retry=N('button','land-button','Retry loading exports');retry.type='button';retry.addEventListener('click',()=>open(model.getSnapshot().toolLayer||undefined));box.append(retry);}const b=N('button','land-button','Close shapefile export');b.type='button';b.addEventListener('click',close);box.append(b);host.replaceChildren(box);}
+function renderer(){if(window.TracksideShapeReact?.mount)return Promise.resolve(window.TracksideShapeReact);if(rendererPromise)return rendererPromise;rendererPromise=new Promise((resolve,reject)=>{const script=N('script');let finished=false;const finish=(err)=>{if(finished)return;finished=true;clearTimeout(timer);if(err){script.remove();reject(err);}else resolve(window.TracksideShapeReact);};const timer=setTimeout(()=>finish(Error('Export controls took too long to load.')),20000);script.src=new URL('react-ui/trackside-shape-react.js?v=dc6a7deed5b0',document.baseURI).href;script.onload=()=>finish(window.TracksideShapeReact?.mount?null:Error('Export controls did not initialize.'));script.onerror=()=>finish(Error('Export controls could not load.'));document.head.append(script);}).finally(()=>{rendererPromise=null;});return rendererPromise;}
 const actions=Object.freeze({toggleLayer:model.toggleLayer,selectAll:model.selectAll,clearSelection:model.clearSelection,refresh:model.refresh,setScope:model.setScope,setIncludeDrafts:model.setIncludeDrafts,download,close,help:()=>window.TracksideControlsGuide?.open('layers')});
 async function open(only){cancel();if(!dialog.open)focus=document.activeElement;model.open(only);const request=++viewRequest;if(!dialog.open)dialog.showModal();if(view)return;loading();try{const ui=await renderer();if(request!==viewRequest||!dialog.open)return;view=ui.mount(host,{getSnapshot:model.getSnapshot,subscribe:model.subscribe,actions});}catch(error){if(request===viewRequest&&dialog.open){message(error.message,true);loading(true);}}}
 dialog.addEventListener('cancel',e=>{e.preventDefault();e.stopPropagation();close();});dialog.addEventListener('keydown',e=>{if(e.key==='Escape')e.stopPropagation();});
@@ -119,10 +120,29 @@ if(!view)return layers.map(layer=>scope==='analysis'?{...layer,
   }
  });
 }
-function build(layers){return new Promise((resolve,reject)=>{abortBuild=reject;try{worker=new Worker(new URL('trackside-shapefile.js?v=20261210-demo',document.baseURI));worker.onmessage=e=>{worker?.terminate();worker=null;abortBuild=null;e.data.ok?resolve(e.data):reject(Error(e.data.error));};worker.onerror=()=>{worker?.terminate();worker=null;abortBuild=null;try{resolve(S.build(layers));}catch(error){reject(error);}};worker.postMessage({layers,options:{}});}catch{abortBuild=null;try{resolve(S.build(layers));}catch(error){reject(error);}}});}
-async function download(){if(busy)return;const ids=model.selected();if(!ids.length)return;busy=true;const token=++run,isAdmin=admin(),scope=model.getSnapshot().scope,guard=()=>{if(token!==run||!dialog.open||admin()!==isAdmin)throw Error('Export canceled because the session or selection changed.');};sync();message('Preparing current layer data…');try{await window.tracksideAppReady;guard();if(scope==='view'&&(map.getSize().x<1||map.getSize().y<1))throw Error('Open the map before exporting its current view.');const layers=await collect(ids,scope,guard,scope==='view'?exportView():null);guard();message('Building shapefiles…');const result=await build(layers);guard();const blob=new Blob([result.zip],{type:'application/zip'}),url=URL.createObjectURL(blob),link=N('a');link.href=url;link.download='trackside-'+(ids.length===1?ids[0]:'map-data')+'-'+new Date().toISOString().slice(0,10)+'.zip';link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);const rows=result.manifest.reduce((n,m)=>n+m.records,0),unmapped=result.manifest.reduce((n,m)=>n+m.unmapped,0);message('Downloaded '+result.manifest.length+' shapefile layer(s) · '+rows+' records'+(unmapped?' · '+unmapped+' unmapped records retained in the attribute tables':'')+'. Read manifest.json for source coverage and limitations.');}catch(error){if(token===run)message('Export could not finish: '+error.message,true);}finally{if(token===run){busy=false;sync();}}}
+function build(layers){return new Promise((resolve,reject)=>{abortBuild=reject;try{worker=new Worker(new URL('trackside-shapefile.js?v=20261210-demo-final',document.baseURI));worker.onmessage=e=>{worker?.terminate();worker=null;abortBuild=null;e.data.ok?resolve(e.data):reject(Error(e.data.error));};worker.onerror=()=>{worker?.terminate();worker=null;abortBuild=null;try{resolve(S.build(layers));}catch(error){reject(error);}};worker.postMessage({layers,options:{}});}catch{abortBuild=null;try{resolve(S.build(layers));}catch(error){reject(error);}}});}
+function downloadSummary(result){
+ const summary=result.summary||{projects:null,gis_features:result.manifest.reduce((n,m)=>n+(m.mapped??m.records-m.unmapped),0),unmapped:result.manifest.reduce((n,m)=>n+m.unmapped,0)};
+ const count=(number,label,plural=label+'s')=>number.toLocaleString()+' '+(number===1?label:plural);
+ const parts=[summary.projects==null?'':count(summary.projects,'project'),count(summary.gis_features,'GIS feature')].filter(Boolean);
+ if(summary.unmapped)parts.push(count(summary.unmapped,'unmapped record'));
+ return 'Downloaded '+parts.join(' · ')+'.';
+}
+async function download(){if(busy)return;const ids=model.selected();if(!ids.length)return;busy=true;const token=++run,isAdmin=admin(),scope=model.getSnapshot().scope,guard=()=>{if(token!==run||!dialog.open||admin()!==isAdmin)throw Error('Export canceled because the session or selection changed.');};sync();message('Preparing current layer data…');try{await window.tracksideAppReady;guard();if(scope==='view'&&(map.getSize().x<1||map.getSize().y<1))throw Error('Open the map before exporting its current view.');const layers=await collect(ids,scope,guard,scope==='view'?exportView():null);guard();message('Building shapefiles…');const result=await build(layers);guard();const blob=new Blob([result.zip],{type:'application/zip'}),url=URL.createObjectURL(blob),link=N('a');link.href=url;link.download='trackside-'+(ids.length===1?ids[0]:'map-data')+'-'+new Date().toISOString().slice(0,10)+'.zip';link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);message(downloadSummary(result));}catch(error){if(token===run)message('Export could not finish: '+error.message,true);}finally{if(token===run){busy=false;sync();}}}
 
-const section=N('section','map-layer-section'),button=N('button','land-button','Export map data (.shp)');button.type='button';button.id='shapeExportOpen';button.setAttribute('aria-haspopup','dialog');button.addEventListener('click',()=>open());section.append(N('div','map-layer-section-title','GIS export'),button,N('p','land-note','Projects, routes, stops and available analysis layers.'));$('mapLayersPanel')?.append(section);
+const section=N('section','map-layer-section'),button=N('button','land-button','Export map data (.shp)');button.type='button';button.id='shapeExportOpen';button.setAttribute('aria-haspopup','dialog');button.addEventListener('click',()=>open());section.append(N('div','map-layer-section-title','GIS export'),button,N('p','land-note','Published map layers and the current map view.'));$('mapLayersPanel')?.append(section);
 const prior=updateAdminUi;updateAdminUi=function(...args){const value=prior(...args),next=admin();if(next!==lastAdmin){lastAdmin=next;cancel();model.authChanged();if(dialog.open)message('Session changed. Review the export selection and start again.');}model.refresh();return value;};
+for(const [panel,id,label] of [
+ ['stationDetail','station_buffer','Export station buffer (.shp)'],
+ ['studyAreaDetail','study_area','Export study boundary (.shp)']
+]){
+ const profile=$(panel)?.querySelector('.detail-body');
+ if(!profile)continue;
+ const action=N('button','area-view-button',label);
+ action.type='button';
+ action.setAttribute('aria-haspopup','dialog');
+ action.addEventListener('click',()=>open(id));
+ profile.append(action);
+}
 window.TracksideShapeExport={open};
 })();

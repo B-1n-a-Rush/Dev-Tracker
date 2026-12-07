@@ -84,6 +84,8 @@ test('Project type narrows results, timeline, overlap windows and CSV with other
  assert.doesNotMatch(csv,/Road work one/);
  await h.actions.input('busAgency','Roads');
  assert.deepEqual(ids(),[]);
+ assert.equal(h.registry.get('busExport').disabled,true);
+ assert.equal(h.registry.get('busExportShapefile').disabled,true);
  assert.deepEqual(options(),['All types','Roads & bridges','Utilities']);
  h.actions.clear();
  assert.equal(snap(h).controls.busProjectType.value,'');
@@ -96,11 +98,15 @@ test('Active and near-term findings lead the list and unknown timing stays visib
  const [planned,active]=h.rows;
  Object.assign(planned,{name:'A future project',start:'2026-12-20',finish:'2027-02-01',source:{kind:'atlanta'},scheduleType:'Construction'});
  Object.assign(active,{name:'Z agency reports construction',sourceStatus:'Under construction',start:null,finish:null,source:{kind:'atlanta'}});
- h.rows.push({...planned,id:'unknown',name:'0 Unknown timing',start:null,finish:null});
+ h.rows.push(
+  {...planned,id:'unknown',name:'0 Unknown timing',start:null,finish:null},
+  {...planned,id:'estimate',name:'B Estimated work now',start:'2026-11-01',finish:'2027-02-01'},
+  {...planned,id:'future',name:'A Later start',start:'2027-06-01',finish:'2027-09-01'}
+ );
  await h.ctx.TracksideLocalBus.open();
- assert.deepEqual(Array.from(snap(h).rows,r=>r.id),['two','one','unknown']);
- assert.ok(snap(h).rows[1].evidence.some(text=>text.includes('Proximity alone')));
- assert.equal(snap(h).rows[2].unknown,true);
+ assert.deepEqual(Array.from(snap(h).rows,r=>r.id),['two','estimate','one','future','unknown']);
+ assert.ok(snap(h).rows[2].evidence.some(text=>text.includes('Proximity alone')));
+ assert.equal(snap(h).rows[4].unknown,true);
  assert.match(h.registry.get('busNetworkMeta').textContent,/Service effective date: Not provided/);
  assert.match(h.registry.get('busNetworkMeta').textContent,/Network last checked:/);
 });
@@ -219,6 +225,23 @@ test('Result paging keeps full-route totals and auto-follows a selected project'
 test('Staff confirmations require both the evidence checkpoint and a decision reason',async()=>{const h=fixture();await h.ctx.TracksideLocalBus.open();h.registry.get('busReviewDecision').value='confirmed';await h.registry.get('busReviewForm').fire('submit');assert.equal(h.notes.size,0);h.registry.get('busReviewCheckpoint').checked=true;await h.registry.get('busReviewForm').fire('submit');assert.equal(h.notes.size,0);h.registry.get('busResolution').value='Reviewed construction limits and pedestrian access';await h.registry.get('busReviewForm').fire('submit');assert.equal(h.notes.get('one').bus_decision,'confirmed')});
 test('Saved follow-ups outside refreshed screening remain available to staff',async()=>{const h=fixture();await h.ctx.TracksideLocalBus.open();h.registry.get('busCoordinationNotes').value='Keep outside screening';h.registry.get('busReviewCheckpoint').checked=true;await h.registry.get('busReviewForm').fire('submit');h.rows.splice(h.rows.findIndex(row=>row.id==='one'),1);await h.ctx.TracksideLocalBus.refresh();assert.equal(h.registry.get('busSavedNotes').hidden,false);assert.match(h.registry.get('busSavedNotesList').textContent,/Keep outside screening/)});
 test('CSV exports use the selected pattern stop relationships',async()=>{const h=fixture({admin:false});const d=structuredClone(h.net.data.directions[0]);d.dir_id='out-B';d.pattern='B';h.net.data.directions.push(d);h.net.data.stops.push({stop_id:'s2',stop_name:'Pattern B only',geometry:{type:'Point',coordinates:[-84.44,33.75]}});h.net.data.relationships.push({record_id:'2',dir_id:'out-B',stop_id:'s2',distfeet:10});const blobs=[];h.ctx.URL=class extends URL{static createObjectURL(blob){blobs.push(blob);return 'blob:fixture'}static revokeObjectURL(){}};await h.ctx.TracksideLocalBus.open();await h.actions.input('busPattern','pattern:A');await h.registry.get('busExport').fire('click');const csv=await blobs[0].text();assert.match(csv,/s1/);assert.doesNotMatch(csv,/s2/);assert.equal(snap(h).rows[0].stops,1)});
-test('An unmatched route search clears prior results and disables CSV export',async()=>{const h=fixture({admin:false});await h.ctx.TracksideLocalBus.open();await h.actions.input('busRouteSearch','not-a-route','input');await new Promise(resolve=>setTimeout(resolve,210));assert.equal(snap(h).rows.length,0);assert.equal(snap(h).timeline,null);assert.equal(snap(h).route,null);assert.equal(h.registry.get('busExport').disabled,true)});
+test('The complete local route list is ordered by route number and selects a route by ID',async()=>{
+ const h=fixture({admin:false});
+ for(const [id,name] of [['r132','132 Tilly Mill Road'],['r7','7 Example Route']]){
+  h.net.data.routes.push({line_id:id,line_name:name,line_color:'#123456'});
+  h.net.data.directions.push({...h.net.data.directions[0],line_id:id,dir_id:id+'-out'});
+  h.net.mode_overrides[id]={mode:'local_bus',evidence:'Fixture classifies bus mode'};
+ }
+ await h.ctx.TracksideLocalBus.open();
+ assert.deepEqual(Array.from(snap(h).controls.busRoute.options,o=>o.value),['r7','r14','r132']);
+ assert.equal(snap(h).controls.busRouteSearch,undefined);
+ await h.actions.input('busRoute','r132');
+ assert.equal(snap(h).route.name,'132 Tilly Mill Road');
+ assert.equal(h.ctx.TracksideLocalBus.visibleFindings.length,2);
+ assert.ok(h.ctx.TracksideLocalBus.visibleFindings.every(f=>f.line_id==='r132'));
+ await h.registry.get('closeLocalBusWorkspace').fire('click');
+ await h.ctx.TracksideLocalBus.open();
+ assert.equal(snap(h).controls.busRoute.value,'r132');
+});
 (async()=>{for(const[n,f]of tasks){await f();console.log('PASS '+n)}console.log(tasks.length+' bus controller integration checks passed')})().catch(e=>{console.error(e);process.exitCode=1});
 
