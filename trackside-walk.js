@@ -51,6 +51,14 @@ const corridorBody=$('corridorDetail')?.querySelector('.detail-body');if(corrido
 
 const projectEntranceGraphs=new WeakMap();
 const projectSidewalkGraphs=new WeakMap();
+const frontageStartsByGraph=new WeakMap();
+let frontageLookup;
+function mappedFrontageStarts(graph,geometry){
+ let byGeometry=frontageStartsByGraph.get(graph);
+ if(!byGeometry)frontageStartsByGraph.set(graph,byGeometry=new WeakMap());
+ if(!byGeometry.has(geometry))byGeometry.set(geometry,window.TracksideWalkFrontage.starts(graph,geometry));
+ return byGeometry.get(geometry);
+}
 async function estimateRailEntrance(projectPoint,stationPoint){
  const snapshot=await loader.load(stationPoint);
  if(C.distance(projectPoint,snapshot.center)>snapshot.radius_m)return null;
@@ -92,7 +100,7 @@ async function nearbyBusStops(projectPoint){
  return {name,verified,stops:stops.map(stop=>({...stop,meters:C.distance(projectPoint,stop.point)}))
   .filter(stop=>stop.meters<=804.672).sort((a,b)=>a.meters-b.meters).slice(0,5)};
 }
-async function estimateBusStop(projectPoint,stopPoint){
+async function estimateBusStop(projectPoint,stopPoint,project){
  let catalog;
  try{catalog=await loader.list();}catch{return {state:'unavailable',mapPoint:stopPoint};}
  // Keep the endpoints and their allowed snap offsets inside the saved area.
@@ -101,6 +109,7 @@ async function estimateBusStop(projectPoint,stopPoint){
  if(!entries.length)return {state:'outside',mapPoint:stopPoint};
  const priority={'disconnected':4,'stop-gap':3,'project-gap':2,'no-sidewalks':1};
  let best=null;
+ const checked=[];
  for(const {entry} of entries.slice(0,3)){
   try{
    const snapshot=await loader.load(entry.center);
@@ -113,8 +122,28 @@ async function estimateBusStop(projectPoint,stopPoint){
    const result=sidewalkGraph?C.busStopAssessment(sidewalkGraph,projectPoint,stopPoint):{state:'no-sidewalks',mapPoint:stopPoint};
    result.sourceDate=snapshot.source_timestamp||snapshot.data.osm3s?.timestamp_osm_base||'';
    if(result.state==='found')return result;
+   if(result.state==='project-gap'&&result.stopGapMeters!==null&&result.stopGapMeters<=20){
+    checked.push({sidewalkGraph,snapshot,sourceDate:result.sourceDate});
+   }
    if(!best||priority[result.state]>priority[best.state])best=result;
   }catch{ /* An overlapping saved snapshot may still cover this pair. */ }
+ }
+ if(best?.state==='project-gap'&&checked.length&&project&&window.TracksideWalkFrontage){
+  frontageLookup||=window.TracksideWalkFrontage.create();
+  const geometry=await frontageLookup.forProject(project,projectPoint);
+  if(geometry){
+   let frontage;
+   for(const {sidewalkGraph,snapshot,sourceDate} of checked){
+    const starts=mappedFrontageStarts(sidewalkGraph,geometry)
+     .filter(({hit})=>C.distance(hit.point,snapshot.center)<=snapshot.radius_m-1);
+    if(!starts.length)continue;
+    const {trace}=C.busStopAssessment(sidewalkGraph,projectPoint,stopPoint,{frontageStarts:starts});
+    if(trace&&(!frontage||trace.meters<frontage.trace.meters)){
+     frontage={state:'found',trace:{...trace,origin:'parcel-frontage'},sourceDate};
+    }
+   }
+   if(frontage)return frontage;
+  }
  }
  return best||{state:'unavailable',mapPoint:stopPoint};
 }

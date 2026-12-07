@@ -86,7 +86,7 @@
   const {inventory,error}=await inventoryTask;
   for(const stop of inventory?.stops||[]){
    if(run!==generation||!dialog.open)return;
-   const result=await service.estimateBusStop(context.point,stop.point);
+   const result=await service.estimateBusStop(context.point,stop.point,context.project);
    rows.push({kind:'bus',destination:stop,result});
   }
   if(run!==generation||!dialog.open)return;
@@ -118,8 +118,9 @@
    }
    distance.append(document.createTextNode(miles(destination.meters)));
    if(result.trace){
-    walk.append(el('strong',walkTime(result.trace.minutes)),el('small',miles(result.trace.meters)+' along mapped paths'),
-     action('Show route on map',closeThen(()=>context.onRoute(result.trace,kind==='bus'?destination:null))));
+    walk.append(el('strong',walkTime(result.trace.minutes)),el('small',miles(result.trace.meters)+' along mapped paths'));
+    if(result.trace.origin==='parcel-frontage')walk.append(el('small','Estimated from parcel frontage. On-site walking is excluded.'));
+    walk.append(action('Show route on map',closeThen(()=>context.onRoute(result.trace,kind==='bus'?destination:null))));
    }else{
     walk.append(el('strong','Unavailable'),el('small',reason(result)));
     if(kind==='bus')walk.append(gapActions(context,destination,result,closeThen(context.onGap),closeThen(context.onReport)));

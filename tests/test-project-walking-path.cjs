@@ -96,3 +96,39 @@ test('Bus diagnostics distinguish project, stop, missing sidewalk data and a rea
  const untagged=C.build({elements:[...nodes,pathWay(1,[1,2])]},{sidewalksOnly:true});
  assert.equal(C.busStopAssessment(untagged,start,stop).state,'no-sidewalks');
 });
+
+const F=require(runtime+'/trackside-walk-frontage.js');
+const frontageParcel={type:'Polygon',coordinates:[[[0,-.002],[.002,-.002],[.002,0],[0,0],[0,-.002]]]};
+test('A large parcel uses the mapped frontage, with no connector across a street',()=>{
+ const graph=C.build({elements:[
+  node(1,0,0),node(2,.002,0),node(3,.003,0),
+  node(4,0,.00012),node(5,.003,.00012),
+  pathWay(1,[1,2,3],{footway:'sidewalk'}),
+  pathWay(2,[4,5],{footway:'sidewalk'})
+ ]},{sidewalksOnly:true});
+ const pin=[.001,-.001],nearSide=[.0025,0],farSide=[.0025,.00012];
+ const starts=F.starts(graph,frontageParcel);
+ assert.deepEqual(starts.map(start=>start.edge.way_id),[1]);
+ assert.equal(C.busStopAssessment(graph,pin,nearSide).state,'project-gap');
+ const near=C.busStopAssessment(graph,pin,nearSide,{frontageStarts:starts});
+ assert.equal(near.state,'found');
+ assert.equal(near.trace.gapMeters,0);
+ assert.deepEqual(near.trace.coordinates[0],[.001,0]);
+ assert.equal(C.busStopAssessment(graph,pin,farSide,{frontageStarts:starts}).state,'project-gap');
+});
+test('Parcel frontage uses the verified address ahead of a conflicting linked footprint',async()=>{
+ let queries=0;
+ const pin=[.0024,-.001],linked={type:'Polygon',coordinates:[[[.0021,-.002],[.003,-.002],[.003,0],[.0021,0],[.0021,-.002]]]};
+ const project={location:'',name:'1060 Donald Hollowell Pkwy',parcels:[{geometry:linked}]};
+ const row={title:'1060 Donald Lee Hollowell Pkwy NW'};
+ const client={
+  async search(){queries++;return {rows:[row],failures:[]};},
+  async resolve(place){assert.equal(place,row);return {feature:{geometry:frontageParcel}};}
+ };
+ const lookup=F.create(client);
+ assert.deepEqual(await Promise.all([lookup.forProject(project,pin),lookup.forProject(project,pin)]),[frontageParcel,frontageParcel]);
+ assert.equal(queries,1);
+ assert.equal(await lookup.forProject(project,[.04,-.001]),null);
+ const ambiguous=F.create({...client,async search(){return {rows:[row,{title:'1060 Donald Lee Hollowell Pkwy SW'}],failures:[]};}});
+ assert.equal(await ambiguous.forProject(project,pin),null);
+});

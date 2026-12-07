@@ -76,7 +76,7 @@ function origins(stations,routes,legacy=[]){const out=stations.map(s=>({id:'rail
 function featureCollection(result){return{type:'FeatureCollection',features:result.segments.map(s=>({type:'Feature',properties:{osm_way_id:s.edge.way_id,classification:s.edge.tags.highway,footway:s.edge.tags.footway||null,basis:'Mapped connected pedestrian path; field verification required'},geometry:{type:'LineString',coordinates:s.coordinates}}))};}
 
 const incomingByGraph=new WeakMap();
-function traceToward(graph,projectPoint,seeds,{startGap,endpoint}){
+function traceToward(graph,projectPoint,seeds,{startGap,endpoint,starts}){
  if(!seeds.length)return null;
  let incoming=incomingByGraph.get(graph);
  if(!incoming){
@@ -102,8 +102,9 @@ function traceToward(graph,projectPoint,seeds,{startGap,endpoint}){
   }
  }
  let best=null;
- for(const edge of graph.edges){
-  const hit=project(projectPoint,graph.nodes.get(edge.a).point,graph.nodes.get(edge.b).point);
+ for(const candidate of starts||graph.edges){
+  const edge=starts?candidate.edge:candidate;
+  const hit=starts?candidate.hit:project(projectPoint,graph.nodes.get(edge.a).point,graph.nodes.get(edge.b).point);
   if(hit.distance>startGap||best&&hit.distance>best.gapMeters)continue;
   const a=edge.backward||hit.t<=1e-9?(dist.get(edge.a)??Infinity)+hit.t*edge.meters:Infinity;
   const b=edge.forward||hit.t>=1-1e-9?(dist.get(edge.b)??Infinity)+(1-hit.t)*edge.meters:Infinity;
@@ -140,7 +141,7 @@ function railEntranceAccess(graph,projectPoint,stationPoint){
  const {terminalNode,...result}=trace;
  return {...result,entranceId:terminalNode};
 }
-function busStopAssessment(graph,projectPoint,stopPoint){
+function busStopAssessment(graph,projectPoint,stopPoint,{frontageStarts}={}){
  if(!valid(projectPoint)||!valid(stopPoint))return {state:'unavailable'};
  if(!graph.edges.length)return {state:'no-sidewalks',mapPoint:stopPoint};
  let endpoint=null;
@@ -151,16 +152,18 @@ function busStopAssessment(graph,projectPoint,stopPoint){
  }
  const start=nearest(graph,projectPoint);
  const projectGapMeters=start?.distance??null,stopGapMeters=endpoint?.distance??null;
- if(!start||projectGapMeters>30)return {state:'project-gap',mapPoint:projectPoint,projectGapMeters,stopGapMeters};
+ const projectGap={state:'project-gap',mapPoint:projectPoint,projectGapMeters,stopGapMeters};
+ if((!start||projectGapMeters>30)&&!frontageStarts?.length)return projectGap;
  if(!endpoint||stopGapMeters>20)return {state:'stop-gap',mapPoint:stopPoint,stopGapMeters};
  const {t,edge}=endpoint,seeds=[];
  if(edge.forward||t<=1e-9)seeds.push([edge.a,t*edge.meters]);
  if(edge.backward||t>=1-1e-9)seeds.push([edge.b,(1-t)*edge.meters]);
- const trace=traceToward(graph,projectPoint,seeds,{startGap:30,endpoint});
+ const trace=traceToward(graph,projectPoint,seeds,{startGap:frontageStarts?0:30,endpoint,starts:frontageStarts});
  if(trace){
   const {terminalNode,...result}=trace;
   return {state:'found',trace:{...result,stopGapMeters:endpoint.distance}};
  }
+ if(frontageStarts)return projectGap;
  // Show the nearest mapped point actually reachable from the project-side path.
  const reachable=reach(graph,{point:start.point,edge_id:start.edge.id},1800);
  let closest=null;

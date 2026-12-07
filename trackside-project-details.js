@@ -48,7 +48,11 @@ function drawWalkingPath(projectPoint,result,stop){
  }
  const projectLatLng=[projectPoint[1],projectPoint[0]];
  if(!stop&&result.gapMeters>1)L.polyline([projectLatLng,path[0]],{...options,color:'#384760',weight:3,dashArray:'3 7',className:'project-walk-gap'}).addTo(walkLayer);
- const bounds=L.latLngBounds([projectLatLng,...path]);
+ const bounds=L.latLngBounds(result.origin==='parcel-frontage'?path:[projectLatLng,...path]);
+ if(result.origin==='parcel-frontage'){
+  L.circleMarker(path[0],{...options,interactive:true,radius:7,fillColor:'#fff',color:'#4632a8',fillOpacity:1,weight:3})
+   .bindTooltip('Estimated walking start at parcel frontage').addTo(walkLayer);
+ }
  if(stop){
   const stopLatLng=[stop.point[1],stop.point[0]];
   L.circleMarker(stopLatLng,{...options,radius:9,fill:false,color:'#a4510f',weight:3,className:'project-walk-bus-stop'}).addTo(walkLayer);
@@ -76,7 +80,9 @@ function presentWalkingResult(host,status,point,result,run,{stop,sourceDate}={})
   const gaps=[];
   if(result.gapMeters>1)gaps.push(Math.round(result.gapMeters*3.28084)+' ft from the project pin');
   if(result.stopGapMeters>1)gaps.push(Math.round(result.stopGapMeters*3.28084)+' ft to the stop point');
-  gap=gaps.length?'Unverified gaps excluded from the estimate: '+gaps.join(' and ')+'.':'The estimate covers the mapped route to the stop.';
+  gap=result.origin==='parcel-frontage'
+   ?'Estimated from parcel frontage. On-site walking is excluded.'+(result.stopGapMeters>1?' '+Math.round(result.stopGapMeters*3.28084)+' ft to the stop point is also excluded.':'')
+   :gaps.length?'Unverified gaps excluded from the estimate: '+gaps.join(' and ')+'.':'The estimate covers the mapped route to the stop.';
  }else{
   gap=result.gapMeters>1?Math.round(result.gapMeters*3.28084)+' ft unmapped or unverified between the project pin and path start. This distance is excluded from the time.':'The estimate begins at the mapped path near the project pin.';
  }
@@ -84,7 +90,8 @@ function presentWalkingResult(host,status,point,result,run,{stop,sourceDate}={})
  const label=document.createElement('label'),control=document.createElement('input'),key=document.createElement('p');
  label.className='project-walk-toggle';
  control.type='checkbox';
- key.textContent=stop?'Purple line: mapped sidewalk route. Orange ring: bus stop location.':'Solid line: mapped walk. Dotted line: unverified gap.';
+ key.textContent=result.origin==='parcel-frontage'?'Purple ring: estimated start at parcel frontage. Orange ring: bus stop.':
+  stop?'Purple line: mapped sidewalk route. Orange ring: bus stop location.':'Solid line: mapped walk. Dotted line: unverified gap.';
  key.hidden=true;
  label.append(control,document.createTextNode('Show walking route on map'));
  control.addEventListener('change',()=>{
@@ -123,7 +130,7 @@ async function showBusWalking(host,heading,status,point,run,service,context){
    details.textContent=(stop.meters/1609.344).toFixed(2)+' mi straight-line'+(stop.routes.length?' · Bus '+stop.routes.join(', '):'');
    estimate.textContent='Checking saved sidewalks and crossings…';
    try{
-    const result=await service.estimateBusStop(point,stop.point);
+    const result=await service.estimateBusStop(point,stop.point,context.project);
     if(walkRun!==attempt)return;
     if(result.state==='found')presentWalkingResult(paths,estimate,point,result.trace,attempt,{stop,sourceDate:result.sourceDate});
     else{
