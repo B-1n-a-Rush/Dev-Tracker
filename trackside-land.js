@@ -125,20 +125,30 @@
   layerSection.innerHTML='<div class="map-layer-section-title">Infrastructure</div><label class="map-layer-option"><span class="map-layer-copy"><strong>Public infrastructure projects</strong><small id="infrastructureLayerHelp">Four-jurisdiction coverage · roads, paths, sidewalks and utilities</small></span><input id="layerInfrastructure" type="checkbox" /></label><button type="button" class="land-button land-wide" id="browseInfrastructure">Browse & coordinate</button>';
   $('mapLayersPanel').querySelector('.map-layers-head').after(layerSection);
   const layerInput=$('layerInfrastructure'),layerHelp=$('infrastructureLayerHelp');
-  function setInfrastructureVisible(visible){
+  let infrastructureShownForTool=false;
+  function setInfrastructureVisible(visible,{temporary=false}={}){
+    infrastructureShownForTool=visible&&temporary;
     layerInput.checked=visible;
     if(visible){infraLayer.addTo(map);void loadInfrastructure();}
     else{map.removeLayer(infraLayer);infraHighlight.clearLayers();}
     renderInfrastructureMap();
     updateMapLayersCount();
   }
+  const shell=aside.closest('.shell');
+  const infrastructureToolObserver=new MutationObserver(()=>{
+    if(infrastructureShownForTool&&(infraPanel.hidden||!shell.classList.contains('detail-open'))){
+      setInfrastructureVisible(false);
+    }
+  });
+  infrastructureToolObserver.observe(shell,{attributes:true,attributeFilter:['class']});
+  infrastructureToolObserver.observe(infraPanel,{attributes:true,attributeFilter:['hidden']});
   layerInput.addEventListener('change',()=>setInfrastructureVisible(layerInput.checked));
   $('browseInfrastructure').addEventListener('click',browseInfrastructure);
   function safeSourceLink(text,url){const safe=C.http(url),element=node(safe?'a':'span','land-link',safe?text:'Source link unavailable');if(safe){element.href=safe;element.target='_blank';element.rel='noopener noreferrer';}return element;}
   function browseInfrastructure(){
     setPage('explore');
     document.querySelector('[data-view="map"]')?.click();
-    setInfrastructureVisible(true);
+    if(!layerInput.checked)setInfrastructureVisible(true,{temporary:true});
     showInfrastructure();
     $('mapLayersPanel').hidden=true;
     $('mapLayersButton').setAttribute('aria-expanded','false');

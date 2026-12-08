@@ -44,7 +44,7 @@ new MutationObserver(placeActiveFilters).observe(shell,{attributes:true,attribut
 const resultToolbar=make('div','ws-result-toolbar'),resultHeading=sidebar.querySelector('.section-head');resultHeading.before(resultToolbar);resultToolbar.append(resultHeading,viewSwitch);placeActiveFilters();
 const layersControl=$('mapLayersControl');layerSection.append(layersControl);
 for(const id of ['studyAreaControl','hereButton','walkingAccessButton'])if($(id))analyzeSection.append($(id));
-for(const id of ['browseInfrastructure','openCoordinationWatchlist','sr2tCoordOpen','openScheduleCoverage','openCoordinationHotspots','openLocalBusImpacts'])if($(id))coordinateSection.append($(id));
+for(const id of ['browseInfrastructure','openCoordinationWatchlist','sr2tCoordOpen','openLocalBusImpacts'])if($(id))coordinateSection.append($(id));
 const helper=make('p','ws-help');helper.hidden=true;helper.setAttribute('role','status');coordinateSection.append(helper);
 if(window.tracksideAppReady?.then){const launchers=[...coordinateSection.querySelectorAll('button')];launchers.forEach(b=>b.disabled=true);helper.hidden=false;helper.textContent='Loading routes…';window.tracksideAppReady.then(()=>{launchers.forEach(b=>b.disabled=false);helper.hidden=true;}).catch(()=>{helper.textContent='The route library could not load. Reload the tracker to try again.';});}
 const showTools=make('button','ws-show-tools','Show tools');showTools.type='button';showTools.setAttribute('aria-controls',panel.id);showTools.setAttribute('aria-expanded','true');showTools.addEventListener('click',()=>{setCollapsed(false);collapse.focus({preventScroll:true});});mapArea.append(showTools);

@@ -16,7 +16,7 @@ const cards=N('div','schedule-coverage-cards');cards.id='scheduleCoverageCards';
 body.append(controls,P('Dates keep their published wording and precision. Missing endpoints stay unknown. Verification age is based on the recorded check date, not when you open this dashboard.'),message,stats,queue,cards,history);dialog.append(head,body);document.body.append(dialog);
 let items=[],reviews=[],live=true,loading=false,token=0,historyToken=0,lastFocus=null,historyFocus=null,historyOffset=0,privateError='';
 function sourceLink(label,url){const safe=L.http(url);if(!safe)return P('Source link not available');const a=N('a','land-link',label);a.href=safe;a.target='_blank';a.rel='noopener noreferrer';return a;}
-function close(){token++;historyToken++;dialog.close();lastFocus?.focus?.();}
+function close(){token++;historyToken++;dialog.close();lastFocus?.focus?.({preventScroll:true});}
 dialog.addEventListener('cancel',e=>{e.preventDefault();close();});dialog.addEventListener('click',e=>{if(e.target===dialog)close();});
 function routes(){return brtArtRoutes.filter(r=>r.isPublished!==false&&!isExistingTransitRoute(r)).map(r=>({...r,kind:'rapid'}));}
 function countRechecks(item){return live?reviews.filter(r=>String(r.route_id)===String(item.route.remoteId)&&C.needsRecheck(r,item.schedule)).length:0;}
@@ -31,7 +31,7 @@ function render(){
   const facts=N('dl','schedule-route-facts');for(const [label,value]of [['Construction start',s.start_label||L.dateLabel(s.construction_start)],['Construction finish',s.finish_label||L.dateLabel(s.construction_finish)],['Published phase',s.phase||'No construction phase recorded'],['Last verified',s.checked_at?L.dateLabel(s.checked_at):'Not recorded'],['Source published',s.source_published_at?L.dateLabel(s.source_published_at):'Date not supplied']])facts.append(N('dt','',label),N('dd','',value));card.append(facts);
   card.append(sourceLink(s.source_title||'Schedule source ↗',s.source_url));for(const extra of s.additional_sources||[])if(L.http(extra.url))card.append(sourceLink(extra.title||'Additional source ↗',extra.url));
   if(item.issues.length){const list=N('ul','schedule-issues');for(const issue of item.issues)list.append(N('li','',issue));card.append(list);}else card.append(P('Construction endpoints and a recent source check are recorded. Dates may still be estimates.'));
-  const actions=N('div','land-actions'),open=B(privileged?'Review / edit schedule':'Open route watchlist',()=>inspect(item,privileged));open.id='scheduleOpenRoute-'+r.remoteId;actions.append(open);
+  const actions=N('div','land-actions'),open=B(privileged?'Review / edit schedule':'View route impacts',()=>inspect(item,privileged));open.id='scheduleOpenRoute-'+r.remoteId;actions.append(open);
   if(privileged){actions.append(B('Schedule history',()=>showHistory(item)));const n=countRechecks(item);if(n)actions.append(B('Recheck '+n+' coordination item'+(n===1?'':'s'),()=>inspect(item,false,true)));}
   card.append(actions);cards.append(card);
  }
@@ -60,10 +60,20 @@ async function showHistory(item,append=false){
   if(entries.length===30){const more=B('Load earlier changes',()=>{more.remove();historyOffset+=30;showHistory(item,true);});history.append(more);}
  }catch(error){if(request===historyToken&&admin())state.textContent='Could not load schedule history: '+error.message;}
 }
-async function open(options={}){if(!dialog.open){lastFocus=document.activeElement;dialog.showModal();}filter.value=options.queue?'needs':'all';await load();}
+async function open({queue=false,fromWatchlist=false}={}){
+ if(!dialog.open){
+  lastFocus=document.activeElement;
+  dismiss.classList.toggle('coord-back',fromWatchlist);
+  dismiss.textContent=fromWatchlist?'Back to Capital construction impacts':'×';
+  dismiss.setAttribute('aria-label',fromWatchlist?dismiss.textContent:'Close schedule coverage');
+  dialog.showModal();
+ }
+ filter.value=queue?'needs':'all';
+ await load();
+}
 filter.addEventListener('change',render);age.addEventListener('change',render);
-const layers=B('Schedule coverage',()=>open());layers.id='openScheduleCoverage';layers.classList.add('land-wide');$('openCoordinationWatchlist').after(layers);
-const inline=B('Schedule coverage',()=>open());inline.id='coordScheduleCoverageButton';$('coordClose').before(inline);
+const inline=B('Schedule coverage',()=>open({fromWatchlist:true}));
+inline.id='coordScheduleCoverageButton';inline.setAttribute('aria-haspopup','dialog');$('coordWatchlistTools').append(inline);
 const adminEntry=B('Route schedule verification queue',()=>{$('closeAuthModal').click();open({queue:true});});adminEntry.id='adminScheduleCoverageEntry';adminEntry.hidden=!admin();$('adminCoordinationEntry').before(adminEntry);
 const priorAdmin=updateAdminUi;updateAdminUi=function(...args){const result=priorAdmin(...args);adminEntry.hidden=!admin();token++;historyToken++;reviews=[];history.replaceChildren();history.hidden=true;if(dialog.open){render();load();}return result;};
 window.TracksideScheduleCoverage={open,close,refreshIfOpen(){if(dialog.open)load();}};

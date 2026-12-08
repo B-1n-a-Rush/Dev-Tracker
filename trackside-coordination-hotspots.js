@@ -34,7 +34,7 @@ async function screenHotspots(force){const rows=A.infrastructureRows,batch=route
 async function prepareAnchors(matches){const epoch=computeEpoch,missing=matches.filter(p=>!anchorPoints.has(p.key));if(!missing.length)return;try{if(!workerHasScreen)throw Error('No worker index');const response=await callWorker('anchors',{keys:missing.map(p=>p.key)});if(epoch===computeEpoch)for(const[key,point]of response)anchorPoints.set(key,point);}catch{for(let i=0;i<missing.length;i++){if(epoch!==computeEpoch)return;const pair=missing[i];anchorPoints.set(pair.key,H.anchor(pair.row.geometry,pair.route.geometry));if(i%4===3)await new Promise(resolve=>setTimeout(resolve,0));}}}
 
 function link(label,url){const a=N('a','land-link',label);a.href=D.http(url);a.target='_blank';a.rel='noopener noreferrer';return a;}
-function close(restore=true){token++;paintToken++;dialog.close();if(restore)lastFocus?.focus?.();}
+function close(restore=true){token++;paintToken++;dialog.close();if(restore)lastFocus?.focus?.({preventScroll:true});}
 dialog.addEventListener('cancel',e=>{e.preventDefault();close();});dialog.addEventListener('click',e=>{if(e.target===dialog)close();});
 function initMap(){if(hotspotMap)return;hotspotMap=L.map(mapNode,{preferCanvas:true,scrollWheelZoom:true}).setView([33.76,-84.39],10);tiles=L.tileLayer(cartoBasemapUrl,{maxZoom:20,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> &copy; <a href="https://carto.com/attribution/">CARTO</a>'}).addTo(hotspotMap);routeLayer=L.featureGroup().addTo(hotspotMap);markerLayer=L.featureGroup().addTo(hotspotMap);sourceLayer=L.featureGroup().addTo(hotspotMap);
  tiles.on('loading',()=>{tileErrors=0;mapStatus.textContent='Loading street map…';});tiles.on('tileerror',()=>{tileErrors++;mapStatus.textContent='Some street-map tiles could not load. Highlights may still appear.';});tiles.on('load',()=>{if(!tileErrors)mapStatus.textContent='';});const retry=B('Retry street map',()=>{tileErrors=0;mapStatus.textContent='Loading street map…';tiles.redraw();});retry.id='hotspotRetryMap';mapColumn.append(retry);
@@ -47,7 +47,7 @@ async function load(force=false,{fitOnLoad=false}={}){const request=++token;pain
   if(fitOnLoad||changed)fitRoutes();
   const access=admin(),responses=await Promise.allSettled([A.loadInfrastructure(force),window.TracksideCoordination.loadSchedules(),access?api.listCoordinationScheduleCheckpoints():Promise.resolve([])]);if(request!==token||!dialog.open)return;
   sourceAvailable=responses[0].status==='fulfilled'&&A.sourceResults.some(r=>r.ok);
-  if(access&&admin()){if(responses[2].status==='fulfilled')checkpoints=responses[2].value;else privateError='Administrator follow-up status is unavailable. Open the watchlist to retry.';}
+  if(access&&admin()){if(responses[2].status==='fulfilled')checkpoints=responses[2].value;else privateError='Administrator follow-up status is unavailable. Open Capital construction impacts to retry.';}
   pairs=[];if(sourceAvailable){message.textContent='Screening published alignments…';const result=await screenHotspots(force);if(request!==token||!dialog.open)return;pairs=result.pairs;routeErrors=result.errors;}
   if(request!==token||!dialog.open)return;loading=false;optionValue(category,[...new Set(A.infrastructureRows.map(r=>r.category))].sort().map(c=>[c,c]),'All types');optionValue(year,H.years(pairs).map(y=>[y,y]),'Any year in the published windows');page=0;await render();
  }catch(error){if(request===token){sourceAvailable=false;pairs=[];loading=false;await render();message.textContent='Hotspot screening unavailable: '+error.message;}}
@@ -94,16 +94,22 @@ function renderDetail(){results.scrollTop=0;const group=analysis.projects.find(g
   const reasons=N('ul');for(const reason of H.reasons(pair,year.value))reasons.append(N('li','',reason));section.append(reasons);
   if(D.http(pair.schedule.source_url))section.append(link(pair.schedule.source_title||'Route schedule source ↗',pair.schedule.source_url));if(pair.schedule.checked_at)section.append(P('Route source last verified '+D.dateLabel(pair.schedule.checked_at)+'.'));for(const extra of pair.schedule.additional_sources||[])if(D.http(extra.url))section.append(link(extra.title||'Additional route source ↗',extra.url));
   if(admin()){const checkpoint=checkpoints.find(r=>r.route_key===C.routeKey(pair.route)&&r.infrastructure_id===pair.row.id);section.append(P(privateError?'Follow-up status unavailable.':checkpoint?'Admin follow-up: '+C.statuses[checkpoint.status]+((window.TracksideScheduleCoverageCore?.needsRecheck(checkpoint,pair.schedule)||Dates.reviewNeeded(checkpoint,pair.row))?' · schedule checkpoint needs review':''):'Admin follow-up: Not reviewed'));}
-  section.append(B(admin()?'Open coordination follow-up':'Open full route watchlist',()=>openFollowup(pair)));detail.append(section);
+  section.append(B(admin()?'Open coordination follow-up':'View route impacts',()=>openFollowup(pair)));detail.append(section);
  }
- detail.append(P('The watchlist uses the full published route schedule.'));
+ detail.append(P('Capital construction impacts uses the full published route schedule.'));
 }
 async function openFollowup(pair){try{const opened=await window.TracksideCoordination.openItem(pair.route,pair.row.id,{distanceMeters:distance.value,jurisdiction:jurisdiction.value,category:category.value});if(opened!==false)close(false);}catch(error){detail.append(N('p','land-banner','Could not open the follow-up: '+error.message));}}
 function renderCoverage(){coverageBody.replaceChildren();for(const source of A.sourceResults){coverageBody.append(link(source.source.name,source.source.viewer),P(source.ok?source.count+' records retrieved'+(source.truncated?' (capped)':''):'Unavailable: '+source.error));if(source.source.coverage)coverageBody.append(P(source.source.coverage));}if(A.loadedAt)coverageBody.append(P('Infrastructure retrieved '+A.loadedAt.toLocaleString()+'. Retrieval does not verify project schedules.'));coverageBody.append(P('Screening uses the published route library.'));
 }
-async function open(preferred){
+async function open(preferred,{fromWatchlist=false}={}){
  const wasClosed=!dialog.open;
- if(wasClosed){lastFocus=document.activeElement;dialog.showModal();}
+ if(wasClosed){
+  lastFocus=document.activeElement;
+  dismiss.classList.toggle('coord-back',fromWatchlist);
+  dismiss.textContent=fromWatchlist?'Back to Capital construction impacts':'×';
+  dismiss.setAttribute('aria-label',fromWatchlist?dismiss.textContent:'Close coordination hotspot map');
+  dialog.showModal();
+ }
  body.scrollTop=0;results.scrollTop=0;
  initMap();
  hotspotMap.invalidateSize();
@@ -113,7 +119,11 @@ async function open(preferred){
 }
 for(const input of [route,jurisdiction,category,year,timing])input.addEventListener('change',async()=>{page=0;await render();if(input===route)fitRoutes();});distance.addEventListener('change',()=>load(false));geometryInput.addEventListener('change',showGeometry);
 for(const event of ['trackside:infrastructure-loaded','trackside:route-schedule-updated'])window.addEventListener(event,()=>{if(dialog.open&&!loading)void load(false);});
-const launch=B('Coordination hotspot map',()=>open());launch.id='openCoordinationHotspots';launch.classList.add('land-wide');$('openScheduleCoverage').after(launch);const inline=B('Hotspot map',()=>{const current=window.TracksideCoordination.route;void open(current?.kind==='rapid'?current:undefined);});inline.id='coordHotspotsButton';$('coordClose').before(inline);
+const inline=B('Hotspot map',()=>{
+ const current=window.TracksideCoordination.route;
+ void open(current?.kind==='rapid'?current:undefined,{fromWatchlist:true});
+});
+inline.id='coordHotspotsButton';inline.setAttribute('aria-haspopup','dialog');$('coordWatchlistTools').append(inline);
 const adminEntry=B('Open coordination hotspot map',()=>{$('closeAuthModal').click();open();});adminEntry.id='adminHotspotsEntry';adminEntry.hidden=!admin();$('adminCoordinationEntry').before(adminEntry);
 const priorAdmin=updateAdminUi;updateAdminUi=function(...args){const result=priorAdmin(...args);adminEntry.hidden=!admin();token++;checkpoints=[];privateError='';if(!admin())detail.replaceChildren();if(dialog.open){render();load(false);}return result;};
 window.TracksideHotspots={get legendState(){return {routes:routes.filter(r=>!route.value||C.routeKey(r)===route.value).map(r=>({name:r.name,color:r.color})),overlap:markers.some(m=>m.pair.state==="overlap"),unknown:markers.some(m=>rankForDisplay(m.pair.state)==="unknown"),outside:markers.some(m=>m.pair.state==="outside"),geometry:geometryInput.checked&&!!selected};},open,close,refresh:()=>load(true),get model(){return analysis;}};

@@ -30,11 +30,11 @@ const topics={
  coordination:{label:'Coordinate construction',title:'Review potential construction impacts',intro:'Coordination tools bring together published infrastructure, route geometry and available construction dates.',items:[
  ['Public infrastructure','Choose All projects, Under construction now, or Starting in the next 90 days. Use route and date filters to compare nearby work with a MARTA construction window.'],
  ['Infrastructure search and date gaps','Search by project name, street, or project ID. Open More date filters to find missing starts or finishes. Open a project profile to check the source behind its dates.'],
- ['Coordination watchlist','Review saved coordination decisions, follow-up items and their current status. Authorized staff can maintain responsibility, notes and next actions.'],
+ ['Capital construction impacts','Review nearby work and follow-up items. Open Schedule coverage or Hotspot map from the tool header.'],
  ['Construction date coverage','See which routes have recorded construction start and finish dates and where schedule information is missing. Missing dates are a data gap, not evidence of no conflict.'],
  ['Coordination hotspot map','Find concentrations of nearby work with overlapping or unresolved timing. Inspect individual records to understand each potential coordination need.'],
  ['Local bus construction impacts','Select a local route to screen alignments and stops against infrastructure. Separate projects on different parts of one route can create a route-wide simultaneous-impact window.'],
- ['Prepare a briefing','Open Coordination watchlist, choose the route and filters, then Print / save briefing. Review the map and source limitations in the preview before printing or saving as PDF.'],
+ ['Prepare a briefing','Open Capital construction impacts, choose the route and filters, then Print / save briefing. Review the map and source limitations in the preview before printing or saving as PDF.'],
  ['A potential match needs review','Nearby work can be unrelated, on another level or outside the actual work limits. A match does not confirm a closure, delay, approved detour or stop relocation. Unknown timing remains unknown; estimated dates stay estimates.']]},
  following:{label:'Saved items and changes',title:'Use Following',intro:'Following combines saved projects with a change digest and configurable watches.',items:[
  ['Save & follow','Save a project from its profile to revisit it here and include it in the saved-project watch.'],
@@ -56,10 +56,8 @@ const launchers={
  hereButton:['What’s here?','Pick a point for a nearby development, parcel and infrastructure summary.'],
  walkingAccessButton:['Walking access','Estimate walking reach along mapped paths from a station or mapped stop.'],
  browseInfrastructure:['Public infrastructure','See all projects, active work, and starts in the next 90 days.'],
- openCoordinationWatchlist:['Coordination watchlist','Review coordination decisions, responsibility and follow-up items.'],
+ openCoordinationWatchlist:['Capital construction impacts','Review coordination decisions, responsibility and follow-up items.'],
  sr2tCoordOpen:['Safe Routes to Transit','Review stop improvements, linked inventory stops and site plans.'],
- openScheduleCoverage:['Construction date coverage','See recorded route construction dates and gaps in schedule information.'],
- openCoordinationHotspots:['Coordination hotspot map','Inspect concentrations of nearby work with overlapping or unknown timing.'],
  openLocalBusImpacts:['Local bus construction impacts','Screen local routes and stops for potential construction impacts.']
 };
 function describe(id,text){const input=$(id);if(!input)return;const note=make('small','control-field-note',text);note.id='control-note-'+id;const parent=input.closest('label')||input.closest('.field');if(!parent)return;parent.append(note);input.setAttribute('aria-describedby',[input.getAttribute('aria-describedby'),note.id].filter(Boolean).join(' '));}
