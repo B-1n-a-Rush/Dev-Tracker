@@ -19,8 +19,8 @@
   const parcelHighlight=L.geoJSON(null,{style:{color:'#0c6651',weight:4,fillColor:'#b6da69',fillOpacity:.22,interactive:false}}).addTo(map);
   const infraLayer=L.layerGroup();const infraHighlight=L.layerGroup().addTo(map);
   let parcelGeneration=0,profileGeneration=0,selectedInfrastructureId='';
-  function dismissProfiles(){window.TracksideHere?.dismiss();const reach=$('reachDetail');if(reach)reach.style.display='none';parcelPanel.hidden=true;infraPanel.hidden=true;parcelHighlight.clearLayers();infraHighlight.clearLayers();profileGeneration++;}
-  function openProfile(panel){if(panel.id!=='hereProfile')window.TracksideHere?.dismiss();profiles.forEach(id=>{if($(id))$(id).style.display=$(id)===panel?'':'none';});parcelPanel.hidden=panel!==parcelPanel;infraPanel.hidden=panel!==infraPanel;selected=null;setDetailDrawerOpen(true);if(typeof syncSelectedProjectUrl==='function')syncSelectedProjectUrl(null);}
+  function dismissProfiles(){window.TracksideHere?.dismiss();window.TracksideReach?.dismiss();parcelPanel.hidden=true;infraPanel.hidden=true;parcelHighlight.clearLayers();infraHighlight.clearLayers();profileGeneration++;}
+  function openProfile(panel){if(panel.id!=='reachDetail')window.TracksideReach?.dismiss();if(panel.id!=='hereProfile')window.TracksideHere?.dismiss();profiles.forEach(id=>{if($(id))$(id).style.display=$(id)===panel?'':'none';});parcelPanel.hidden=panel!==parcelPanel;infraPanel.hidden=panel!==infraPanel;selected=null;setDetailDrawerOpen(true);if(typeof syncSelectedProjectUrl==='function')syncSelectedProjectUrl(null);}
   const oldShow=show;show=function(...args){dismissProfiles();return oldShow(...args);};
   const oldStation=showStationOverview;showStationOverview=function(...args){dismissProfiles();return oldStation(...args);};
   const oldCorridor=showCorridorOverview;showCorridorOverview=function(...args){dismissProfiles();return oldCorridor(...args);};

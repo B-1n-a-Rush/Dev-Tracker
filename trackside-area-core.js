@@ -93,5 +93,10 @@ function orderedProjects(projects,order,{updated=()=>0,distance=()=>Infinity}={}
   order==='distance'?(a,b)=>distance(a)-distance(b):(a,b)=>(housing(b)??-1)-(housing(a)??-1);
  return projects.slice().sort((a,b)=>compare(a,b)||String(a.name).localeCompare(String(b.name)));
 }
-return {stages,count,http,housing,affordability,scope,summarize,projectScale,orderedProjects};
+function matchesRouteSelection(corridor,bus,mode){
+ if(corridor===null)return bus!==false;
+ if(bus===null)return corridor;
+ return mode==='both' ? corridor&&bus : corridor||bus;
+}
+return {stages,count,http,housing,affordability,scope,summarize,projectScale,orderedProjects,matchesRouteSelection};
 });

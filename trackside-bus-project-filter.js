@@ -79,7 +79,7 @@
     L.geoJSON(geometry, { interactive: false, style: { color: '#fffefa', weight: 7, opacity: .97 } }).addTo(overlay);
     L.geoJSON(geometry, { interactive: false, style: { color, weight: 4, opacity: .96 } }).addTo(overlay);
     const bounds = overlay.getBounds();
-    if (fit && bounds.isValid()) map.fitBounds(bounds.pad(.08), { padding: [24, 24], maxZoom: 15 });
+    if (fit && bounds.isValid() && !fitComparedRoutes()) map.fitBounds(bounds.pad(.08), { padding: [24, 24], maxZoom: 15 });
   }
 
   function load() {
@@ -119,9 +119,9 @@
     return loading;
   }
 
-  function distance(project) {
+  function distance(project, limit) {
     const point = proximity.projectPoint(project.lng, project.lat);
-    return proximity.nearestStop(point, selectedRoute.stops)?.distanceMeters ?? Infinity;
+    return proximity.nearestStop(point, selectedRoute.stops, limit)?.distanceMeters ?? Infinity;
   }
 
   function nearbyProjects() {
@@ -144,7 +144,8 @@
     if (profile.style.display !== 'block' || !selectedRoute) return;
     paintFollow();
     const nearby = nearbyProjects();
-    const filtered = matching || nearby.filter(project => projectMatchesActiveFilters(project));
+    const visibleIds = matching ? new Set(matching.map(project=>project.id)) : null;
+    const filtered = nearby.filter(project=>visibleIds ? visibleIds.has(project.id) : projectMatchesActiveFilters(project));
     const color = routeColor(selectedRoute);
     document.getElementById('busRouteDetailName').textContent = selectedRoute.name;
     for (const node of profile.querySelectorAll('.corridor-route-mark,.corridor-buffer-note')) node.style.setProperty('--corridor-color', color);
@@ -208,6 +209,7 @@
   window.TracksideBusProjectFilter = {
     load, clear, hideOverview, showOverview, openOverview, updateOverview, distance, nearbyProjects, selectRoute,
     get route() { return selectedRoute; },
+    get bounds() { return overlay.getBounds(); },
     get hasRouteHighlight() { return overlay.getLayers().length > 0; },
     get searchRoutes() { return [...routes.values()].map(route=>({id:route.id,name:route.name})); },
     matches(project) {

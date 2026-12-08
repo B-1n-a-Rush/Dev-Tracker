@@ -17,6 +17,18 @@
 }
 .reach-detail .detail-body { padding-bottom: 28px; }
 .reach-detail h2 { overflow-wrap: anywhere; }
+.reach-detail .overview-actions { display: flex; flex-wrap: wrap; align-items: flex-start; }
+.reach-detail .reach-band {
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 24px;
+  color: var(--muted, #53657b);
+  font-size: 12px;
+  cursor: pointer;
+}
+.reach-detail .reach-band input { flex: none; margin: 0; accent-color: var(--brand-blue, #174a83); }
 .reach-section p { margin: .38rem 0; }
 .reach-detail a, .reach-text-button { color: #174a83; }
 .reach-text-button, .ts-place-popup button.reach-text-button {

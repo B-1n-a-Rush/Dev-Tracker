@@ -13,11 +13,11 @@
   const label={inside:'Inside mapped zone',boundary:'Meets zone boundary',near:'Nearby project'};
   const pane=map.createPane('reachZones');
   pane.style.zIndex='415';
-  const style={pane:'reachZones',color,weight:2,fillColor:color,fillOpacity:.09,bubblingMouseEvents:false};
+  const style={pane:'reachZones',color,weight:2,opacity:1,fillColor:color,fillOpacity:.09,bubblingMouseEvents:false};
   const layer=L.geoJSON(data,{pane:'reachZones',style,onEachFeature(zone,shape){
     shape.bindTooltip(zone.id+' · '+name(zone),{sticky:true});
-    shape.on('mouseover',()=>shape.setStyle({weight:3,fillOpacity:.2}));
-    shape.on('mouseout',()=>shape.setStyle(style));
+    shape.on('mouseover',()=>{hovered=String(zone.id);refreshStyles();});
+    shape.on('mouseout',()=>{hovered='';refreshStyles();});
     shape.on('click',()=>open(zone.id,{fit:false}));
   }});
   const zoneLayers=new Map(layer.getLayers().map(shape=>[String(shape.feature.id),shape]));
@@ -29,7 +29,7 @@
   panel.style.display='none';
   panel.setAttribute('aria-labelledby','reachDetailTitle');
   document.querySelector('aside.detail').append(panel);
-  let active='',generation=0;
+  let active='',hovered='',generation=0;
   const isOpen=()=>panel.style.display!=='none'&&shellElement.classList.contains('detail-open');
 
   function element(tag,cls,text){
@@ -55,16 +55,40 @@
     return node;
   }
 
+  function refreshStyles(){
+    const routeSelected=hasTransitHighlight();
+    const contextStyle=active
+      ? {weight:style.weight,opacity:.48,fillOpacity:.025}
+      : {weight:style.weight,opacity:style.opacity,fillOpacity:routeSelected ? .04 : style.fillOpacity};
+    for(const [id,shape] of zoneLayers){
+      if(id===active)shape.setStyle({weight:3,opacity:1,fillOpacity:routeSelected ? .08 : .14});
+      else if(id===hovered)shape.setStyle({weight:3,opacity:.95,fillOpacity:routeSelected ? .05 : .13});
+      else shape.setStyle(contextStyle);
+    }
+  }
+
+  function dismiss(){
+    panel.style.display='none';
+    if(!active)return;
+    active='';
+    hovered='';
+    generation++;
+    transferLayer.clearLayers();
+    nearbyLayer.clearLayers();
+    refreshStyles();
+    window.TracksideMapLegend?.refresh();
+  }
+
   function showLayer(visible){
     toggle.checked=visible;
-    if(visible){layer.addTo(map);transferLayer.addTo(map);nearbyLayer.addTo(map);}
-    else{layer.remove();transferLayer.remove();nearbyLayer.remove();nearbyLayer.clearLayers();}
+    if(visible){refreshStyles();layer.addTo(map);transferLayer.addTo(map);nearbyLayer.addTo(map);}
+    else{hovered='';layer.remove();transferLayer.remove();nearbyLayer.remove();nearbyLayer.clearLayers();}
     try{localStorage.setItem('trackside-reach-visible',visible?'1':'0');}catch{}
     updateMapLayersCount();
     window.TracksideMapLegend?.refresh?.();
   }
   function focusZone(zone,fit){
-    for(const [id,shape] of zoneLayers)shape.setStyle(id===zone.id?{weight:3,fillOpacity:.16}:style);
+    refreshStyles();
     nearbyLayer.clearLayers();
     transferLayer.clearLayers();
     for(const transfer of transfers(zone))for(const [id,lng,lat] of transfer.stops){
@@ -294,7 +318,7 @@
     const include=element('input');include.type='checkbox';
     const band=element('label','reach-band');
     band.append(include,document.createTextNode('Include nearby projects in this watch'));
-    const follow=button('Follow this Reach zone',()=>{
+    const follow=button('Follow',()=>{
       window.TracksideDigest.open({type:'reach',key:zone.id,includeBoundary:include.checked,name:'Reach '+zone.id+' · '+name(zone)},{quick:true});
     });
     const metrics=element('div','station-stat-grid');
@@ -335,8 +359,13 @@
       development,connections,section('Safe Routes to Transit',sites),source);
     const actions=window.TracksideOverviewActions;
     actions.add(main,'brief',button('Open brief',()=>printBrief(model)));
-    actions.add(main,'follow',follow,band);
-    actions.add(main,'show-zone',button('Show zone on map',()=>focusZone(zone,true)));
+    follow.setAttribute('aria-label','Follow this Reach zone');
+    actions.add(main,'follow',follow);
+    const actionRow=actions.add(main,'show-zone',button('Show zone on map',()=>{
+      if(!toggle.checked)showLayer(true);
+      focusZone(zone,true);
+    }));
+    actionRow.append(band);
     panel.replaceChildren(hero,main);
     window.TracksideAreaViews.renderStatus('reach',totals,openProject);
     window.TracksideAreaViews.renderCoverage(coverage,totals,openProject);
@@ -380,7 +409,7 @@
   try{if(localStorage.getItem('trackside-reach-visible')==='1')showLayer(true);}catch{}
   window.TracksideReach={
     list:()=>[...zones.values()],get:id=>zones.get(String(id)),get selected(){return active;},get enabled(){return toggle.checked;},
-    open,appendLookup,renderProject,transfers,service:S,
+    open,dismiss,refreshStyles,appendLookup,renderProject,transfers,service:S,
     get legendState(){return {enabled:toggle.checked,transfers:transferLayer.getLayers().length>0,nearby:nearbyLayer.getLayers().length>0};}
   };
   const linked=new URLSearchParams(location.search).get('reach');

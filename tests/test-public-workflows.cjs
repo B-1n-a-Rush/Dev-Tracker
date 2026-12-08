@@ -6,6 +6,18 @@ const coord = require(runtimeFile('trackside-coordination-core.js'));
 const here = require(runtimeFile('trackside-here-core.js'));
 const view = require(runtimeFile('trackside-map-view-core.js'));
 
+test('Shared route comparisons preserve the choice and legacy overlap links',()=>{
+  const base={v:1,map:[33.76,-84.39,12]};
+  const corridor={kind:'rapid',route:{name:'Northside Drive BRT'}};
+  const pair={corridor,localBusRoute:'51'};
+  const restore=filters=>view.readUrl(view.buildUrl('https://example.test/tracker/',{...base,filters})).filters;
+  assert.equal(restore(pair).routeMatchMode,'both');
+  assert.equal(restore({...pair,routeMatchMode:'either'}).routeMatchMode,'either');
+  assert.equal(restore({...pair,routeMatchMode:'both'}).routeMatchMode,'both');
+  assert.equal(restore({corridor,routeMatchMode:'both'}).routeMatchMode,undefined);
+  assert.throws(()=>restore({...pair,routeMatchMode:'unsupported'}),/unsupported option/);
+});
+
 test('outlook uses Atlanta day, appropriate date evidence, and a bounded 90-day window', () => {
   const today = dates.atlantaDay(new Date('2026-11-22T02:00:00Z'));
   assert.equal(today, Date.UTC(2026,10,21));

@@ -38,6 +38,16 @@ test('Affordability requires its own source and keeps explicit zero separate fro
  assert.equal(C.affordability({metadata:{affordability:{units:0,source_url:'https://example.org'}}}).units,0);
  assert.equal(C.affordability({residentialUnits:10,metadata:{affordability:{units:11,source_url:'https://example.org'}}}).units,null);
 });
+test('Route comparison keeps the union, intersection and single-route results distinct',()=>{
+ const rows=[['corridor only',true,false],['bus only',false,true],['both',true,true],['neither',false,false]];
+ const matches=mode=>rows.filter(([,corridor,bus])=>C.matchesRouteSelection(corridor,bus,mode)).map(([id])=>id);
+ assert.deepEqual(matches('either'),['corridor only','bus only','both']);
+ assert.deepEqual(matches('both'),['both']);
+ assert.equal(C.matchesRouteSelection(false,null,'either'),false);
+ assert.equal(C.matchesRouteSelection(null,false,'either'),false);
+ assert.equal(C.matchesRouteSelection(null,true,'both'),true);
+ assert.equal(C.matchesRouteSelection(null,null,'either'),true);
+});
 test('Explore sorting is stable, retains all matches and leaves canonical ordering intact',()=>{
  const list=[{name:'B',residentialUnits:0},{name:'A',residentialUnits:32},{name:'C',residentialUnits:80}];
  assert.deepEqual(C.orderedProjects(list,'homes').map(p=>p.name),['C','A','B']);
