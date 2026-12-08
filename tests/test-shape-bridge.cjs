@@ -43,6 +43,52 @@ test('Bus tool exports stay scoped to the active findings and restore the genera
  await f.open();
  assert.deepEqual(Array.from(f.bridge.getSnapshot().layers.filter(layer=>layer.checked),layer=>layer.id),['rail_stations']);
 });
+test('Current map view can omit faded pins from the same extent without changing published exports',async()=>{
+ const f=fixture({worker:false});
+ const runtimeFile=require('./helpers/runtime-file.cjs');
+ Object.assign(f.ctx.TracksideShapeData,require(runtimeFile('trackside-shape-data.js')));
+ f.ctx.TracksideLandCore=require(runtimeFile('trackside-land-core.js'));
+ const matching={id:'matching',lng:-84.4,lat:33.75};
+ const faded={id:'faded',lng:-84.41,lat:33.76};
+ const offMap={id:'off-map',lng:-85,lat:34};
+ const all=[matching,faded,offMap];
+ f.ctx.lastVisibleProjects=[matching];
+ f.ctx.contextProjects=[faded,offMap];
+ f.ctx.projectsShownOnMap=()=>all;
+ f.ctx.tracksideSupabase.listPublishedProjects=async()=>all;
+ f.ctx.document.querySelectorAll=()=>[];
+ f.ctx.document.querySelector=()=>null;
+ f.ctx.selected=null;
+ f.ctx.studyAreaGeometry=null;
+ f.ctx.stationBuffer=null;
+ f.ctx.map={getSize:()=>({x:600,y:600}),getBounds:()=>({
+  getWest:()=>-84.5,getEast:()=>-84.3,getSouth:()=>33.7,getNorth:()=>33.8,
+  contains:([lat,lng])=>lng>=-84.5&&lng<=-84.3&&lat>=33.7&&lat<=33.8,
+ })};
+ f.ctx.document.getElementById=id=>id==='layerProjects'?{checked:true}:null;
+ let exported;
+ const build=f.ctx.TracksideShapefile.build;
+ f.ctx.TracksideShapefile.build=layers=>{exported=layers[0];return build(layers);};
+ const ids=()=>Array.from(exported.features,feature=>feature.properties.id);
+ await f.open('development_projects');
+ f.bridge.actions.setScope('view');
+ assert.equal(f.bridge.getSnapshot().hasFadedProjects,true);
+ assert.equal(f.bridge.getSnapshot().includeFadedProjects,true);
+ await f.bridge.actions.download();
+ assert.deepEqual(ids(),['matching','faded']);
+ assert.equal(exported.metadata.include_faded_projects,true);
+ f.bridge.actions.setIncludeFadedProjects(false);
+ await f.bridge.actions.download();
+ assert.deepEqual(ids(),['matching']);
+ assert.equal(exported.metadata.include_faded_projects,false);
+ f.bridge.actions.setScope('published');
+ await f.bridge.actions.download();
+ assert.deepEqual(ids(),['matching','faded','off-map']);
+ assert.equal(exported.metadata.include_faded_projects,undefined);
+ f.bridge.actions.close();
+ await f.open();
+ assert.equal(f.bridge.getSnapshot().includeFadedProjects,true);
+});
 test('Worker-unavailable fallback still builds and downloads',async()=>{const f=fixture({worker:false});await f.open('development_projects');await f.bridge.actions.download();assert.equal(f.metrics.downloads,1);});
 (async()=>{for(const[n,fn]of tests){await fn();console.log('PASS '+n);}console.log(tests.length+' export bridge checks passed');})().catch(e=>{console.error(e);process.exitCode=1;});
 

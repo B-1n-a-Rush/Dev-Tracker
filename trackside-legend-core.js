@@ -21,7 +21,8 @@ const routes=items=>(items||[]).map(r=>row(r.name||r.line_name,r.dashed?'dash':'
 const group=(id,title,rows,note='',fold=false)=>({id,title,rows,note,fold});
 function main(s={}){
  const groups=[];
- if(s.projects){const rows=unique(s.projectStatuses||['Construction','Planning','Complete']).filter(k=>statusColors[k]).map(k=>row(k,'dot',statusColors[k]));if(s.clustered&&!s.projectEmpty)rows.push({...keySymbols.cluster,label:'Grouped projects',note:'Number shows project count. Darker blue means more projects.'});groups.push(group('projects','Development',rows,s.projectEmpty?'Enabled; no filtered project pins are currently shown.':s.stationContext?'Faded projects are outside the selected station buffer.':''));}
+ const contextBoundary=s.routeContext?(s.cityContext||s.stationContext?'at least one selected area or route':'the selected route area'):s.cityContext?(s.stationContext?'the city or station buffer':'the city boundary'):'the selected station buffer';
+ if(s.projects){const rows=unique(s.projectStatuses||['Construction','Planning','Complete']).filter(k=>statusColors[k]).map(k=>row(k,'dot',statusColors[k]));if(s.clustered&&!s.projectEmpty)rows.push({...keySymbols.cluster,label:'Grouped projects',note:'Number shows project count. Darker blue means more projects.'});groups.push(group('projects','Development',rows,s.projectEmpty?'Enabled; no filtered project pins are currently shown.':(s.stationContext||s.cityContext||s.routeContext)?'Faded projects are outside '+contextBoundary+'.':''));}
  if(s.rail)groups.push(group('rail','MARTA rail lines',routes(s.railRoutes),'Paired colors identify shared rail segments.',true));
  if(s.stations)groups.push(group('stations','Rail stations',[keySymbols.station]));
  if(s.reach?.enabled){

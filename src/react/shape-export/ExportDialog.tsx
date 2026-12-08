@@ -7,6 +7,8 @@ export function ExportDialog({ bridge }: { bridge: ExportBridge }) {
   const actions = bridge.actions;
   const selectedCount = state.layers.filter(layer => layer.checked).length;
   const tool = state.layers.find(layer => layer.id === state.toolLayer);
+  const showFadedOption = state.scope === 'view' && state.hasFadedProjects &&
+    state.layers.some(layer => layer.id === 'development_projects' && layer.checked);
 
   return (
     <div className="shape-react-window" data-react-export="true">
@@ -41,13 +43,21 @@ export function ExportDialog({ bridge }: { bridge: ExportBridge }) {
       <div className="shape-footer">
         <p id="shapeExportMessage" role="status" aria-live="polite" data-error={state.error}>{state.message}</p>
         {!tool && (
-          <label className="shape-scope">Export scope
+          <div className="shape-scope">
+            <label htmlFor="shapeExportScope">Export scope</label>
             <select id="shapeExportScope" value={state.scope} disabled={state.busy} onChange={event => actions.setScope(event.currentTarget.value as typeof state.scope)}>
               <option value="published">All published records</option>
               <option value="view">Current map view</option>
             </select>
             {state.scope === 'view' && <small>Enabled layers and active filters. Intersecting features are kept whole.</small>}
-          </label>
+            {showFadedOption && (
+              <label className="shape-faded-option">
+                <input type="checkbox" checked={state.includeFadedProjects} disabled={state.busy}
+                  onChange={event => actions.setIncludeFadedProjects(event.currentTarget.checked)} />
+                Include faded project pins
+              </label>
+            )}
+          </div>
         )}
         <button type="button" className="land-button shape-primary" id="shapeExportDownload" disabled={state.busy || selectedCount === 0} onClick={actions.download}>
           {state.busy ? 'Preparing download…' : 'Download shapefiles (.zip)'}

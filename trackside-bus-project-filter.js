@@ -46,6 +46,7 @@
   impactsButton.id = 'busRouteConstructionImpacts';
   impactsButton.textContent = 'Construction impacts';
   actions.add(profile, 'construction', impactsButton);
+  installRouteContextToggle(profile);
   document.getElementById('corridorDetail').after(profile);
   const viewButton = document.createElement('button');
   viewButton.type = 'button';

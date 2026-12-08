@@ -37,6 +37,12 @@ function normalize(value){const v=object(value);if(v.v!==1)throw Error('This map
   out.filters.secondLocalBusRoute=secondLocalBusRoute;
  }
  if(localBusRoute&&(out.filters.corridor||secondLocalBusRoute))out.filters.routeMatchMode=choice(f.routeMatchMode,['either','both'],secondLocalBusRoute?'either':'both');
+ if(bool(f.routeContext)&&(localBusRoute||out.filters.corridor))out.filters.routeContext=true;
+ const cityFocus=text(f.cityFocus,14);
+ if(cityFocus){
+  if(!/^(13\d{5}|unincorporated)$/.test(cityFocus)||out.filters.city!=='all')throw Error('Choose one city view or city filter.');
+  out.filters.cityFocus=cityFocus;
+ }
  const stationFocus=text(f.stationFocus,80);
  if(stationFocus)out.filters.stationFocus=stationFocus;
  const i=object(v.infrastructure||{});

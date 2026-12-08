@@ -23,3 +23,5 @@
 .city-view-card .land-message { margin: 6px 0 0; }
 .city-view-card .land-message:empty { display: none; }
 #cityFilterStatus { color: var(--muted, #53657b); }
+.city-overview-picker { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .35rem; margin: .3rem 0; }
+.city-overview-picker select { min-width: 0; width: 100%; font: inherit; font-size: .84rem; color: #172944; }

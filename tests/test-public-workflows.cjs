@@ -20,6 +20,9 @@ test('Shared route comparisons preserve the choice and legacy overlap links',()=
   assert.equal(restore(twoLocal).routeMatchMode,'either');
   assert.equal(restore({...twoLocal,routeMatchMode:'both'}).routeMatchMode,'both');
   assert.equal(restore(twoLocal).secondLocalBusRoute,'78');
+  assert.equal(restore(twoLocal).routeContext,undefined);
+  assert.equal(restore({...twoLocal,routeContext:true}).routeContext,true);
+  assert.equal(restore({routeContext:true}).routeContext,undefined);
   assert.throws(()=>restore({...twoLocal,secondLocalBusRoute:'51'}),/two distinct/);
   assert.throws(()=>restore({...twoLocal,corridor}),/two distinct/);
   assert.throws(()=>restore({secondLocalBusRoute:'78'}),/two distinct/);
@@ -35,6 +38,17 @@ test('Station focus shares independently of the strict station filter',()=>{
   assert.equal(restore({stationFocus:station,radius:'1'}).stationFocus,station);
   assert.throws(()=>restore({station,stationFocus:station}),/Choose a station/);
   assert.throws(()=>restore({stationFocus:station,corridor:{route:{name:'North Ave BRT'}}}),/Choose a station/);
+});
+
+test('City overview and strict city filter round-trip separately',()=>{
+  const base={v:1,map:[33.76,-84.39,12]};
+  const restore=filters=>view.decode(view.encode({...base,filters})).filters;
+  const city='1304000';
+  assert.equal(restore({city}).city,city);
+  assert.equal(restore({city}).cityFocus,undefined);
+  assert.equal(restore({cityFocus:city}).city,'all');
+  assert.equal(restore({cityFocus:city,county:'Fulton County'}).cityFocus,city);
+  assert.throws(()=>restore({city,cityFocus:city}),/Choose one city/);
 });
 
 test('outlook uses Atlanta day, appropriate date evidence, and a bounded 90-day window', () => {

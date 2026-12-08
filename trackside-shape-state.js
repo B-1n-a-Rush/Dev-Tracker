@@ -1,11 +1,12 @@
 /* Immutable UI state shared by the legacy export service and React view. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.TracksideShapeState=api;})(typeof window==='undefined'?globalThis:window,function(){
 'use strict';
-function create(descriptions,available,isAdmin,scopeFor=()=> 'published',listed=()=>true){
- const listeners=new Set(),defaults=['development_projects','high_capacity_routes','sr2t_stops'];let selected=new Set(),initialized=false,busy=false,includeDrafts=false,text='Choose one or more layers.',error=false,snapshot,scope='published',toolLayer='',mapState=null;
- function emit(){const staff=isAdmin();if(!staff)includeDrafts=false;const layers=descriptions.filter(([id])=>toolLayer?id===toolLayer:listed(id,scope)).map(([id,title,help])=>{const enabled=!!available(id,scope);if(!enabled)selected.delete(id);return Object.freeze({id,title,help,available:enabled,checked:enabled&&selected.has(id)});});snapshot=Object.freeze({layers:Object.freeze(layers),busy,isAdmin:staff,includeDrafts,scope,toolLayer,message:text,error});for(const notify of listeners)notify();}
+function create(descriptions,available,isAdmin,scopeFor=()=> 'published',listed=()=>true,hasFadedProjects=()=>false){
+ const listeners=new Set(),defaults=['development_projects','high_capacity_routes','sr2t_stops'];let selected=new Set(),initialized=false,busy=false,includeDrafts=false,includeFadedProjects=true,text='Choose one or more layers.',error=false,snapshot,scope='published',toolLayer='',mapState=null;
+ function emit(){const staff=isAdmin();if(!staff)includeDrafts=false;const layers=descriptions.filter(([id])=>toolLayer?id===toolLayer:listed(id,scope)).map(([id,title,help])=>{const enabled=!!available(id,scope);if(!enabled)selected.delete(id);return Object.freeze({id,title,help,available:enabled,checked:enabled&&selected.has(id)});});snapshot=Object.freeze({layers:Object.freeze(layers),busy,isAdmin:staff,includeDrafts,scope,toolLayer,includeFadedProjects,hasFadedProjects:scope==='view'&&hasFadedProjects(),message:text,error});for(const notify of listeners)notify();}
  function refresh(){if(busy)return;emit();}
  function open(only){
+  includeFadedProjects=true;
   if(only&&scopeFor(only)==='analysis'){
    if(!toolLayer)mapState={scope,selected,initialized};
    toolLayer=only;
@@ -35,11 +36,12 @@ function create(descriptions,available,isAdmin,scopeFor=()=> 'published',listed=
  function selectAll(){if(busy||toolLayer)return;selected=new Set(descriptions.filter(([id])=>available(id,scope)).map(([id])=>id));emit();}
  function clearSelection(){if(busy||toolLayer)return;selected.clear();initialized=true;emit();}
  function setScope(value){if(busy||toolLayer||!['published','view'].includes(value))return;scope=value;selected=new Set([...selected].filter(id=>available(id,scope)));if(!selected.size)selected=new Set(descriptions.filter(([id])=>available(id,scope)).map(([id])=>id));emit();}
+ function setIncludeFadedProjects(value){if(busy||scope!=='view')return;includeFadedProjects=!!value;emit();}
  function setIncludeDrafts(value){if(busy)return;includeDrafts=isAdmin()&&!!value;emit();}
  function setBusy(value){busy=!!value;emit();}
  function message(value,failed=false){text=String(value);error=!!failed;emit();}
  function authChanged(){if(!isAdmin())includeDrafts=false;emit();}
- emit();return Object.freeze({getSnapshot:()=>snapshot,subscribe:fn=>{listeners.add(fn);return()=>listeners.delete(fn);},open,refresh,toggleLayer,selectAll,clearSelection,setScope,setIncludeDrafts,setBusy,message,authChanged,selected:()=>snapshot.layers.filter(l=>l.checked&&l.available).map(l=>l.id)});
+ emit();return Object.freeze({getSnapshot:()=>snapshot,subscribe:fn=>{listeners.add(fn);return()=>listeners.delete(fn);},open,refresh,toggleLayer,selectAll,clearSelection,setScope,setIncludeFadedProjects,setIncludeDrafts,setBusy,message,authChanged,selected:()=>snapshot.layers.filter(l=>l.checked&&l.available).map(l=>l.id)});
 }
 return Object.freeze({create});
 });

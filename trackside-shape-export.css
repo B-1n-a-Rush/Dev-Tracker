@@ -6,3 +6,5 @@
 .shape-scope { display:grid; gap:.2rem; color:var(--ink); font-size:.82rem; }
 .shape-scope select { max-width:100%; padding:.35rem; }
 .shape-scope small { max-width:24ch; }
+.shape-faded-option { display:flex; align-items:center; gap:.4rem; min-height:28px; cursor:pointer; }
+.shape-faded-option input { margin:0; accent-color:var(--brand-blue,#174a83); }

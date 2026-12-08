@@ -16,11 +16,23 @@ const card=create('section','','city-view-card'),title=create('h2','City view'),
 card.hidden=true;
 card.setAttribute('aria-label','City view');
 const report=create('p','','land-message');
+const contextToggle=create('input'),contextLabel=create('label','','city-layer-option');
+contextToggle.type='checkbox';
+contextLabel.append(contextToggle,create('span','Show surrounding development'));
+title.tabIndex=-1;
+const overviewPicker=create('div','','city-overview-picker');
+const overviewCity=create('select'),openCity=create('button','Open','land-button');
+overviewCity.setAttribute('aria-label','City overview');
+overviewCity.add(new Option('Choose a city overview',''));
+openCity.type='button';
+openCity.disabled=true;
+overviewPicker.append(overviewCity,openCity);
+$('layerCityLimits').closest('label').after(overviewPicker);
 caption.setAttribute('data-overview-subtitle','');
 const layers=create('fieldset','','city-view-layers'),legend=create('legend','Layers in this view');
 layers.append(legend);
 report.setAttribute('role','status');
-card.append(title,caption,report,layers);
+card.append(title,caption,report,contextLabel,layers);
 $('projectSidebar').querySelector('.intro').after(card);
 let catalog,derived,derivedRequest,scope=null,revision=0,busy=false,originalLayers=null;
 function say(message){feedback.textContent=message;feedback.hidden=!message;}
@@ -76,8 +88,10 @@ function prepare(){
  return limits.load().then(data=>{
   if(catalog)return catalog;
   catalog=data;
-  for(const entry of data.cities)city.add(new Option(entry.name,entry.id));
-  city.add(new Option('Unincorporated', 'unincorporated'));
+  for(const picker of [city,overviewCity]){
+   for(const entry of data.cities)picker.add(new Option(entry.name,entry.id));
+   picker.add(new Option('Unincorporated','unincorporated'));
+  }
   say('');
   return catalog;
  }).catch(error=>{say('City limits unavailable. Reopen Filters to retry.');throw error;});
@@ -112,15 +126,24 @@ function fit(){
  const bounds=highlight.getBounds();
  if(bounds.isValid())map.fitBounds(bounds,{padding:[32,32],maxZoom:15,animate:false});
 }
+function refreshOverview(){
+ city.value=scope&&!scope.showContext?scope.key:'all';
+ overviewCity.value=scope?.key||'';
+ openCity.disabled=!overviewCity.value;
+ card.hidden=!scope;
+ title.textContent=scope?.label||'City view';
+ contextToggle.checked=!!scope?.showContext;
+ caption.textContent=scope?.regions.length
+  ?(scope.showContext?'Faded projects are outside the city boundary.':'Development pins, infrastructure and linked SR2T stops share this boundary.')
+  :'This city has no mapped area in the selected county.';
+}
 function refresh(redraw){
  highlight.clearLayers();
  if(scope?.regions.length){
   highlight.addData(scope.regions.map(area=>({type:'Feature',geometry:area.geometry,properties:{}})));
   highlight.addTo(map);
  }else map.removeLayer(highlight);
- card.hidden=!scope;
- title.textContent=scope?.label||'City view';
- caption.textContent=scope?.regions.length?'Development pins, infrastructure and linked SR2T stops share this boundary.':'This city has no mapped area in the selected county.';
+ refreshOverview();
  report.textContent='';
  if(redraw)render();
  window.TracksideLand?.refreshCityView();
@@ -130,6 +153,8 @@ function refresh(redraw){
 function clear({redraw=true}={}){
  revision++;
  city.value='all';
+ overviewCity.value='';
+ openCity.disabled=true;
  const wasActive=!!scope;
  scope=null;
  if(originalLayers){
@@ -167,7 +192,7 @@ function makeScope(key,countyName){
  }
  return {key,label,regions,includesPoint,intersects};
 }
-async function select(value,{fitMap=true}={}){
+async function select(value,{fitMap=true,showContext=false}={}){
  const request=++revision;
  if(!value||value==='all'){clear();return;}
  say('Loading city view…');
@@ -177,8 +202,7 @@ async function select(value,{fitMap=true}={}){
   if(request!==revision)return;
   if(![...city.options].some(option=>option.value===value))throw Error('The selected city is unavailable.');
   if(!scope)originalLayers=layerOptions.map(({input})=>input.checked);
-  city.value=value;
-  scope=makeScope(value,county.value);
+  scope={...makeScope(value,county.value),showContext};
   if(fitMap&&window.TracksideWorkspacePreview?.mode!=='explore')window.TracksideWorkspacePreview?.activate('explore');
   refresh(true);
   if(fitMap)fit();
@@ -286,10 +310,28 @@ async function brief(current){
 }
 city.addEventListener('focus',()=>void prepare().catch(()=>{}));
 city.addEventListener('change',()=>void select(city.value).catch(()=>{}));
-county.addEventListener('change',()=>{if(city.value!=='all')void select(city.value).catch(()=>{});});
+overviewCity.addEventListener('focus',()=>void prepare().catch(()=>{}));
+overviewCity.addEventListener('pointerenter',()=>void prepare().catch(()=>{}));
+overviewCity.addEventListener('change',()=>{openCity.disabled=!overviewCity.value;});
+openCity.addEventListener('click',()=>{
+ const key=overviewCity.value;
+ if(key)void select(key,{showContext:true}).then(()=>{
+  if(scope?.key===key)title.focus({preventScroll:true});
+ }).catch(()=>{});
+});
+contextToggle.addEventListener('change',()=>{
+ if(!scope)return;
+ scope.showContext=contextToggle.checked;
+ refreshOverview();
+ render();
+});
+county.addEventListener('change',()=>{
+ const key=city.value==='all'?scope?.key:city.value;
+ if(key)void select(key,{showContext:city.value==='all'&&!!scope?.showContext}).catch(()=>{});
+});
 const filters=$('workspaceFilters');
 filters?.addEventListener('toggle',()=>{if(filters.open)void prepare().catch(()=>{});});
 window.TracksideCityView=Object.freeze({prepare,select,clear,get active(){return !!scope;},
- get value(){return scope?.key||'all';},get label(){return scope?.label||'';},
+ get value(){return scope?.key||'all';},get label(){return scope?.label||'';},get showContext(){return !!scope?.showContext;},
  includesPoint:point=>!scope||scope.includesPoint(point),intersects:geometry=>!scope||scope.intersects(geometry)});
 })();

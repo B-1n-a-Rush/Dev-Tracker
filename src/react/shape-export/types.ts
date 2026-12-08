@@ -10,6 +10,8 @@ export interface ExportSnapshot {
   readonly layers: readonly ExportLayer[];
   readonly isAdmin: boolean;
   readonly includeDrafts: boolean;
+  readonly includeFadedProjects: boolean;
+  readonly hasFadedProjects: boolean;
   readonly scope: 'published' | 'analysis' | 'view';
   readonly toolLayer?: string;
   readonly busy: boolean;
@@ -23,6 +25,7 @@ export interface ExportActions {
   clearSelection(): void;
   refresh(): void;
   setIncludeDrafts(checked: boolean): void;
+  setIncludeFadedProjects(checked: boolean): void;
   setScope(scope: ExportSnapshot['scope']): void;
   download(): void;
   close(): void;
