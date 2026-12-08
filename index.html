@@ -2208,7 +2208,7 @@ function renderProjectMatchReasons(station,corridor){
   const status=filters.find(filter=>filter.key==='status');
   if(status)reasons.push(status.label.replace('Status: ',''));
   for(const {key,label} of filters){
-    if(['station','stationRadius','corridor','studyArea','status'].includes(key)||(compare&&['localBusRoute','secondLocalBusRoute'].includes(key)))continue;
+    if(['station','stationRadius','corridor','studyArea','status','city'].includes(key)||(compare&&['localBusRoute','secondLocalBusRoute'].includes(key)))continue;
     reasons.push(key==='search'?'Matches your search':label);
   }
   const text=reasons.slice(0,2).join(' · ');
@@ -2372,8 +2372,8 @@ document.getElementById('search').addEventListener('input',render);document.getE
 <link rel="stylesheet" href="./trackside-map-view.css?v=20261118-interface-palette">
 <script src="./trackside-map-view-core.js?v=20261208-overview-context"></script>
 <script src="./trackside-area-views.js?v=20261207-station-actions"></script>
-<link rel="stylesheet" href="./trackside-city-view.css?v=20261208-city-focus">
-<script src="./trackside-city-view.js?v=20261208-overview-context"></script>
+<link rel="stylesheet" href="./trackside-city-view.css?v=20261208-city-results">
+<script src="./trackside-city-view.js?v=20261208-city-results"></script>
 <script src="./trackside-map-view.js?v=20261208-overview-context"></script>
 <script src="./trackside-owner-public-check.js?v=20261119-owner-check"></script>
 <link rel="stylesheet" href="./trackside-place-search.css?v=20261210-demo">

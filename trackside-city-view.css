@@ -5,7 +5,39 @@
   padding: 12px;
   flex: 0 0 auto;
 }
-.city-view-card h2 { margin: 0 0 4px; font-size: 16px; }
+.city-view-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.city-view-heading h2 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+.city-view-heading button { flex-shrink: 0; }
+.city-view-heading button[aria-expanded="true"] { background: var(--brand-blue-hover, #dce8fa); }
+.city-view-heading button:focus-visible { outline: 2px solid var(--brand-blue, #174a83); outline-offset: 2px; }
+.city-view-card .overview-actions { margin: 6px 0 0; }
+.city-view-options { margin-top: 8px; }
+.workspace-preview #projectSidebar:has(.city-view-card:not([hidden])) {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+.workspace-preview #projectSidebar:has(.city-view-card:not([hidden])) > :is(h1, .intro) {
+  display: none;
+}
+.workspace-preview #projectSidebar:has(.city-view-card:not([hidden])) > .project-list {
+  flex: none;
+  overflow: visible;
+}
+.workspace-preview .shell:not(.list-mode) #projectSidebar:has(.city-view-card:not([hidden])) .project {
+  min-height: 0;
+  padding-block: 10px;
+  row-gap: 4px;
+}
+@media (max-width: 740px) {
+  .workspace-preview .shell[data-workspace="explore"]:not(.list-mode, .detail-open, .ws-panel-collapsed) main:has(.city-view-card:not([hidden])) {
+    grid-template-rows: minmax(150px, 1fr) minmax(240px, 57%);
+  }
+}
 .city-view-layers {
   display: grid;
   gap: 3px 8px;

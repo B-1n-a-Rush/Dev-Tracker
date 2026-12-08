@@ -15,6 +15,19 @@ const create=(tag,label,classes)=>{
 const card=create('section','','city-view-card'),title=create('h2','City view'),caption=create('p','','land-note');
 card.hidden=true;
 card.setAttribute('aria-label','City view');
+const heading=create('div','','city-view-heading');
+const optionsButton=create('button','City options','land-button');
+const optionsPanel=create('div','','city-view-options');
+optionsButton.type='button';
+optionsButton.setAttribute('aria-expanded','false');
+optionsButton.setAttribute('aria-controls','cityViewOptions');
+optionsPanel.id='cityViewOptions';
+optionsPanel.hidden=true;
+optionsButton.addEventListener('click',()=>{
+ optionsPanel.hidden=!optionsPanel.hidden;
+ optionsButton.setAttribute('aria-expanded',String(!optionsPanel.hidden));
+});
+heading.append(title,optionsButton);
 const report=create('p','','land-message');
 title.tabIndex=-1;
 const overviewPicker=create('div','','city-overview-picker');
@@ -29,7 +42,8 @@ caption.setAttribute('data-overview-subtitle','');
 const layers=create('fieldset','','city-view-layers'),legend=create('legend','Layers in this view');
 layers.append(legend);
 report.setAttribute('role','status');
-card.append(title,caption,report,layers);
+card.append(heading,caption,report,optionsPanel);
+optionsPanel.append(layers);
 const contextToggle=installProjectContextToggle(layers,checked=>{
  if(!scope)return;
  scope.showContext=checked;
@@ -86,6 +100,9 @@ button('share','Share city view',()=>window.TracksideMapView?.open());
 button('fit-city','Fit city view',fit);
 button('stops-csv','SR2T stops CSV',()=>void run('Preparing SR2T stop data…',current=>exportStops(current,'csv')));
 button('stops-shapefile','SR2T stops shapefile',()=>void run('Preparing SR2T stop data…',current=>exportStops(current,'shp')));
+const additionalActions=create('div','','overview-actions');
+additionalActions.append(card.querySelector('.overview-actions-secondary'));
+optionsPanel.prepend(caption,additionalActions);
 function prepare(){
  if(catalog)return Promise.resolve(catalog);
  return limits.load().then(data=>{
