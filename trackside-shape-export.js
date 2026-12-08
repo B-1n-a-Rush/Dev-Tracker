@@ -58,7 +58,7 @@ function availableInScope(id,scope){return available(id)&&listedInScope(id,scope
 const model=State.create(descriptions,availableInScope,admin,id=>analysisLayers.has(id)?'analysis':'published',listedInScope);
 function exportView(){
  const bounds=map.getBounds();
- const select=new Set(lastVisibleProjects.map(project=>String(project.id)));
+ const select=new Set(projectsShownOnMap().map(project=>String(project.id)));
  const routes=new Set([...document.querySelectorAll('#mapLayersPanel input[data-route-name]:checked')].map(input=>input.dataset.routeName));
  return {bounds:[bounds.getWest(),bounds.getSouth(),bounds.getEast(),bounds.getNorth()],projectId:selected,
   projects:select,routes,network:window.TracksideLocalBus?.network,bus:window.TracksideLocalBus?.mainExport,

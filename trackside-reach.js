@@ -71,12 +71,26 @@
     panel.style.display='none';
     if(!active)return;
     active='';
+    picker.value='';
+    openButton.disabled=true;
     hovered='';
     generation++;
     transferLayer.clearLayers();
     nearbyLayer.clearLayers();
     refreshStyles();
     window.TracksideMapLegend?.refresh();
+    updateDiscoveryControls();
+  }
+
+  function clear(){
+    if(!active)return;
+    const url=new URL(location.href);
+    if(url.searchParams.has('reach')){
+      url.searchParams.delete('reach');
+      history.replaceState(history.state,'',url);
+    }
+    if(isOpen())clearDetailPanel();
+    else dismiss();
   }
 
   function showLayer(visible){
@@ -397,6 +411,7 @@
     map.closePopup();
     if(showNearby)showNearbyProjects(model,{fit});
     else focusZone(zone,fit);
+    updateDiscoveryControls();
     panel.closest('aside').scrollTop=0;
     panel.querySelector('h2').focus({preventScroll:true});
   }
@@ -409,7 +424,7 @@
   try{if(localStorage.getItem('trackside-reach-visible')==='1')showLayer(true);}catch{}
   window.TracksideReach={
     list:()=>[...zones.values()],get:id=>zones.get(String(id)),get selected(){return active;},get enabled(){return toggle.checked;},
-    open,dismiss,refreshStyles,appendLookup,renderProject,transfers,service:S,
+    open,dismiss,clear,refreshStyles,appendLookup,renderProject,transfers,service:S,
     get legendState(){return {enabled:toggle.checked,transfers:transferLayer.getLayers().length>0,nearby:nearbyLayer.getLayers().length>0};}
   };
   const linked=new URLSearchParams(location.search).get('reach');

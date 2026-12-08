@@ -47,7 +47,7 @@ function capture(area){
  const {lat,lng}=map.getCenter();
  return {...area,center:[lat,lng],zoom:map.getZoom(),scroll:sidebar.scrollTop,
   sections:[...$(area.panel).querySelectorAll('details[data-reach-relation][open]')].map(item=>item.dataset.reachRelation),
-  controls:readControls(),recent:recentlyUpdatedOnly,dri:driOnlyFilter.checked,study:structuredClone(studyAreaGeometry)};
+  controls:readControls(),stationFocus:focusedStationName,recent:recentlyUpdatedOnly,dri:driOnlyFilter.checked,study:structuredClone(studyAreaGeometry)};
 }
 function paintBack(){
  backButton.textContent=trail?'← Back to '+trail.label:'Back to results';
@@ -63,11 +63,12 @@ show=function(id,...args){
  return result;
 };
 function restoreFilters(state){
- const before=readControls();
+ const before=readControls(),beforeStationFocus=focusedStationName;
  for(const [id,value] of Object.entries(state.controls)){
   const control=$(id);
   if(control&&(control.tagName!=='SELECT'||[...control.options].some(option=>option.value===value)))control.value=value;
  }
+ focusedStationName=state.stationFocus;
  recentlyUpdatedOnly=state.recent;
  driOnlyFilter.checked=state.dri;
  if(JSON.stringify(studyAreaGeometry)!==JSON.stringify(state.study)){
@@ -75,7 +76,7 @@ function restoreFilters(state){
   drawStudyAreaGeometry();
   updateStudyAreaControls();
  }
- if(before.station!==stationSelect.value||before.corridorFilter!==corridorSelect.value||before.stationRadiusFilter!==stationRadiusFilter.value){
+ if(beforeStationFocus!==focusedStationName||before.station!==stationSelect.value||before.corridorFilter!==corridorSelect.value||before.stationRadiusFilter!==stationRadiusFilter.value){
   updateStationBufferRadius();
   if(selectedStation())handleStationSelection({fit:false});
   else handleCorridorSelection({fit:false});

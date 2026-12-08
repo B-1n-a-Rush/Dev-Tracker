@@ -4,7 +4,9 @@
   const proximity = window.TracksideBusProximity, api = window.tracksideSupabase;
   const select = document.getElementById('localBusProjectFilter');
   const status = document.getElementById('localBusProjectFilterStatus');
-  if (!proximity || !api || !select || !status) return;
+  const secondField = document.getElementById('secondLocalBusFilterField');
+  const secondSelect = document.getElementById('secondLocalBusProjectFilter');
+  if (!proximity || !api || !select || !status || !secondField || !secondSelect) return;
 
   const defaultNote = '¼ mile from a served stop, measured in a straight line.';
   const overlay = L.featureGroup().addTo(map);
@@ -52,7 +54,7 @@
   viewButton.hidden = true;
   select.parentElement.after(viewButton);
 
-  let networkKey = '', checkedAt = 0, loading, selectedRoute;
+  let networkKey = '', checkedAt = 0, loading, selectedRoute, secondRoute;
   let routes = new Map();
 
   function hideOverview() {
@@ -61,25 +63,49 @@
 
   function clear() {
     const wasOpen = profile.style.display === 'block';
-    select.value = '';
-    useRoute(null, false);
+    useRoutes(null,null);
     if (wasOpen) clearDetailPanel();
+  }
+
+  function removePrimaryRoute() {
+    if (secondRoute) useRoutes(secondRoute,null);
+    else clear();
+  }
+
+  function clearSecondRoute() {
+    if (secondRoute) useRoutes(selectedRoute,null);
   }
 
   const routeColor = route => /^#?[0-9a-f]{6}$/i.test(route.color)
     ? '#' + route.color.replace(/^#/, '') : '#174a83';
   const routeGeometry = route => ({ type: 'GeometryCollection', geometries: route.alignments });
 
-  function useRoute(route, fit) {
+  function updateComparisonVisibility() {
+    secondField.hidden = !selectedRoute || Boolean(selectedCorridor());
+    secondSelect.disabled = secondField.hidden;
+  }
+
+  function useRoutes(primary, other, fit=false) {
+    selectedRoute = primary;
+    secondRoute = primary && other && primary.id!==other.id && !selectedCorridor() ? other : null;
+    select.value = selectedRoute?.id || '';
+    secondSelect.value = secondRoute?.id || '';
+    for (const option of secondSelect.options) option.disabled = option.value===selectedRoute?.id;
+    updateComparisonVisibility();
+    viewButton.hidden = !selectedRoute;
     overlay.clearLayers();
-    selectedRoute = route;
-    viewButton.hidden = !route;
-    if (!route) return;
-    const color = routeColor(route), geometry = routeGeometry(route);
-    L.geoJSON(geometry, { interactive: false, style: { color: '#fffefa', weight: 7, opacity: .97 } }).addTo(overlay);
-    L.geoJSON(geometry, { interactive: false, style: { color, weight: 4, opacity: .96 } }).addTo(overlay);
+    for (const route of [selectedRoute,secondRoute]) {
+      if (!route) continue;
+      const color = routeColor(route), geometry = routeGeometry(route);
+      L.geoJSON(geometry, { interactive: false, style: { color: '#fffefa', weight: 7, opacity: .97 } }).addTo(overlay);
+      L.geoJSON(geometry, { interactive: false, style: { color, weight: 4, opacity: .96 } }).addTo(overlay);
+    }
     const bounds = overlay.getBounds();
     if (fit && bounds.isValid() && !fitComparedRoutes()) map.fitBounds(bounds.pad(.08), { padding: [24, 24], maxZoom: 15 });
+  }
+
+  function choosePrimary(route,fit=false) {
+    useRoutes(route,route.id===secondRoute?.id ? selectedRoute : secondRoute,fit);
   }
 
   function load() {
@@ -97,13 +123,16 @@
         if (!result.length) throw Error('No local bus routes with usable stop locations.');
         routes = new Map(result.map(route => [route.id, route]));
         const previous = selectedRoute?.id;
+        const primary = routes.get(previous);
+        const other = routes.get(secondRoute?.id);
         select.replaceChildren(new Option('Any local bus route', ''));
-        for (const route of routes.values()) select.add(new Option(route.name, route.id));
-        if (previous && !routes.has(previous)) clear();
-        else {
-          select.value = previous || '';
-          useRoute(routes.get(select.value), false);
+        secondSelect.replaceChildren(new Option('No second local route', ''));
+        for (const route of routes.values()) {
+          select.add(new Option(route.name, route.id));
+          secondSelect.add(new Option(route.name, route.id));
         }
+        if (previous && !primary && !other) clear();
+        else useRoutes(primary || other,primary ? other : null);
         networkKey = key;
         if (previous) render();
       }
@@ -119,10 +148,14 @@
     return loading;
   }
 
-  function distance(project, limit) {
+  function distanceFor(project,route,limit) {
+    if(!route)return Infinity;
     const point = proximity.projectPoint(project.lng, project.lat);
-    return proximity.nearestStop(point, selectedRoute.stops, limit)?.distanceMeters ?? Infinity;
+    return proximity.nearestStop(point, route.stops, limit)?.distanceMeters ?? Infinity;
   }
+
+  function distance(project,limit) { return distanceFor(project,selectedRoute,limit); }
+  function secondDistance(project,limit) { return distanceFor(project,secondRoute,limit); }
 
   function nearbyProjects() {
     return selectedRoute ? projects.filter(project => distance(project) <= proximity.radiusMeters) : [];
@@ -158,8 +191,7 @@
   function selectRoute(id) {
     const route = routes.get(id);
     if (!route) return false;
-    select.value = route.id;
-    useRoute(route, false);
+    choosePrimary(route);
     return true;
   }
 
@@ -181,8 +213,7 @@
     const route = routes.get(id);
     if (!route || window.TracksideWorkspacePreview?.activate('explore') === false) return false;
     document.querySelector('.shell.list-mode .view-switch [data-view="map"]')?.click();
-    select.value = id;
-    useRoute(route, true);
+    choosePrimary(route,true);
     setDiscoveryPanel(false);
     showOverview();
     render();
@@ -192,10 +223,14 @@
   select.addEventListener('change', () => {
     const route = routes.get(select.value);
     if (route) {
-      useRoute(route, true);
+      choosePrimary(route,true);
       setDiscoveryPanel(false);
       showOverview();
-    } else clear();
+    } else removePrimaryRoute();
+    render();
+  });
+  secondSelect.addEventListener('change',()=>{
+    useRoutes(selectedRoute,routes.get(secondSelect.value),true);
     render();
   });
   viewButton.addEventListener('click', () => {
@@ -207,17 +242,23 @@
   });
 
   window.TracksideBusProjectFilter = {
-    load, clear, hideOverview, showOverview, openOverview, updateOverview, distance, nearbyProjects, selectRoute,
+    load, clear, removePrimaryRoute, clearSecondRoute, hideOverview, showOverview, openOverview, updateOverview, updateComparisonVisibility, distance, secondDistance, nearbyProjects, selectRoute,
     get route() { return selectedRoute; },
+    get secondRoute() { return secondRoute; },
     get bounds() { return overlay.getBounds(); },
     get hasRouteHighlight() { return overlay.getLayers().length > 0; },
     get searchRoutes() { return [...routes.values()].map(route=>({id:route.id,name:route.name})); },
     matches(project) {
       return !selectedRoute || distance(project) <= proximity.radiusMeters;
     },
-    async restore(id) {
+    matchesSecond(project) {
+      return secondDistance(project) <= proximity.radiusMeters;
+    },
+    async restore(id,otherId) {
       await load();
-      if (!selectRoute(id)) throw Error('The shared local bus route is unavailable.');
+      const route = routes.get(id), other = routes.get(otherId);
+      useRoutes(route || other,route ? other : null);
+      if (!route || (otherId&&!other)) throw Error('A shared local bus route is unavailable.');
     }
   };
 })();

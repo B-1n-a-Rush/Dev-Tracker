@@ -16,6 +16,25 @@ test('Shared route comparisons preserve the choice and legacy overlap links',()=
   assert.equal(restore({...pair,routeMatchMode:'both'}).routeMatchMode,'both');
   assert.equal(restore({corridor,routeMatchMode:'both'}).routeMatchMode,undefined);
   assert.throws(()=>restore({...pair,routeMatchMode:'unsupported'}),/unsupported option/);
+  const twoLocal={localBusRoute:'51',secondLocalBusRoute:'78'};
+  assert.equal(restore(twoLocal).routeMatchMode,'either');
+  assert.equal(restore({...twoLocal,routeMatchMode:'both'}).routeMatchMode,'both');
+  assert.equal(restore(twoLocal).secondLocalBusRoute,'78');
+  assert.throws(()=>restore({...twoLocal,secondLocalBusRoute:'51'}),/two distinct/);
+  assert.throws(()=>restore({...twoLocal,corridor}),/two distinct/);
+  assert.throws(()=>restore({secondLocalBusRoute:'78'}),/two distinct/);
+});
+
+test('Station focus shares independently of the strict station filter',()=>{
+  const base={v:1,map:[33.76,-84.39,12]};
+  const restore=filters=>view.decode(view.encode({...base,filters})).filters;
+  const station='North Avenue';
+  assert.equal(restore({station}).station,station);
+  assert.equal(restore({station}).stationFocus,undefined);
+  assert.equal(restore({stationFocus:station}).station,'all');
+  assert.equal(restore({stationFocus:station,radius:'1'}).stationFocus,station);
+  assert.throws(()=>restore({station,stationFocus:station}),/Choose a station/);
+  assert.throws(()=>restore({stationFocus:station,corridor:{route:{name:'North Ave BRT'}}}),/Choose a station/);
 });
 
 test('outlook uses Atlanta day, appropriate date evidence, and a bounded 90-day window', () => {
