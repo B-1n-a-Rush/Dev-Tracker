@@ -35,7 +35,19 @@ function uiHarness(){
  const flush=()=>{while(frames.length)frames.shift()();};flush();return {context,area,callbacks,frames,flush,observed};
 }
 test('UI observers initialize and repeated updates coalesce into one frame',()=>{const h=uiHarness();assert.equal(h.observed.length,1);for(let i=0;i<100;i++)h.context.window.TracksideMapLegend.refresh();assert.equal(h.frames.length,1);h.flush();assert.equal(h.area.children.length,1);});
-test('Main legend connects compact symbols to grouped marker and route examples',()=>{const h=uiHarness(),box=h.area.children[0],chips=box.querySelectorAll('.ts-map-mini-item');assert.equal(chips.length,5);assert.deepEqual(chips[0].querySelectorAll('.ts-key-status-dot').map(dot=>dot.style['--key-color']),['#7b61c7','#f4a261','#3d9bd1']);assert.match(chips[3].textContent,/Existing transit/);assert.match(chips[4].textContent,/Transit project/);const sections=box.querySelectorAll('.ts-key-section');assert.deepEqual(sections.map(section=>section.children[0].textContent),['Map markers','Transit lines']);assert.equal(sections[0].querySelector('.ts-key-ring').style['--key-color'],'#14251e');const route=sections[1].querySelectorAll('.ts-key-row').find(row=>row.textContent.includes('Example BRT'));assert.equal(route.querySelector('.ts-key-dash').style['--key-color'],'#563d8f');assert.equal(route.querySelector('.ts-key-dash').style['--key-dash-repeat'],(800/18)+'%');});
+test('Main legend connects compact symbols to grouped marker and route examples',()=>{const h=uiHarness(),box=h.area.children[0],chips=box.querySelectorAll('.ts-map-mini-item');assert.equal(chips.length,6);assert.deepEqual(chips[0].querySelectorAll('.ts-key-status-dot').map(dot=>dot.style['--key-color']),['#7b61c7','#f4a261','#3d9bd1']);assert.match(chips[3].textContent,/Existing transit/);assert.equal(chips[4].hidden,true);assert.match(chips[5].textContent,/Planned transit corridor/);const sections=box.querySelectorAll('.ts-key-section');assert.deepEqual(sections.map(section=>section.children[0].textContent),['Map markers','Transit lines']);assert.equal(sections[0].querySelector('.ts-key-ring').style['--key-color'],'#14251e');const route=sections[1].querySelectorAll('.ts-key-row').find(row=>row.textContent.includes('Example BRT'));assert.equal(route.querySelector('.ts-key-dash').style['--key-color'],'#563d8f');assert.equal(route.querySelector('.ts-key-dash').style['--key-dash-repeat'],(800/18)+'%');});
+test('Compact legend follows the displayed local bus route layer',()=>{
+ const h=uiHarness(),chip=h.area.children[0].querySelector('.ts-map-mini-bus');
+ const bus={enabled:true,loaded:false,routes:[]};
+ h.context.window.TracksideLocalBus={legendState:{main:bus}};
+ const refresh=()=>{h.context.window.TracksideMapLegend.refresh();h.flush();};
+ refresh();assert.equal(chip.hidden,true);
+ bus.loaded=true;bus.routes=[{line_name:'78 Cleveland Avenue',line_color:'#345678'}];
+ refresh();assert.equal(chip.hidden,false);assert.equal(chip.textContent.trim(),'Local bus');
+ bus.routes=[];refresh();assert.equal(chip.hidden,true);
+ bus.routes=[{line_name:'78 Cleveland Avenue',line_color:'#345678'}];bus.enabled=false;
+ refresh();assert.equal(chip.hidden,true);
+});
 test('Printing expands keys and restores both outer and nested disclosure states',()=>{const h=uiHarness(),box=h.area.children[0],fold=box.querySelectorAll('details[data-key-group]')[0];assert.equal(box.open,false);fold.open=true;h.callbacks.beforeprint();assert.equal(box.open,true);assert.equal(fold.open,true);h.callbacks.afterprint();assert.equal(box.open,false);assert.equal(fold.open,true);h.callbacks.beforeprint();h.callbacks.beforeprint();h.callbacks.afterprint();assert.equal(box.open,false);});
 test('Static briefing DOM uses plain text for source titles and no unrelated main-map layers',()=>{const h=uiHarness(),key=h.context.window.TracksideMapLegend.elementFor('briefing',{route:{name:'<img onerror=bad()>',color:'#123456',kind:'rapid'},rows:[]});assert.match(key.textContent,/<img onerror=bad\(\)>/);assert.doesNotMatch(key.textContent,/Planning|Rail stations/);assert(key.children.length>0);});
 

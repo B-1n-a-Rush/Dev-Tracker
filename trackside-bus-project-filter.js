@@ -8,6 +8,7 @@
 
   const defaultNote = '¼ mile from a served stop, measured in a straight line.';
   const overlay = L.featureGroup().addTo(map);
+  overlay.on('layeradd layerremove', updateTransitContextOpacity);
   const profile = document.createElement('section');
   profile.id = 'busRouteDetail';
   profile.className = 'corridor-detail';
@@ -207,6 +208,7 @@
   window.TracksideBusProjectFilter = {
     load, clear, hideOverview, showOverview, openOverview, updateOverview, distance, nearbyProjects, selectRoute,
     get route() { return selectedRoute; },
+    get hasRouteHighlight() { return overlay.getLayers().length > 0; },
     get searchRoutes() { return [...routes.values()].map(route=>({id:route.id,name:route.name})); },
     matches(project) {
       return !selectedRoute || distance(project) <= proximity.radiusMeters;

@@ -962,6 +962,8 @@ const cartoBasemapUrl='https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}
 L.tileLayer(cartoBasemapUrl,{maxZoom:20,attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, &copy; <a href="https://carto.com/attribution/">CARTO</a>'}).addTo(map);
 const projectLayer=L.layerGroup().addTo(map);
 const railLayer=L.layerGroup().addTo(map);
+const transitContextPane = map.createPane('transitContextPane');
+transitContextPane.style.zIndex = '390';
 map.createPane('serviceAreaPane');
 map.getPane('serviceAreaPane').style.zIndex=350;
 map.getPane('serviceAreaPane').style.pointerEvents='none';
@@ -1009,21 +1011,21 @@ function updateSharedRailOffsets(){
 }
 function renderRailLine(line){
   const parts=routePointParts(line);
-  parts.forEach(points=>L.polyline(points,{color:'#fffefa',weight:10,opacity:.94,lineCap:'round',lineJoin:'round',interactive:false}).addTo(railLayer));
+  parts.forEach(points=>L.polyline(points,{pane:'transitContextPane',color:'#fffefa',weight:10,opacity:.94,lineCap:'round',lineJoin:'round',interactive:false}).addTo(railLayer));
   if(line.sharedColors){
     const [primary,secondary]=line.sharedColors;
     for(const points of parts){
-      const primaryPath=L.polyline(offsetRailPoints(points,2.25),{color:primary,weight:4.5,opacity:.98,lineCap:'round',lineJoin:'round',interactive:false}).addTo(railLayer);
-      const secondaryPath=L.polyline(offsetRailPoints(points,-2.25),{color:secondary,weight:4.5,opacity:.98,lineCap:'round',lineJoin:'round',interactive:false}).addTo(railLayer);
+      const primaryPath=L.polyline(offsetRailPoints(points,2.25),{pane:'transitContextPane',color:primary,weight:4.5,opacity:.98,lineCap:'round',lineJoin:'round',interactive:false}).addTo(railLayer);
+      const secondaryPath=L.polyline(offsetRailPoints(points,-2.25),{pane:'transitContextPane',color:secondary,weight:4.5,opacity:.98,lineCap:'round',lineJoin:'round',interactive:false}).addTo(railLayer);
       sharedRailPairs.push({points,primaryPath,secondaryPath});
-      L.polyline(points,{color:'#14251e',weight:16,opacity:.01,lineCap:'round',lineJoin:'round',interactive:true})
+      L.polyline(points,{pane:'transitContextPane',color:'#14251e',weight:16,opacity:.01,lineCap:'round',lineJoin:'round',interactive:true})
         .bindTooltip(`${line.name} · ${line.sharedLabel||'shared rail service'} · click for route overview`,{sticky:true,className:'project-tooltip'})
         .on('click',()=>openTransitRouteOverview('rail',line))
         .addTo(railLayer);
     }
     return;
   }
-  parts.forEach(points=>L.polyline(points,{color:line.color,weight:5,opacity:.95,lineCap:'round',lineJoin:'round',interactive:true})
+  parts.forEach(points=>L.polyline(points,{pane:'transitContextPane',color:line.color,weight:5,opacity:.95,lineCap:'round',lineJoin:'round',interactive:true})
       .bindTooltip(`${line.name} · click for route overview`,{sticky:true,className:'project-tooltip'})
       .on('click',()=>openTransitRouteOverview('rail',line))
       .addTo(railLayer));
@@ -1031,7 +1033,12 @@ function renderRailLine(line){
 railLines.forEach(renderRailLine);
 map.on('zoomend',updateSharedRailOffsets);
 const brtLayer=L.layerGroup().addTo(map);
-const corridorHighlightLayer=L.layerGroup().addTo(map);
+const corridorHighlightLayer=L.featureGroup().addTo(map);
+function updateTransitContextOpacity() {
+  const hasHighlight = corridorHighlightLayer.getLayers().length || window.TracksideBusProjectFilter?.hasRouteHighlight;
+  transitContextPane.style.opacity = hasHighlight ? '.55' : '';
+}
+corridorHighlightLayer.on('layeradd layerremove', updateTransitContextOpacity);
 const brtRouteLayers=new Map(),brtArtRoutes=[];
 const highCapacityRouteColors=Object.freeze({
   'MARTA Rapid Campbellton':'#6f4baf',
@@ -1055,7 +1062,7 @@ const isExistingTransitRoute=route=>TracksideTransitCatalog.existing(route),tran
 const cachedRouteDistance=TracksideTransitCatalog.distanceMemo((project,route)=>projectCorridorDistance(project,{route}));
 function routeOverviewPopup(route,miles){return `<strong>${route.name}</strong><br><span>${Number(miles).toFixed(1)} miles</span>`}
 function routePointParts(route){if(Array.isArray(route?.lines)&&route.lines.length)return route.lines.filter(line=>Array.isArray(line)&&line.length>1);return Array.isArray(route?.points)&&route.points.length>1?[route.points]:[]}
-function addBrtArtRoute(route,miles){route.miles=Number(miles);route.color=route.remoteId?(route.color||'#136647'):(highCapacityRouteColors[route.name]||route.color||'#136647');route.dashArray=isExistingTransitRoute(route)?null:(route.dashArray||highCapacityRouteDashArray);const routeLayer=L.layerGroup(),parts=routePointParts(route);parts.forEach(points=>{L.polyline(points,{color:'#fffefa',weight:10,opacity:.92,lineCap:'round',lineJoin:'round',interactive:false}).addTo(routeLayer);L.polyline(points,{color:route.color,weight:isExistingTransitRoute(route)?5:6,opacity:.96,lineCap:'round',lineJoin:'round',dashArray:route.dashArray}).bindTooltip(Object.assign(document.createElement('span'),{textContent:route.name+' · '+(isExistingTransitRoute(route)?'Existing streetcar service · ':'')+'click for route overview'}),{sticky:true,className:'project-tooltip'}).on('click',()=>openTransitRouteOverview(isExistingTransitRoute(route)?'service':'rapid',route)).addTo(routeLayer)});routeLayer.addTo(brtLayer);brtRouteLayers.set(route.name,routeLayer);brtArtRoutes.push(route);return route}
+function addBrtArtRoute(route,miles){route.miles=Number(miles);route.color=route.remoteId?(route.color||'#136647'):(highCapacityRouteColors[route.name]||route.color||'#136647');route.dashArray=isExistingTransitRoute(route)?null:(route.dashArray||highCapacityRouteDashArray);const routeLayer=L.layerGroup(),parts=routePointParts(route);parts.forEach(points=>{L.polyline(points,{pane:'transitContextPane',color:'#fffefa',weight:7,opacity:.92,lineCap:'round',lineJoin:'round',interactive:false}).addTo(routeLayer);L.polyline(points,{pane:'transitContextPane',color:route.color,weight:4,opacity:.96,lineCap:'round',lineJoin:'round',dashArray:route.dashArray}).bindTooltip(Object.assign(document.createElement('span'),{textContent:route.name+' · '+(isExistingTransitRoute(route)?'Existing streetcar service · ':'')+'click for route overview'}),{sticky:true,className:'project-tooltip'}).on('click',()=>openTransitRouteOverview(isExistingTransitRoute(route)?'service':'rapid',route)).addTo(routeLayer)});routeLayer.addTo(brtLayer);brtRouteLayers.set(route.name,routeLayer);brtArtRoutes.push(route);return route}
 function openTransitRouteOverview(kind,route){const value=`${kind}:${route.name}`,option=Array.from(corridorSelect.options).find(item=>item.value===value);if(!option)return;corridorSelect.value=value;handleCorridorSelection()}
 // OSM road geometry via OSRM, constrained to Campbellton Road SW at Stanton Street
 // and Delowe Drive. Verified road steps: Lee Street -> Campbellton Road ->
@@ -2164,9 +2171,9 @@ document.getElementById('search').addEventListener('input',render);document.getE
 <script src="./trackside-bus-import.js?v=20261026"></script>
 <script src="./trackside-bus-core.js?v=20261207-project-type"></script>
 <script src="./trackside-bus-view-state.js?v=20261101-1"></script>
-<script src="./trackside-local-bus.js?v=20261210-demo-final"></script>
+<script src="./trackside-local-bus.js?v=20261208-route-context"></script>
 <script src="./trackside-bus-proximity.js?v=20261206"></script>
-<script src="./trackside-bus-project-filter.js?v=20261207-overview-actions"></script>
+<script src="./trackside-bus-project-filter.js?v=20261208-route-context"></script>
 <link rel="stylesheet" href="./trackside-walk.css?v=20261207-auto-walkshed">
 <script src="./trackside-walk-core.js?v=20261207-planned-stops"></script>
 <script src="./trackside-rapid-a-stops.js?v=20261207-walking-route-map"></script>
@@ -2225,8 +2232,8 @@ document.getElementById('search').addEventListener('input',render);document.getE
 <script src="./trackside-area-navigation.js?v=20261206-local-bus-overviews"></script>
 <link rel="stylesheet" href="./trackside-data-status.css?v=20261118-interface-palette">
 <script src="./trackside-data-status-ui.js?v=20261201-marta-rail"></script>
-<link rel="stylesheet" href="./trackside-map-legend.css?v=20261207-planned-stops">
-<script src="./trackside-legend-core.js?v=20261207-corridor-sidewalks"></script>
-<script src="./trackside-map-legend.js?v=20261124-city-limits"></script>
+<link rel="stylesheet" href="./trackside-map-legend.css?v=20261208-route-context">
+<script src="./trackside-legend-core.js?v=20261208-route-context"></script>
+<script src="./trackside-map-legend.js?v=20261208-route-context"></script>
 <link rel="stylesheet" href="./trackside-ui-polish.css?v=20261207-tool-alignment">
 </body></html>

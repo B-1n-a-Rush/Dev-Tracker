@@ -24,6 +24,8 @@
 .ts-map-mini .ts-key-cluster{font-size:10px;outline:1px solid #122e5430}
 .ts-map-mini .ts-key-line,.ts-map-mini .ts-key-dash{width:24px;flex-basis:24px}
 .ts-map-mini .ts-key-line:after,.ts-map-mini .ts-key-dash:after{width:24px;height:3px}
+.ts-map-mini-bus[hidden]{display:none}
+.ts-map-mini-bus .ts-key-line:after,#adaptiveMapKey [data-key-group="bus"] .ts-key-line:after{height:2px}
 .ts-map-mini .ts-key-status-palette{display:inline-flex;justify-content:center;gap:1px;width:28px;flex-basis:28px}
 .ts-key-status-dot{width:8px;height:8px;box-sizing:border-box;border:1px solid #fffefa;border-radius:50%;background:var(--key-color);box-shadow:0 0 0 1px #122e5430}
 /* Keep complete dashes visible while reflecting the map line's dash-to-gap ratio. */

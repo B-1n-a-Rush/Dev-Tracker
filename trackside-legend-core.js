@@ -10,7 +10,8 @@ const keySymbols={
  cluster:row('Project cluster','cluster','#cfe3ff'),
  station:row('Rail station','ring','#14251e'),
  service:row('Existing transit','line','#174a83'),
- corridor:row('Transit project','dash','#174a83')
+ bus:row('Local bus','line','#486b91'),
+ corridor:row('Planned transit corridor','dash','#174a83')
 };
 const unique=items=>[...new Set(items||[])];
 const routes=items=>(items||[]).map(r=>row(r.name||r.line_name,r.dashed?'dash':'line',r.color||r.line_color,r.mode||'',{
@@ -31,7 +32,7 @@ function main(s={}){
  }
  const service=(s.routes||[]).filter(r=>r.existing),rapid=(s.routes||[]).filter(r=>!r.existing);
  if(service.length)groups.push(group('service','Existing streetcar',routes(service)));
- if(rapid.length)groups.push(group('rapid','Transit projects · BRT / ART / LRT',routes(rapid),'Dashed alignment = high-capacity transit project; the line does not indicate a construction date.',true));
+ if(rapid.length)groups.push(group('rapid','Planned transit corridors · BRT / ART / LRT',routes(rapid),'Dashed alignment = high-capacity transit project; the line does not indicate a construction date.',true));
  if(s.bus?.enabled){groups.push(group('bus','Local bus routes',routes(s.bus.routes),s.bus.loaded?'':'Enabled; waiting for route data.',true));if(s.bus.stops)groups.push(group('busStops','Local bus stops',[row('Stop location','ring','#305b4a')],s.bus.zoom<14?'Stops appear at zoom 14 or closer.':'Stops follow the route filter and map view.'));}
  if(s.sr2t?.enabled)groups.push(group('sr2t','Safe Routes to Transit',unique(s.sr2t.statuses).map(k=>row(k,'walk',statusColors[k]||statusColors.Unknown)),s.sr2t.count?'One walking figure at each linked stop. Hover or select to highlight its site group.':'Enabled; no linked published stop markers are shown.'));
  if(s.infrastructure?.enabled){const cats=unique(s.infrastructure.categories);const rows=cats.map(k=>row(k,'line',infraColors[k]||infraColors.Other));if(cats.length)rows.push(row('Construction phase','line','#6a7570'),row('Other phases','dash','#6a7570'),row('Long-range plan','dots','#6a7570'),row('Point or area geometry','area','#6a7570','Published location; may not be a work footprint.'));groups.push(group('infrastructure','Public infrastructure',rows,cats.length?'Color = project type. Solid / dashed styling applies to lines and polygon outlines.':'Enabled; no mapped projects loaded for the current filters.',true));}

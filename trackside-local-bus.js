@@ -23,7 +23,7 @@ async function ensureView(){if(viewMounted)return true;if(viewLoading)return vie
 
 const networkChoice=ui.control('Network version','busNetworkVersion',[]),routeChoice=ui.control('Local bus route','busRoute',[]),directionChoice=ui.control('Direction','busDirection',[['','All directions']]),patternChoice=ui.control('Pattern','busPattern',[['','All patterns']]),distanceChoice=ui.control('Screening distance','busDistance',[['30.48','100 feet'],['76.2','250 feet'],['152.4','500 feet'],['402.336','¼ mile'],['804.672','½ mile'],['1609.344','1 mile']]),scheduleChoice=ui.control('Construction timing','busSchedule',[['','All construction timing'],['under-construction','Under construction now'],['starts-next-90','Starting in the next 90 days']]),categoryChoice=ui.control('Project type','busProjectType',[['','All types']]),dateStart=ui.control('Construction range: from','busDateStart',null),dateFinish=ui.control('Construction range: through','busDateFinish',null),agencyChoice=ui.control('Responsible agency','busAgency',[['','All agencies']]),jurisdictionChoice=ui.control('Jurisdiction','busJurisdiction',[['','All four']]),statusChoice=ui.control('Coordination status (staff)','busReviewStatus',[['','All statuses'],...Object.entries(C.statuses)]),decisionChoice=ui.control('Impact review (staff)','busDecisionFilter',[['','All findings'],['potential','Potential / review needed'],['confirmed','Staff-confirmed potential impact'],['dismissed','Dismissed by staff']]);
 distanceChoice.value='76.2';dateStart.placeholder=dateFinish.placeholder='YYYY, YYYY-MM or YYYY-MM-DD';patternChoice.parentElement.hidden=true;
-const mainRoutes=L.featureGroup(),mainStops=L.featureGroup(),mainRenderer=L.canvas({padding:.5}),mainSearch=$('localBusMapSearch'),mainToggle=$('layerLocalBus'),mainStopToggle=$('layerLocalBusStops');
+const mainRoutes=L.featureGroup(),mainStops=L.featureGroup(),mainRenderer=L.canvas({pane:'transitContextPane',padding:.5}),mainSearch=$('localBusMapSearch'),mainToggle=$('layerLocalBus'),mainStopToggle=$('layerLocalBusStops');
 const mainStopRenderer=stopRenderer(map);
 let detailStopRenderer;
 function stopRenderer(targetMap){
@@ -176,7 +176,7 @@ function paintMain(){window.TracksideMapLegend?.refresh();
   for(const d of directions){
     if(mainActiveDirections.has(d.dir_id))continue;
     let layer=mainRouteLayers.get(d.dir_id);
-    if(!layer){const r=lookup.get(d.line_id);layer=L.geoJSON(d.geometry,{style:{color:r.line_color,weight:3,opacity:.8,renderer:mainRenderer},onEachFeature:(_f,line)=>{line.bindTooltip(N('span','',r.line_name+' · '+d.dir_name+' · '+d.pattern));line.on('click',async()=>{const profile=window.TracksideBusProjectFilter;if(profile&&await profile.openOverview(d.line_id).catch(()=>false))return;open(false,d.line_id,d.dir_name,d.pattern);});}});mainRouteLayers.set(d.dir_id,layer);}
+    if(!layer){const r=lookup.get(d.line_id);layer=L.geoJSON(d.geometry,{style:{color:r.line_color,weight:2.25,opacity:.8,renderer:mainRenderer},onEachFeature:(_f,line)=>{line.bindTooltip(N('span','',r.line_name+' · '+d.dir_name+' · '+d.pattern));line.on('click',async()=>{const profile=window.TracksideBusProjectFilter;if(profile&&await profile.openOverview(d.line_id).catch(()=>false))return;open(false,d.line_id,d.dir_name,d.pattern);});}});mainRouteLayers.set(d.dir_id,layer);}
     mainRoutes.addLayer(layer);mainActiveDirections.add(d.dir_id);
   }
   paintMainStops();
