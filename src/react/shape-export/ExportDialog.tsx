@@ -59,9 +59,12 @@ export function ExportDialog({ bridge }: { bridge: ExportBridge }) {
             )}
           </div>
         )}
-        <button type="button" className="land-button shape-primary" id="shapeExportDownload" disabled={state.busy || selectedCount === 0} onClick={actions.download}>
-          {state.busy ? 'Preparing download…' : 'Download shapefiles (.zip)'}
-        </button>
+        <div className="shape-download-actions">
+          <p className="shape-export-preview" role="status">{state.preview}</p>
+          <button type="button" className="land-button shape-primary" id="shapeExportDownload" disabled={state.busy || selectedCount === 0} onClick={actions.download}>
+            {state.busy ? 'Preparing download…' : 'Download shapefiles (.zip)'}
+          </button>
+        </div>
       </div>
     </div>
   );

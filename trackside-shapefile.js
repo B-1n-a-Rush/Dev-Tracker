@@ -1,6 +1,6 @@
 /* Standard 2D ESRI shapefile / dBASE III / ZIP writer. No remote service or dependency. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.TracksideShapefile=api;
-if(typeof WorkerGlobalScope!=='undefined'&&root instanceof WorkerGlobalScope)root.onmessage=e=>{try{const r=api.build(e.data.layers,e.data.options);root.postMessage({ok:true,...r},[r.zip]);}catch(error){root.postMessage({ok:false,error:error.message});}};
+if(typeof WorkerGlobalScope!=='undefined'&&root instanceof WorkerGlobalScope)root.onmessage=e=>{try{if(e.data.summaryOnly){root.postMessage({ok:true,summary:api.summarize(e.data.layers)});return;}const r=api.build(e.data.layers,e.data.options);root.postMessage({ok:true,...r},[r.zip]);}catch(error){root.postMessage({ok:false,error:error.message});}};
 })(typeof self!=='undefined'?self:globalThis,()=>{
 'use strict';
 const enc=new TextEncoder(),prj='GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137.0,298.257223563]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]]';
@@ -190,24 +190,36 @@ function stylePreview(){
   [ [113,115],[232,103],[337,107] ].map(([x,y])=>'<circle cx="'+x+'" cy="'+y+'" r="'+dot.size/2+'" fill="'+dot.fill+'" stroke="'+dot.stroke+'" stroke-width="'+dot.width+'"/>').join('')+
   '<text x="20" y="210" font-family="sans-serif" font-size="14" fill="#172944">GIS style preview · route, linear work, site polygon and project points</text></svg>';
 }
-function build(layers,options={}){if(!Array.isArray(layers)||!layers.length)throw Error('Choose at least one layer.');const stamp=new Date(options.exportedAt||Date.now());if(!Number.isFinite(+stamp)||stamp.getUTCFullYear()<1980||stamp.getUTCFullYear()>2107)throw Error('Invalid export timestamp.');const files=[],manifest=[],names=new Set(),projects=new Set();let totalRows=0,includesProjects=false;
+function prepareLayers(layers){
+ if(!Array.isArray(layers)||!layers.length)throw Error('Choose at least one layer.');
+ const prepared=[],names=new Set(),projects=new Set();
+ let totalRows=0,mapped=0,includesProjects=false;
 for(const layer of layers){const name=String(layer.id||'layer').toLowerCase().replace(/[^a-z0-9_]/g,'_').slice(0,50);if(names.has(name))throw Error('Duplicate export layer name');names.add(name);const groups=new Map(),nulls=[];let expanded=0;
-function add(f,g,part){if(g?.type==='GeometryCollection'){if(!g.geometries?.length)add(f,null,part);else for(const[at,child]of g.geometries.entries())add(f,child,at+1);return;}const kind=family[g?.type];const props={...(f.properties||{})};if(f.id!=null&&!Object.hasOwn(props,'feature_id'))props.feature_id=f.id;if(part)props.collection_part=part;let geometry=null,state=g?'Invalid / unsupported':'Unmapped';if(kind)try{geometry=shape(g,kind);state='Mapped';}catch{}const row={...props,geometry_state:state};const entry={geometry,row};if(kind){if(!groups.has(kind))groups.set(kind,[]);groups.get(kind).push(entry);}else nulls.push(entry);expanded++;}
+function add(f,g,part){if(g?.type==='GeometryCollection'){if(!g.geometries?.length)add(f,null,part);else for(const[at,child]of g.geometries.entries())add(f,child,at+1);return;}const kind=family[g?.type];const props={...(f.properties||{})};if(f.id!=null&&!Object.hasOwn(props,'feature_id'))props.feature_id=f.id;if(part)props.collection_part=part;let geometry=null,state=g?'Invalid / unsupported':'Unmapped';if(kind)try{geometry=shape(g,kind);state='Mapped';}catch{}const row={...props,geometry_state:state};const entry={geometry,row};if(geometry)mapped++;if(kind){if(!groups.has(kind))groups.set(kind,[]);groups.get(kind).push(entry);}else nulls.push(entry);expanded++;}
 const projectType=['development_projects','development_parcels'].includes(name)?'development':['public_infrastructure','bus_impacts'].includes(name)?'infrastructure':null;
 if(projectType)includesProjects=true;
 for(const f of layer.features||[]){const id=f.properties?.project_id??f.properties?.id;if(projectType&&id!=null&&id!=='')projects.add(projectType+'|'+id);add(f,f.geometry,0);}
 if(!groups.size)groups.set(family[layer.geometryType]||1,[]);groups.values().next().value.push(...nulls);
 if((totalRows+=expanded)>100000)throw Error('Export exceeds 100,000 records. Select fewer layers.');
+prepared.push({layer,name,groups});
+}
+return {prepared,summary:{projects:includesProjects?projects.size:null,gis_features:mapped,unmapped:totalRows-mapped}};
+}
+function summarize(layers){return prepareLayers(layers).summary;}
+function build(layers,options={}){
+ const stamp=new Date(options.exportedAt||Date.now());
+ if(!Number.isFinite(+stamp)||stamp.getUTCFullYear()<1980||stamp.getUTCFullYear()>2107)throw Error('Invalid export timestamp.');
+ const {prepared,summary}=prepareLayers(layers),files=[],manifest=[];
+ for(const {layer,name,groups} of prepared){
 for(const[kind,entries]of groups){const base=name+(groups.size>1?'_'+suffix[kind]:''),rows=entries.map(e=>e.row),shapes=entries.map(e=>e.geometry),s=shp(shapes,kind),d=dbf(rows,stamp);for(const[ext,data]of [['shp',s.main],['shx',s.index],['dbf',d.bytes],['prj',prj],['cpg','UTF-8'],['csv',csv(d.keys,rows)],['fields.csv',csv(['original_key','dbf_field','type','width','decimals'],d.mapping)]])files.push({name:base+'.'+ext,data});
 const style=exportStyle(base,kind),classifications=classify(name,rows,d.mapping);
 files.push({name:base+'.sld',data:styleFile(base,style,classifications)});
 manifest.push({layer:base,style,classifications,title:layer.title||layer.id,shape_type:kind,records:rows.length,mapped:shapes.filter(Boolean).length,unmapped:shapes.filter(s=>!s).length,clipped_dbf_values:d.clipped,csv_only_fields:d.omitted,scope:layer.scope||'',source:layer.source||'',metadata:layer.metadata||{}});}
 for(const extra of layer.tables||[])files.push({name:name+'_'+extra.name.replace(/[^a-z0-9_.-]/gi,'_'),data:csv(extra.keys,extra.rows)});}
 files.push({name:'GIS-style-preview.svg',data:stylePreview()});
-const summary={projects:includesProjects?projects.size:null,gis_features:manifest.reduce((n,m)=>n+m.mapped,0),unmapped:manifest.reduce((n,m)=>n+m.unmapped,0)};
 files.push({name:'Trackside_ArcGIS.pyt',data:arcgisToolbox});
 files.push({name:'manifest.json',data:JSON.stringify({exported_at:stamp.toISOString(),coordinate_system:'WGS 84 / EPSG:4326, longitude latitude',summary,layers:manifest},null,2)});
 files.push({name:'README.txt',data:'Metro Atlanta Transit & Development Tracker - standard shapefile export\r\nExported '+stamp.toISOString()+'\r\n\r\nUnzip the download, then open each .shp in ArcGIS Pro, QGIS or other GIS software. Keep each .shp, .shx, .dbf, .prj and .cpg together with matching names. Geometry is WGS84 longitude/latitude (EPSG:4326), in 2D. Geometry is not simplified. Separate geometry types have separate shapefiles. Shapefiles keep color attributes. ArcGIS Pro: connect the extracted folder in Catalog, expand Trackside_ArcGIS.pyt and run Add Styled Tracker Layers with a map open. It adds the exported layers and applies the Tracker route colors and development status colors. The tool does not edit the source shapefiles. To apply the included style in QGIS, load the same-named .sld from Layer Properties > Symbology > Style > Load Style. Order project points on top, linear work below them, then routes, then polygons. GIS-style-preview.svg illustrates the combined order.\r\n\r\nRecords without current valid geometry are Null Shapes, not points at 0,0. They remain in attribute tables and CSV. geometry_state identifies these. Source dates are copied as supplied; blank dates are unknown. Dates and partial dates can be character attributes, not inferred calendar dates. No service calendar, operational approval, accessibility compliance, closure or detour is implied.\r\n\r\nDBF field names are limited to 10 characters. Each .fields.csv maps original names to DBF names. Text is UTF-8 (.cpg). DBF text can contain at most 254 bytes; wide tables may also hit the 4000-byte/255-field limits. Each accompanying .csv preserves the complete exported public attributes and original key names, including long text; see manifest for clipped values and CSV-only fields. CSV neutralizes spreadsheet formulas; negative numeric values are stored normally in numeric DBF fields. IDs and stop numbers are text and retain leading zeros in DBF.\r\n\r\nPublic records are exports of the tracker/source snapshot, not a live connection. Draft and removed SR2T sites, private coordination notes, staff details, audit history, uploaded plan paths and signed download links are excluded. Basemap imagery is not a shapefile layer. Parcel and infrastructure exports cover only loaded source data; partial or failed feeds are not a complete jurisdiction inventory. Read each layer scope and source in manifest.json.\r\n\r\nOpenStreetMap walking data: copyright OpenStreetMap contributors, ODbL 1.0, https://www.openstreetmap.org/copyright . Derived walking geometry retains this attribution and license. County/city GIS and US Census boundary data retain their source attribution in the manifest.\r\n\r\n'+manifest.map(m=>m.title+': '+m.records+' records, '+m.mapped+' mapped, '+m.unmapped+' unmapped. '+m.scope+' '+m.source).join('\r\n')});
 return{zip:zip(files,stamp),manifest,summary};}
-return{build,csv,prj};
+return{build,summarize,csv,prj};
 });

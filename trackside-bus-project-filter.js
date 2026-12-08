@@ -214,6 +214,7 @@
     const route = routes.get(id);
     if (!route || window.TracksideWorkspacePreview?.activate('explore') === false) return false;
     document.querySelector('.shell.list-mode .view-switch [data-view="map"]')?.click();
+    if(![selectedRoute?.id,secondRoute?.id].includes(route.id))showRouteContext=true;
     choosePrimary(route,true);
     setDiscoveryPanel(false);
     showOverview();
@@ -224,6 +225,7 @@
   select.addEventListener('change', () => {
     const route = routes.get(select.value);
     if (route) {
+      showRouteContext=false;
       choosePrimary(route,true);
       setDiscoveryPanel(false);
       showOverview();

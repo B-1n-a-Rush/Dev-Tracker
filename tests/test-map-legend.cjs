@@ -9,8 +9,10 @@ test('Station and city contexts explain faded project pins',()=>{
  const note=options=>g(C.main({projects:true,...options}),'projects').note;
  assert.match(note({stationContext:true}),/outside the selected station buffer/);
  assert.match(note({cityContext:true}),/outside the city boundary/);
- assert.match(note({stationContext:true,cityContext:true}),/outside the city or station buffer/);
+ assert.match(note({stationContext:true,cityContext:true}),/outside one or more selected areas/);
  assert.match(note({routeContext:true}),/outside the selected route area/);
+ assert.match(note({reachContext:true}),/outside the selected Reach zone/);
+ assert.match(note({studyContext:true}),/outside the study boundary/);
 });
 
 test('Shared rail colors and solid streetcar / dashed high-capacity styles stay distinct',()=>{const m=C.main({rail:true,railRoutes:[{name:'Red / Gold',sharedColors:['#e0504f','#e9b536']}],routes:[{name:'Atlanta Streetcar',existing:true,color:'#123456'},{name:'Route LRT',mode:'LRT',dashed:true,color:'#abcdef'}]});assert.deepEqual(g(m,'rail').rows[0].colors,['#e0504f','#e9b536']);assert.equal(g(m,'service').rows[0].kind,'line');assert.equal(g(m,'rapid').rows[0].kind,'dash');assert.equal(g(m,'rapid').rows[0].color,'#abcdef');});
@@ -38,7 +40,7 @@ function uiHarness(){
   querySelectorAll(sel){const matches=n=>sel==='details[data-key-group]'?n.tagName==='DETAILS'&&!!n.dataset.keyGroup:sel.startsWith('.')?n.className?.split(' ').includes(sel.slice(1)):false;return this.children.flatMap(n=>[...(matches(n)?[n]:[]),...n.querySelectorAll(sel)]);}
  }
  const area=new E('section'),routeOptions=new E('div'),lookup=new Map([['mapRouteOptions',routeOptions]]),doc={createElement:t=>new E(t),getElementById:id=>lookup.get(id)||null,querySelector:s=>s==='.map-area'?area:null,addEventListener(k,v){callbacks['doc:'+k]=v;}};
- const context={window:{TracksideLegendCore:C,addEventListener(k,v){callbacks[k]=v;}},document:doc,map:{getZoom:()=>10,hasLayer:()=>true,on(){}},projectLayer:{},projectsShownOnMap:()=>[{status:'Planning'}],contextProjects:[],focusedStationName:'',showRouteContext:false,projectClusteringEnabled:false,railLayer:{},railLines:[{name:'Red',color:'#e0504f'}],stationLayer:{},brtArtRoutes:[{name:'Example BRT',mode:'BRT',dashArray:'2 6',color:'#563d8f'}],brtRouteLayers:new Map([['Example BRT',{}]]),brtLayer:{hasLayer:()=>true},isExistingTransitRoute:()=>false,requestAnimationFrame:fn=>frames.push(fn),matchMedia:()=>({addEventListener(){}}),MutationObserver:class{constructor(fn){this.fn=fn;}observe(target,opts){if(opts.attributeFilter&&opts.attributes===false)throw Error('Invalid observer options');observed.push(opts);}},Map,Set,JSON};
+ const context={window:{TracksideLegendCore:C,addEventListener(k,v){callbacks[k]=v;}},document:doc,map:{getZoom:()=>10,hasLayer:()=>true,on(){}},projectLayer:{},projectsShownOnMap:()=>[{status:'Planning'}],contextProjects:[],focusedStationName:'',showRouteContext:false,showStudyContext:false,studyAreaGeometry:null,projectClusteringEnabled:false,railLayer:{},railLines:[{name:'Red',color:'#e0504f'}],stationLayer:{},brtArtRoutes:[{name:'Example BRT',mode:'BRT',dashArray:'2 6',color:'#563d8f'}],brtRouteLayers:new Map([['Example BRT',{}]]),brtLayer:{hasLayer:()=>true},isExistingTransitRoute:()=>false,requestAnimationFrame:fn=>frames.push(fn),matchMedia:()=>({addEventListener(){}}),MutationObserver:class{constructor(fn){this.fn=fn;}observe(target,opts){if(opts.attributeFilter&&opts.attributes===false)throw Error('Invalid observer options');observed.push(opts);}},Map,Set,JSON};
  vm.runInNewContext(fs.readFileSync(runtimeFile('trackside-map-legend.js'),'utf8'),context);
  const flush=()=>{while(frames.length)frames.shift()();};flush();return {context,area,callbacks,frames,flush,observed};
 }

@@ -93,7 +93,7 @@ function currentAnalysis(){
 function syncAnalysisActions(){
  const tool=currentAnalysis(),hasDetail=shell.classList.contains('detail-open');
  back.hidden=!tool&&!hasDetail;
- back.textContent=tool?'Back to Analyze':viewingCoordinateInfrastructure()?'Back to Coordinate':'Back to results';
+ back.textContent=tool?'Back to Analyze':viewingCoordinateInfrastructure()?'Back to Coordinate':(window.TracksideAreaNavigation?.backLabel()||'Back to results');
  const canClearStudy=mode==='analyze'&&(tool==='study'||(!tool&&!hasDetail))&&(studyAreaGeometry||studyAreaMode);
  clearAnalysis.hidden=tool!=='here'&&!canClearStudy;
  clearAnalysis.textContent=tool==='here'?'Clear location':'Clear study area';
@@ -148,13 +148,14 @@ setDetailDrawerOpen=function(open){
  return result;
 };
 back.addEventListener('click',()=>{
+ if(window.TracksideAreaNavigation?.back())return;
  const tool=currentAnalysis();
  if(tool)backToAnalyze(tool);
  else if(viewingCoordinateInfrastructure()){
   setDetailDrawerOpen(false);
   $('browseInfrastructure')?.focus({preventScroll:true});
  }
- else if(!window.TracksideAreaNavigation?.back()){
+ else{
   const returningToList=inProjectList()&&listReturn;
   setDetailDrawerOpen(false);
   if(returningToList)syncSelectedProjectUrl(null,{replace:true});

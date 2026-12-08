@@ -16,9 +16,6 @@ const card=create('section','','city-view-card'),title=create('h2','City view'),
 card.hidden=true;
 card.setAttribute('aria-label','City view');
 const report=create('p','','land-message');
-const contextToggle=create('input'),contextLabel=create('label','','city-layer-option');
-contextToggle.type='checkbox';
-contextLabel.append(contextToggle,create('span','Show surrounding development'));
 title.tabIndex=-1;
 const overviewPicker=create('div','','city-overview-picker');
 const overviewCity=create('select'),openCity=create('button','Open','land-button');
@@ -32,7 +29,13 @@ caption.setAttribute('data-overview-subtitle','');
 const layers=create('fieldset','','city-view-layers'),legend=create('legend','Layers in this view');
 layers.append(legend);
 report.setAttribute('role','status');
-card.append(title,caption,report,contextLabel,layers);
+card.append(title,caption,report,layers);
+const contextToggle=installProjectContextToggle(layers,checked=>{
+ if(!scope)return;
+ scope.showContext=checked;
+ refreshOverview();
+ render();
+});
 $('projectSidebar').querySelector('.intro').after(card);
 let catalog,derived,derivedRequest,scope=null,revision=0,busy=false,originalLayers=null;
 function say(message){feedback.textContent=message;feedback.hidden=!message;}
@@ -318,12 +321,6 @@ openCity.addEventListener('click',()=>{
  if(key)void select(key,{showContext:true}).then(()=>{
   if(scope?.key===key)title.focus({preventScroll:true});
  }).catch(()=>{});
-});
-contextToggle.addEventListener('change',()=>{
- if(!scope)return;
- scope.showContext=contextToggle.checked;
- refreshOverview();
- render();
 });
 county.addEventListener('change',()=>{
  const key=city.value==='all'?scope?.key:city.value;

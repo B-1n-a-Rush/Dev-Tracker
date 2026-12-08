@@ -45,6 +45,11 @@ test('GIS styles use the exported route colors and all three development colors'
 test('GIS feature totals count drawable pieces separately from distinct project IDs',()=>{
  const line={type:'LineString',coordinates:[[-84,33.7],[-83.99,33.701]]};
  const features=Array.from({length:6},(_,i)=>({geometry:{type:'GeometryCollection',geometries:Array(i<2?7:6).fill(line)},properties:{project_id:'project-'+i}}));
- const result=S.build([{id:'bus_impacts',features}]);
+ const layers=[{id:'bus_impacts',features}];
+ const result=S.build(layers);
  assert.deepEqual(result.summary,{projects:6,gis_features:38,unmapped:0});
+ assert.deepEqual(S.summarize(layers),result.summary);
+ features.push({geometry:null,properties:{project_id:'project-0'}});
+ assert.deepEqual(S.summarize(layers),{projects:6,gis_features:38,unmapped:1});
+ assert.deepEqual(S.summarize(layers),S.build(layers).summary);
 });

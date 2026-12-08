@@ -51,6 +51,17 @@ test('City overview and strict city filter round-trip separately',()=>{
   assert.throws(()=>restore({city,cityFocus:city}),/Choose one city/);
 });
 
+test('Reach and study shares retain surrounding project settings',()=>{
+  const base={v:1,map:[33.76,-84.39,12]};
+  const restore=state=>view.decode(view.encode({...base,...state}));
+  assert.equal(restore({filters:{reach:'301'}}).filters.reachContext,true);
+  assert.equal(restore({filters:{reach:'301',reachContext:false},selection:{type:'reach',id:'301'}}).filters.reachContext,false);
+  assert.throws(()=>restore({filters:{reach:'301'},selection:{type:'reach',id:'302'}}),/Reach zone/);
+  const study={type:'buffer',center:[33.76,-84.39],radiusMeters:804.672};
+  assert.equal(restore({study,filters:{studyContext:true}}).filters.studyContext,true);
+  assert.equal(restore({study}).filters.studyContext,undefined);
+});
+
 test('outlook uses Atlanta day, appropriate date evidence, and a bounded 90-day window', () => {
   const today = dates.atlantaDay(new Date('2026-11-22T02:00:00Z'));
   assert.equal(today, Date.UTC(2026,10,21));

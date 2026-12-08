@@ -16,6 +16,7 @@ export interface ExportSnapshot {
   readonly toolLayer?: string;
   readonly busy: boolean;
   readonly message: string;
+  readonly preview: string;
   readonly error: boolean;
 }
 

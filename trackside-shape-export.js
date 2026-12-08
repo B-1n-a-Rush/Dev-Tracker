@@ -4,6 +4,8 @@
 const $=id=>document.getElementById(id),N=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;},admin=()=>typeof supabaseAdmin!=='undefined'&&!!supabaseAdmin&&!(typeof pendingInviteActivation!=='undefined'&&pendingInviteActivation);
 const dialog=N('dialog','coord-dialog shape-dialog');dialog.id='shapeExportDialog';dialog.setAttribute('aria-labelledby','shapeExportTitle');const host=N('div','shape-react-root');dialog.append(host);document.body.append(dialog);
 let busy=false,run=0,worker=null,abortBuild=null,focus=null,networkPromise=null,lastAdmin=admin(),view=null,viewRequest=0,rendererPromise=null;
+let previewRun=0,previewTimer,previewKey='',previewCache=null,abortCount=null;
+const shapefileWorker='trackside-shapefile.js?v=20261208-export-preview';
 const descriptions=[
 ['development_projects','Development projects','All published projects and structured development fields.'],
 ['development_parcels','Project-linked parcels','Parcel polygons attached to all published developments.'],
@@ -70,18 +72,19 @@ function exportView(includeFadedProjects){
 }
 function message(text,error=false){model.message(text,error);}
 function sync(){model.setBusy(busy);}
-function cancel(){run++;worker?.terminate();worker=null;abortBuild?.(Error('Export canceled.'));abortBuild=null;busy=false;sync();}
+function cancel(){resetPreview();run++;worker?.terminate();worker=null;abortBuild?.(Error('Export canceled.'));abortBuild=null;busy=false;sync();}
 function close(){viewRequest++;cancel();dialog.close();focus?.focus?.();}
 function loading(failed=false){if(view)return;const box=N('div','shape-loading');box.append(N('h2','','Export map data'));box.querySelector('h2').id='shapeExportTitle';const note=N('p','',failed?'The export controls could not load. Retry or close this window.':'Opening export controls…');note.setAttribute('role',failed?'alert':'status');box.append(note);if(failed){const retry=N('button','land-button','Retry loading exports');retry.type='button';retry.addEventListener('click',()=>open(model.getSnapshot().toolLayer||undefined));box.append(retry);}const b=N('button','land-button','Close shapefile export');b.type='button';b.addEventListener('click',close);box.append(b);host.replaceChildren(box);}
-function renderer(){if(window.TracksideShapeReact?.mount)return Promise.resolve(window.TracksideShapeReact);if(rendererPromise)return rendererPromise;rendererPromise=new Promise((resolve,reject)=>{const script=N('script');let finished=false;const finish=(err)=>{if(finished)return;finished=true;clearTimeout(timer);if(err){script.remove();reject(err);}else resolve(window.TracksideShapeReact);};const timer=setTimeout(()=>finish(Error('Export controls took too long to load.')),20000);script.src=new URL('react-ui/trackside-shape-react.js?v=40d1577a1895',document.baseURI).href;script.onload=()=>finish(window.TracksideShapeReact?.mount?null:Error('Export controls did not initialize.'));script.onerror=()=>finish(Error('Export controls could not load.'));document.head.append(script);}).finally(()=>{rendererPromise=null;});return rendererPromise;}
-const actions=Object.freeze({toggleLayer:model.toggleLayer,selectAll:model.selectAll,clearSelection:model.clearSelection,refresh:model.refresh,setScope:model.setScope,setIncludeFadedProjects:model.setIncludeFadedProjects,setIncludeDrafts:model.setIncludeDrafts,download,close,help:()=>window.TracksideControlsGuide?.open('layers')});
-async function open(only){cancel();if(!dialog.open)focus=document.activeElement;model.open(only);const request=++viewRequest;if(!dialog.open)dialog.showModal();if(view)return;loading();try{const ui=await renderer();if(request!==viewRequest||!dialog.open)return;view=ui.mount(host,{getSnapshot:model.getSnapshot,subscribe:model.subscribe,actions});}catch(error){if(request===viewRequest&&dialog.open){message(error.message,true);loading(true);}}}
+function renderer(){if(window.TracksideShapeReact?.mount)return Promise.resolve(window.TracksideShapeReact);if(rendererPromise)return rendererPromise;rendererPromise=new Promise((resolve,reject)=>{const script=N('script');let finished=false;const finish=(err)=>{if(finished)return;finished=true;clearTimeout(timer);if(err){script.remove();reject(err);}else resolve(window.TracksideShapeReact);};const timer=setTimeout(()=>finish(Error('Export controls took too long to load.')),20000);script.src=new URL('react-ui/trackside-shape-react.js?v=a73de082d71f',document.baseURI).href;script.onload=()=>finish(window.TracksideShapeReact?.mount?null:Error('Export controls did not initialize.'));script.onerror=()=>finish(Error('Export controls could not load.'));document.head.append(script);}).finally(()=>{rendererPromise=null;});return rendererPromise;}
+const changesPreview=change=>(...args)=>{change(...args);queuePreview();};
+const actions=Object.freeze({toggleLayer:changesPreview(model.toggleLayer),selectAll:changesPreview(model.selectAll),clearSelection:changesPreview(model.clearSelection),refresh:changesPreview(()=>{previewKey='';model.refresh();}),setScope:changesPreview(model.setScope),setIncludeFadedProjects:changesPreview(model.setIncludeFadedProjects),setIncludeDrafts:model.setIncludeDrafts,download,close,help:()=>window.TracksideControlsGuide?.open('layers')});
+async function open(only){cancel();if(!dialog.open)focus=document.activeElement;model.open(only);const request=++viewRequest;if(!dialog.open)dialog.showModal();queuePreview();if(view)return;loading();try{const ui=await renderer();if(request!==viewRequest||!dialog.open)return;view=ui.mount(host,{getSnapshot:model.getSnapshot,subscribe:model.subscribe,actions});}catch(error){if(request===viewRequest&&dialog.open){message(error.message,true);loading(true);}}}
 dialog.addEventListener('cancel',e=>{e.preventDefault();e.stopPropagation();close();});dialog.addEventListener('keydown',e=>{if(e.key==='Escape')e.stopPropagation();});
 async function network(){if(networkPromise)return networkPromise;networkPromise=(async()=>{const versions=await api.listLocalBusNetworks(),meta=versions.find(n=>n.is_active);if(!meta)throw Error('No active imported local-bus network is available.');const cached=window.TracksideLocalBus?.network;return cached?.fingerprint===meta.fingerprint?{...cached,...meta}:{...await api.getLocalBusNetwork(meta.fingerprint),...meta};})();try{return await networkPromise;}finally{networkPromise=null;}}
 const fc=(id,title,features,scope,source='Metro Atlanta Transit & Development Tracker')=>({id,title,features,scope,source});
 function routeGeometry(route){return{type:'MultiLineString',coordinates:routePointParts(route).map(line=>line.map(p=>[p[1],p[0]]))};}
 function layerFeatures(layer){const value=layer?.toGeoJSON?.(false);return value?.features||value?.type==='Feature'?[...(value?.features||[value])]:[];}
-async function collect(ids,scope,guard,view){
+async function collect(ids,scope,guard,view,progress=message){
  const includeDrafts=false;const layers=[],want=id=>ids.includes(id);let ps=null,net=null;if(want('development_projects')||want('development_parcels')){ps=await api.listPublishedProjects();guard();if(want('development_projects')){
   const layer=D.projects(ps);
   if(view)layer.metadata={...layer.metadata,include_faded_projects:view.includeFadedProjects};
@@ -95,7 +98,7 @@ if(!view&&want('existing_streetcar')){const rows=await api.listTransitRoutes();g
 if(want('rail_reference'))layers.push(fc('rail_reference','MARTA GTFS rail alignments',railLines.map(r=>D.feature(routeGeometry(r),{name:r.name,color:r.color,shared_colors:r.sharedColors||[],geometry_basis:'MARTA GTFS service shape, simplified to 2 meters',feed_date:window.TracksideRailGeometry?.source.effectiveDate})),'MARTA GTFS planning geometry, including shared trunks. Coordinates use the source alignment without map display offsets.'));
 if(want('rail_stations'))layers.push(fc('rail_stations','MARTA station references',railStations.map(s=>D.feature(D.point([s[2],s[1]]),{name:s[0],lines:s[3],gtfs_stop_id:s[4],location_basis:'MARTA GTFS parent station',feed_date:window.TracksideRailGeometry?.source.effectiveDate})),'All MARTA GTFS heavy-rail parent station points.'));
 if(want('planning_stops')){const legacy=[campbelltonBrt,southlakeBrt,bufordArt,northAveBrt,metropolitanArt,clevelandAveArt];const rows=window.TracksideWalkCore.origins([],brtArtRoutes,legacy);layers.push(fc('planning_stops','ART / BRT mapped planning stop references',rows.map(r=>D.feature(D.point(r.point),{id:r.id,name:r.label,route:r.route,reference_kind:r.kind,planning_reference:r.planningReference??true})),'Mapped current route-stop/planning references from the Walking access origin catalog. Not a confirmed operational stop inventory.'));}
-if(want('local_bus_routes')||want('local_bus_stops')){message('Loading the full local-bus network…');net=view?.network||await network();guard();layers.push(...D.localBus(net,window.TracksideBusCore.routes(net.data,window.TRACKSIDE_BUS_MODE_REFERENCE,net.mode_overrides||{})).filter(l=>want(l.id)));}
+if(want('local_bus_routes')||want('local_bus_stops')){progress('Loading the full local-bus network…');net=view?.network||await network();guard();layers.push(...D.localBus(net,window.TracksideBusCore.routes(net.data,window.TRACKSIDE_BUS_MODE_REFERENCE,net.mode_overrides||{})).filter(l=>want(l.id)));}
 if(want('sr2t_stops')){const staff=includeDrafts&&admin(),rows=await api.listSR2TSites(staff,false),versions=net?[net]:await api.listLocalBusNetworks();guard();layers.push(D.sr2t(rows,versions.find(n=>n.is_active)||{},staff));}
 if(want('reach_zones')){
  const data=window.TRACKSIDE_REACH_DATA;
@@ -128,18 +131,80 @@ if(!view)return layers.map(layer=>scope==='analysis'?{...layer,
   }
  });
 }
-function build(layers){return new Promise((resolve,reject)=>{abortBuild=reject;try{worker=new Worker(new URL('trackside-shapefile.js?v=20261210-demo-final',document.baseURI));worker.onmessage=e=>{worker?.terminate();worker=null;abortBuild=null;e.data.ok?resolve(e.data):reject(Error(e.data.error));};worker.onerror=()=>{worker?.terminate();worker=null;abortBuild=null;try{resolve(S.build(layers));}catch(error){reject(error);}};worker.postMessage({layers,options:{}});}catch{abortBuild=null;try{resolve(S.build(layers));}catch(error){reject(error);}}});}
-function downloadSummary(result){
- const summary=result.summary||{projects:null,gis_features:result.manifest.reduce((n,m)=>n+(m.mapped??m.records-m.unmapped),0),unmapped:result.manifest.reduce((n,m)=>n+m.unmapped,0)};
+function build(layers){return new Promise((resolve,reject)=>{abortBuild=reject;try{worker=new Worker(new URL(shapefileWorker,document.baseURI));worker.onmessage=e=>{worker?.terminate();worker=null;abortBuild=null;e.data.ok?resolve(e.data):reject(Error(e.data.error));};worker.onerror=()=>{worker?.terminate();worker=null;abortBuild=null;try{resolve(S.build(layers));}catch(error){reject(error);}};worker.postMessage({layers,options:{}});}catch{abortBuild=null;try{resolve(S.build(layers));}catch(error){reject(error);}}});}
+function formatCounts(summary){
+
  const count=(number,label,plural=label+'s')=>number.toLocaleString()+' '+(number===1?label:plural);
  const parts=[summary.projects==null?'':count(summary.projects,'project'),count(summary.gis_features,'GIS feature')].filter(Boolean);
  if(summary.unmapped)parts.push(count(summary.unmapped,'unmapped record'));
- return 'Downloaded '+parts.join(' · ')+'.';
+ return parts.join(' · ');
 }
-async function download(){if(busy)return;const ids=model.selected();if(!ids.length)return;busy=true;const token=++run,isAdmin=admin(),{scope,includeFadedProjects}=model.getSnapshot(),guard=()=>{if(token!==run||!dialog.open||admin()!==isAdmin)throw Error('Export canceled because the session or selection changed.');};sync();message('Preparing current layer data…');try{await window.tracksideAppReady;guard();if(scope==='view'&&(map.getSize().x<1||map.getSize().y<1))throw Error('Open the map before exporting its current view.');const layers=await collect(ids,scope,guard,scope==='view'?exportView(includeFadedProjects):null);guard();message('Building shapefiles…');const result=await build(layers);guard();const blob=new Blob([result.zip],{type:'application/zip'}),url=URL.createObjectURL(blob),link=N('a');link.href=url;link.download='trackside-'+(ids.length===1?ids[0]:'map-data')+'-'+new Date().toISOString().slice(0,10)+'.zip';link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);message(downloadSummary(result));}catch(error){if(token===run)message('Export could not finish: '+error.message,true);}finally{if(token===run){busy=false;sync();}}}
+function downloadSummary(result){
+ const summary=result.summary||{projects:null,gis_features:result.manifest.reduce((n,m)=>n+(m.mapped??m.records-m.unmapped),0),unmapped:result.manifest.reduce((n,m)=>n+m.unmapped,0)};
+ return 'Downloaded '+formatCounts(summary)+'.';
+}
+function resetPreview(){
+ previewRun++;
+ clearTimeout(previewTimer);
+ abortCount?.();
+ previewKey='';
+ previewCache=null;
+ model.setPreview('');
+}
+function readExportSelection(){
+ const ids=model.selected(),{scope,includeFadedProjects}=model.getSnapshot();
+ const view=ids.length&&scope==='view'?exportView(includeFadedProjects):null;
+ const mapKey=view?[view.bounds,[...view.projects],view.projectId,[...view.routes]]:null;
+ return {ids,scope,view,key:JSON.stringify([ids,scope,includeFadedProjects,admin(),mapKey])};
+}
+function countLayers(layers){
+ if(typeof Worker==='undefined')return Promise.resolve(S.summarize(layers));
+ return new Promise((resolve,reject)=>{
+  let counter;
+  const closeCounter=()=>{counter?.terminate();abortCount=null;};
+  const fallback=()=>{closeCounter();try{resolve(S.summarize(layers));}catch(error){reject(error);}};
+  try{
+   counter=new Worker(new URL(shapefileWorker,document.baseURI));
+   abortCount=()=>{closeCounter();reject(Error('Preview replaced.'));};
+   counter.onmessage=event=>{
+    closeCounter();
+    if(event.data.ok)resolve(event.data.summary);
+    else reject(Error(event.data.error));
+   };
+   counter.onerror=fallback;
+   counter.postMessage({layers,summaryOnly:true});
+  }catch{fallback();}
+ });
+}
+function queuePreview(){
+ if(!dialog.open||busy||!S.summarize)return;
+ const selection=readExportSelection();
+ if(selection.key===previewKey)return;
+ resetPreview();
+ previewKey=selection.key;
+ if(!selection.ids.length)return;
+ model.setPreview('Counting features…');
+ const request=previewRun;
+ const guard=()=>{if(request!==previewRun||!dialog.open)throw Error('Preview replaced.');};
+ previewTimer=setTimeout(async()=>{
+  try{
+   await window.tracksideAppReady;
+   guard();
+   const layers=await collect(selection.ids,selection.scope,guard,selection.view,()=>{});
+   guard();
+   const summary=await countLayers(layers);
+   guard();
+   previewCache={key:selection.key,layers};
+   model.setPreview(formatCounts(summary));
+  }catch(error){if(request===previewRun&&dialog.open)model.setPreview('Count unavailable. '+error.message);}
+ },110);
+}
+
+async function download(){if(busy)return;const {ids,scope,view,key}=readExportSelection();if(!ids.length)return;const cached=previewCache?.key===key?previewCache.layers:null;if(!cached)resetPreview();busy=true;const token=++run,isAdmin=admin(),guard=()=>{if(token!==run||!dialog.open||admin()!==isAdmin)throw Error('Export canceled because the session or selection changed.');};sync();message('Preparing current layer data…');try{await window.tracksideAppReady;guard();if(scope==='view'&&(map.getSize().x<1||map.getSize().y<1))throw Error('Open the map before exporting its current view.');const layers=cached||await collect(ids,scope,guard,view);guard();message('Building shapefiles…');const result=await build(layers);guard();const blob=new Blob([result.zip],{type:'application/zip'}),url=URL.createObjectURL(blob),link=N('a');link.href=url;link.download='trackside-'+(ids.length===1?ids[0]:'map-data')+'-'+new Date().toISOString().slice(0,10)+'.zip';link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);message(downloadSummary(result));}catch(error){if(token===run)message('Export could not finish: '+error.message,true);}finally{if(token===run){busy=false;sync();queuePreview();}}}
 
 const section=N('section','map-layer-section'),button=N('button','land-button','Export map data (.shp)');button.type='button';button.id='shapeExportOpen';button.setAttribute('aria-haspopup','dialog');button.addEventListener('click',()=>open());section.append(N('div','map-layer-section-title','GIS export'),button,N('p','land-note','Published map layers and the current map view.'));$('mapLayersPanel')?.append(section);
-const prior=updateAdminUi;updateAdminUi=function(...args){const value=prior(...args),next=admin();if(next!==lastAdmin){lastAdmin=next;cancel();model.authChanged();if(dialog.open)message('Session changed. Review the export selection and start again.');}model.refresh();return value;};
+const prior=updateAdminUi;updateAdminUi=function(...args){const value=prior(...args),next=admin();if(next!==lastAdmin){lastAdmin=next;cancel();model.authChanged();if(dialog.open)message('Session changed. Review the export selection and start again.');}model.refresh();queuePreview();return value;};
+if(typeof map!=='undefined')map.on?.('moveend resize',queuePreview);
 const studyProfile=$('studyAreaDetail')?.querySelector('.detail-body');
 if(studyProfile){
  const action=N('button','area-view-button','Export study boundary (.shp)');

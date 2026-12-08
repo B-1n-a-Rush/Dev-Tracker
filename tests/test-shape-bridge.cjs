@@ -89,6 +89,48 @@ test('Current map view can omit faded pins from the same extent without changing
  await f.open();
  assert.equal(f.bridge.getSnapshot().includeFadedProjects,true);
 });
+test('Count refreshes before download and the ZIP uses that same selection',async()=>{
+ const f=fixture({worker:false});
+ const runtimeFile=require('./helpers/runtime-file.cjs');
+ const D=require(runtimeFile('trackside-shape-data.js')),S=require(runtimeFile('trackside-shapefile.js'));
+ Object.assign(f.ctx.TracksideShapeData,D);
+ f.ctx.TracksideShapefile.summarize=S.summarize;
+ f.ctx.TracksideLandCore=require(runtimeFile('trackside-land-core.js'));
+ f.ctx.setTimeout=(fn,delay)=>delay===110?setTimeout(fn,0):0;
+ f.ctx.clearTimeout=clearTimeout;
+ const matching={id:'a',lng:-84.4,lat:33.75},faded={id:'b',lng:-84.41,lat:33.76};
+ f.ctx.lastVisibleProjects=[matching];
+ f.ctx.contextProjects=[faded];
+ f.ctx.projectsShownOnMap=()=>[matching,faded];
+ let reads=0;
+ f.ctx.tracksideSupabase.listPublishedProjects=async()=>{reads++;return [matching,faded];};
+ f.ctx.document.querySelectorAll=()=>[];
+ f.ctx.document.querySelector=()=>null;
+ f.ctx.document.getElementById=id=>id==='layerProjects'?{checked:true}:null;
+ Object.assign(f.ctx,{selected:null,studyAreaGeometry:null,stationBuffer:null,map:{
+  getSize:()=>({x:600,y:600}),getBounds:()=>({getWest:()=>-84.5,getEast:()=>-84.3,getSouth:()=>33.7,getNorth:()=>33.8,contains:()=>true}),
+ }});
+ let actual;
+ f.ctx.TracksideShapefile.build=layers=>{actual=S.build(layers);return actual;};
+ function waitPreview(expected){
+  return new Promise(resolve=>{
+   if(f.bridge.getSnapshot().preview===expected){resolve();return;}
+   const unsubscribe=f.bridge.subscribe(()=>{
+    if(f.bridge.getSnapshot().preview===expected){unsubscribe();resolve();}
+   });
+  });
+ }
+ await f.open('development_projects');
+ f.bridge.actions.setScope('view');
+ await waitPreview('2 projects · 2 GIS features');
+ f.bridge.actions.setIncludeFadedProjects(false);
+ await waitPreview('1 project · 1 GIS feature');
+ const preparedReads=reads;
+ await f.bridge.actions.download();
+ assert.equal(reads,preparedReads);
+ assert.deepEqual(actual.summary,{projects:1,gis_features:1,unmapped:0});
+ f.bridge.actions.close();
+});
 test('Worker-unavailable fallback still builds and downloads',async()=>{const f=fixture({worker:false});await f.open('development_projects');await f.bridge.actions.download();assert.equal(f.metrics.downloads,1);});
 (async()=>{for(const[n,fn]of tests){await fn();console.log('PASS '+n);}console.log(tests.length+' export bridge checks passed');})().catch(e=>{console.error(e);process.exitCode=1;});
 

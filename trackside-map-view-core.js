@@ -45,12 +45,20 @@ function normalize(value){const v=object(value);if(v.v!==1)throw Error('This map
  }
  const stationFocus=text(f.stationFocus,80);
  if(stationFocus)out.filters.stationFocus=stationFocus;
+ const reach=text(f.reach,12);
+ if(reach){
+  if(!/^\d+$/.test(reach))throw Error('The selected Reach zone is invalid.');
+  out.filters.reach=reach;
+  out.filters.reachContext=bool(f.reachContext,true);
+ }
+ if(out.study&&bool(f.studyContext))out.filters.studyContext=true;
  const i=object(v.infrastructure||{});
  const q=text(i.search,160),dates=choice(i.dates,['','missing','start','finish','both','invalid','manual','changed','under-construction','starts-next-90'],'');
  if(q||dates)out.infrastructure={search:q,dates};
  if((out.filters.station!=='all'&&(stationFocus||out.filters.corridor))||(stationFocus&&out.filters.corridor))throw Error('Choose a station or corridor, rather than conflicting geographic filters.');
- if(v.selection){const q=object(v.selection),type=choice(q.type,['project','station','route','sr2t','infrastructure','study','local-bus'],'project');out.selection=type==='route'?{type,kind:choice(q.kind,['rail','rapid','service'],'rapid'),route:ref(q.route)}:type==='study'?{type}:{type,id:text(q.id,200)};if(type!=='route'&&type!=='study'&&!out.selection.id)throw Error('The selected item is missing.');}
+ if(v.selection){const q=object(v.selection),type=choice(q.type,['project','station','route','sr2t','infrastructure','study','local-bus','reach'],'project');out.selection=type==='route'?{type,kind:choice(q.kind,['rail','rapid','service'],'rapid'),route:ref(q.route)}:type==='study'?{type}:{type,id:text(q.id,200)};if(type!=='route'&&type!=='study'&&!out.selection.id)throw Error('The selected item is missing.');}
  if(out.selection?.type==='local-bus'&&out.selection.id!==out.filters.localBusRoute)throw Error('The bus route for this overview is missing.');
+ if(out.selection?.type==='reach'&&out.selection.id!==reach)throw Error('The selected Reach zone is missing.');
  if(out.selection?.type==='study'&&!out.study)throw Error('The selected study area is missing.');
  if(v.place!=null)out.place=place(v.place);
  if(out.layers.stops)out.layers.bus=true;

@@ -29,7 +29,7 @@
   panel.style.display='none';
   panel.setAttribute('aria-labelledby','reachDetailTitle');
   document.querySelector('aside.detail').append(panel);
-  let active='',hovered='',generation=0;
+  let active='',hovered='',generation=0,surroundingProjects=true,projectMatches=new WeakMap();
   const isOpen=()=>panel.style.display!=='none'&&shellElement.classList.contains('detail-open');
 
   function element(tag,cls,text){
@@ -71,6 +71,7 @@
     panel.style.display='none';
     if(!active)return;
     active='';
+    projectMatches=new WeakMap();
     picker.value='';
     openButton.disabled=true;
     hovered='';
@@ -79,8 +80,10 @@
     nearbyLayer.clearLayers();
     refreshStyles();
     window.TracksideMapLegend?.refresh();
-    updateDiscoveryControls();
+    render();
   }
+
+  function hideOverview(){panel.style.display='none';}
 
   function clear(){
     if(!active)return;
@@ -169,13 +172,25 @@
     host.hidden=!appendLookup(host,geometry.type==='Point'?geometry.coordinates:null,geometry,{basis:location.basis});
   }
 
+  function projectMatch(project,zone){
+    if(!projectMatches.has(project)){
+      const location=C.projectLocation(project);
+      const match=location&&C.classify(location.geometry,zone.geometry);
+      projectMatches.set(project,match?{project,location,...match}:null);
+    }
+    return projectMatches.get(project);
+  }
+  function includesProject(project){
+    const zone=zones.get(String(active));
+    if(!zone)return true;
+    const match=project.isPublished!==false&&projectMatch(project,zone);
+    return !!match&&match.relation!=='near';
+  }
   function buildProfile(zone){
     const groups={inside:[],boundary:[],near:[]};
     for(const project of projects.filter(row=>row.isPublished!==false)){
-      const location=C.projectLocation(project);
-      if(!location)continue;
-      const match=C.classify(location.geometry,zone.geometry);
-      if(match)groups[match.relation].push({project,location,...match});
+      const match=projectMatch(project,zone);
+      if(match)groups[match.relation].push(match);
     }
     for(const items of Object.values(groups)){
       items.sort((a,b)=>(window.TracksideAreaCore.housing(b.project)||0)-(window.TracksideAreaCore.housing(a.project)||0)
@@ -320,7 +335,7 @@
     card.append(element('strong','',value),element('span','',caption));
     return card;
   }
-  function render(model){
+  function renderProfile(model){
     const {zone,groups,totals}=model;
     const title=element('h2','',zone.id+' · '+name(zone));title.id='reachDetailTitle';
     title.tabIndex=-1;
@@ -380,6 +395,8 @@
       focusZone(zone,true);
     }));
     actionRow.append(band);
+    const contextToggle=installProjectContextToggle(metrics,checked=>{surroundingProjects=checked;render();});
+    contextToggle.checked=surroundingProjects;
     panel.replaceChildren(hero,main);
     window.TracksideAreaViews.renderStatus('reach',totals,openProject);
     window.TracksideAreaViews.renderCoverage(coverage,totals,openProject);
@@ -393,25 +410,30 @@
       }));
     },()=>{model.sr2tError=true;}).finally(()=>{if(token===generation&&isOpen())paintSR2T(sites,model);});
   }
-  function open(id,{fit=true,showNearby=false}={}){
+  function open(id,{fit=true,showNearby=false,showContext,activate=true}={}){
     const zone=zones.get(String(id));
-    if(!zone||window.TracksideWorkspacePreview?.activate('explore')===false)return;
+    if(!zone||(activate&&window.TracksideWorkspacePreview?.activate('explore')===false))return;
     if(document.querySelector('.shell')?.classList.contains('list-mode')){
       document.querySelector('.view-switch [data-view="map"]')?.click();
     }
+    if(active!==zone.id){
+      projectMatches=new WeakMap();
+      surroundingProjects=true;
+    }
+    if(showContext!==undefined)surroundingProjects=showContext;
     active=zone.id;
     picker.value=zone.id;
     openButton.disabled=false;
     showLayer(true);
     generation++;
     const model=buildProfile(zone);
-    render(model);
+    renderProfile(model);
     window.TracksideLand.openContextProfile(panel);
     window.TracksideProjectDetails?.refresh();
     map.closePopup();
     if(showNearby)showNearbyProjects(model,{fit});
     else focusZone(zone,fit);
-    updateDiscoveryControls();
+    render();
     panel.closest('aside').scrollTop=0;
     panel.querySelector('h2').focus({preventScroll:true});
   }
@@ -424,7 +446,8 @@
   try{if(localStorage.getItem('trackside-reach-visible')==='1')showLayer(true);}catch{}
   window.TracksideReach={
     list:()=>[...zones.values()],get:id=>zones.get(String(id)),get selected(){return active;},get enabled(){return toggle.checked;},
-    open,dismiss,clear,refreshStyles,appendLookup,renderProject,transfers,service:S,
+    open,dismiss,hideOverview,clear,includesProject,refreshStyles,appendLookup,renderProject,transfers,service:S,
+    get showContext(){return surroundingProjects;},
     get legendState(){return {enabled:toggle.checked,transfers:transferLayer.getLayers().length>0,nearby:nearbyLayer.getLayers().length>0};}
   };
   const linked=new URLSearchParams(location.search).get('reach');
