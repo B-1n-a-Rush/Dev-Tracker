@@ -3,10 +3,11 @@
 'use strict';const C=window.TracksideWalkCore,D=window.TracksideWalkData;if(!C||!D||typeof map==='undefined')return;
 const $=id=>document.getElementById(id),E=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;};
 const dialog=E('dialog','walk-dialog');dialog.id='walkingAccessDialog';dialog.setAttribute('aria-labelledby','walkTitle');document.body.append(dialog);
-dialog.innerHTML=`<header class="walk-head"><div><h2 id="walkTitle">Walking access</h2></div><button type="button" id="walkClose" aria-label="Close walking access">×</button></header><div class="walk-controls"><label class="walk-field">Station or route<select id="walkOrigin"></select></label><label class="walk-field">Walking time<select id="walkMinutes"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="15">15 minutes</option></select></label><label class="walk-field">Walking speed<select id="walkSpeed"><option value="1.2" selected>1.2 m/s · about 2.7 mph</option><option value="0.8">0.8 m/s · about 1.8 mph</option></select></label><label class="walk-field walk-start">Walking start / mapped entrance<select id="walkStart"><option value="">Choose a connected start</option></select></label></div><p class="walk-status" id="walkStatus" role="status" aria-live="polite">Choose a station or route.</p><div class="walk-actions"><button type="button" id="walkPick" class="walk-button">Choose walking start on map</button><button type="button" id="walkRefresh" class="walk-button">Reload walking data</button><button type="button" id="walkExport" class="walk-button" disabled>Export reachable paths</button><button type="button" id="walkExportShapefile" class="walk-button" aria-haspopup="dialog" disabled>Shapefile ZIP</button><label class="walk-check"><input type="checkbox" id="walkAvoidSteps">Avoid mapped stairs</label><label class="walk-check"><input type="checkbox" id="walkInventory">Show DeKalb sidewalk inventory</label></div><div class="walk-body"><div class="walk-map" id="walkMap" aria-label="Pedestrian access map"></div><section class="walk-side"><div class="walk-origin-summary"><div id="walkOriginNote"></div><details id="walkStopPicker" class="walk-stop-picker" hidden><summary class="walk-button">Change stop</summary><select id="walkStopSelect" aria-label="Change stop"></select></details></div><div id="walkMetrics" class="walk-metrics"></div><div class="walk-legend-title">Estimated walking time</div><div class="walk-legend" id="walkLegend" aria-label="Walking time legend"></div><p class="walk-note">Planning estimate based on mapped paths. Check crossings, entrances and accessibility on site.</p><div id="walkProjects"></div><details><summary>Sources & method</summary><div id="walkSources" class="walk-source"></div><p class="walk-source">The dashed circle shows straight-line distance. Colored paths show walking time along mapped connections at the selected speed. Estimates omit slope and signal waits. Streets alone do not establish a pedestrian connection. Private, restricted and construction links are excluded. Avoiding mapped stairs does not verify step-free access.</p><p class="walk-source">Published project pins within 30 meters of a reachable path are shown regardless of Explore filters. The last connection and building entrance still need review.</p><p class="walk-source">ART/BRT maps show published station areas or mapped stops. Estimates begin at a pedestrian path you choose. The tool does not show an assumed connection from the stop to that path.</p></details><p class="walk-source" id="walkInventoryStatus"></p></section></div><footer class="walk-foot">© OpenStreetMap contributors · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">ODbL</a>. DeKalb County sidewalk inventory: CC BY 4.0.</footer>`;
+dialog.innerHTML=`<header class="walk-head"><div><h2 id="walkTitle">Walking access</h2></div><button type="button" id="walkClose" aria-label="Close walking access">×</button></header><div class="walk-controls"><label class="walk-field">Station or route<select id="walkOrigin"></select></label><label class="walk-field">Walking time<select id="walkMinutes"><option value="5">5 minutes</option><option value="10" selected>10 minutes</option><option value="15">15 minutes</option></select></label><label class="walk-field">Walking speed<select id="walkSpeed"><option value="1.2" selected>1.2 m/s · about 2.7 mph</option><option value="0.8">0.8 m/s · about 1.8 mph</option></select></label><label class="walk-field walk-start" id="walkStartField">Walking start / mapped entrance<select id="walkStart"><option value="">Choose a connected start</option></select></label><div class="walk-field walk-start" id="walkProxyField" hidden><span>Walking start</span><span id="walkProxy" class="walk-proxy-status">Checking mapped paths…</span></div></div><p class="walk-status" id="walkStatus" role="status" aria-live="polite">Choose a station or route.</p><div class="walk-actions"><button type="button" id="walkPick" class="walk-button">Choose walking start on map</button><button type="button" id="walkRefresh" class="walk-button">Reload walking data</button><button type="button" id="walkExport" class="walk-button" disabled>Export reachable paths</button><button type="button" id="walkExportShapefile" class="walk-button" aria-haspopup="dialog" disabled>Shapefile ZIP</button><label class="walk-check"><input type="checkbox" id="walkAvoidSteps">Avoid mapped stairs</label><label class="walk-check"><input type="checkbox" id="walkInventory">Show DeKalb sidewalk inventory</label></div><div class="walk-body"><div class="walk-map" id="walkMap" aria-label="Pedestrian access map"></div><section class="walk-side"><div class="walk-origin-summary"><div id="walkOriginNote"></div><details id="walkStopPicker" class="walk-stop-picker" hidden><summary class="walk-button">Change stop</summary><select id="walkStopSelect" aria-label="Change stop"></select></details></div><div id="walkMetrics" class="walk-metrics"></div><div class="walk-legend-title">Estimated walking time</div><div class="walk-legend" id="walkLegend" aria-label="Walking time legend"></div><p class="walk-note">Planning estimate based on mapped paths. Check crossings, entrances and accessibility on site.</p><div id="walkProjects"></div><details><summary>Sources & method</summary><div id="walkSources" class="walk-source"></div><p class="walk-source">The dashed circle shows straight-line distance. Colored paths show walking time along mapped connections at the selected speed. Estimates omit slope and signal waits. Streets alone do not establish a pedestrian connection. Private, restricted and construction links are excluded. Avoiding mapped stairs does not verify step-free access.</p><p class="walk-source">Published project pins within 30 meters of a reachable path are shown regardless of Explore filters. The last connection and building entrance still need review.</p><p class="walk-source">ART/BRT maps show published station areas or mapped stops. The walkshed starts at the nearest mapped path within 100 meters of the stop area. Access between the two needs verification.</p></details><p class="walk-source" id="walkInventoryStatus"></p></section></div><footer class="walk-foot">© OpenStreetMap contributors · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer">ODbL</a>. DeKalb County sidewalk inventory: CC BY 4.0.</footer>`;
 for(const[id,label]of Object.entries({walkOrigin:'Station or route',walkMinutes:'Walking time',walkSpeed:'Walking speed',walkStart:'Walking start / mapped entrance'}))$(id).setAttribute('aria-label',label);
 const loader=D.create(),catalog=$('walkOrigin'),startChoice=$('walkStart');let origins=[],origin=null,bundle=null,graph=null,result=null,anchor=null,token=0,picking=false,lastFocus=null,inventoryToken=0,accessRows=[],pathStarts=new Map();
-const stopPicker=$('walkStopPicker'),stopChoice=$('walkStopSelect');
+const stopPicker=$('walkStopPicker'),stopChoice=$('walkStopSelect'),proxyStatus=$('walkProxy');
+let proxyStart=null;
 let catalogIndex=null,routeStops=new Map(),stopPickerOptions;
 const selectionKey=item=>item?.route?'route:'+item.route:item?.id||'';
 const stopName=item=>item.route?item.label.slice(item.route.length+3).replace(/ · planning reference$/, ''):item.label;
@@ -20,7 +21,7 @@ const clearWalkResults=button('Clear results',()=>{
  clearResults();
  if(graph&&origin)displayBase();
  if($('walkInventory').checked)void inventory();
- message('Walking results cleared. Choose a walking start to calculate again.');
+ message(origin?.route?'Walking results cleared. Select a stop or change the walking settings to calculate again.':'Walking results cleared. Choose a walking start to calculate again.');
 });
 clearWalkResults.id='walkClearResults';
 clearWalkResults.disabled=true;
@@ -43,13 +44,17 @@ function walkingOrigins(routes,stations=[]){
  }
  return C.origins(stations,configuredRoutes,legacy);
 }
-function hasCoverage(item){return Boolean(catalogIndex&&loader.matchingSnapshot(catalogIndex,item.point));}
+function snapshotForOrigin(item,index=catalogIndex){
+ return index&&loader.matchingSnapshot(index,item.point,{plannedStop:Boolean(item.stopPlan)});
+}
+function hasCoverage(item){return Boolean(snapshotForOrigin(item));}
 function coverageGap(item){
  if(!item.route||!catalogIndex)return '';
- const snapshot=loader.matchingSnapshot(catalogIndex,item.point);
- if(!snapshot)return 'No saved sidewalk coverage';
- if(snapshot.nearby_proxy_m!==undefined&&C.distance(snapshot.center,item.point)<1&&
-   (snapshot.nearby_proxy_m===null||snapshot.nearby_proxy_m>proxyDistanceLimit)){
+ const snapshot=snapshotForOrigin(item);
+ if(!snapshot)return 'No saved path data for this stop area';
+ const scoped=snapshot.origins?.find(known=>C.distance(known.point,item.point)<1);
+ const nearest=scoped?scoped.nearby_proxy_m:C.distance(snapshot.center,item.point)<1?snapshot.nearby_proxy_m:undefined;
+ if(nearest!==undefined&&(nearest===null||nearest>proxyDistanceLimit)){
   return 'No mapped path within '+proxyDistanceLimit+' m';
  }
  return '';
@@ -106,13 +111,9 @@ function initMap(){
  layers=L.layerGroup().addTo(walkMap);
  inventoryLayer=L.layerGroup().addTo(walkMap);
  walkMap.on('click',event=>{
-  if(!picking||!graph)return;
+  if(!picking||!graph||origin?.route)return;
   const hit=C.nearest(graph,[event.latlng.lng,event.latlng.lat],25);
   if(!hit){message('Click within 25 meters of a mapped path.',true);return;}
-  if(origin.route&&C.distance(origin.point,hit.point)>proxyDistanceLimit){
-   message('Select a mapped path within '+proxyDistanceLimit+' meters of the stop area.',true);
-   return;
-  }
   anchor={point:hit.point,edge_id:hit.edge.id,manual:true};
   picking=false;
   $('walkMap').classList.remove('pick');
@@ -124,8 +125,10 @@ function initMap(){
 function transitForOrigin(selected){
  if(selected.route){
   const route=brtArtRoutes.find(item=>item.name===selected.route);
-  const official=selected.stopSource?.alignment;
-  return {key:'route:'+selected.route,lines:official?routeLinesFromGeometry(official):route&&!selected.stopPlan?.hideTrackerAlignment?routePointParts(route):[],
+  const planningAlignment=selected.stopPlan?.alignment;
+  const sourceAlignment=selected.stopSource?.alignment||planningAlignment;
+  return {key:'route:'+selected.route,lines:sourceAlignment?routeLinesFromGeometry(sourceAlignment):route&&!selected.stopPlan?.hideTrackerAlignment?routePointParts(route):[],
+   planningAlignment:Boolean(planningAlignment),
    stops:origins.filter(item=>item.route===selected.route)};
  }
  const station=railStations.find(item=>'rail:'+item[0]===selected.id);
@@ -155,7 +158,10 @@ function showTransitView(fromMap){
  }
 }
 function selectTransitStop(stop){
- if(origin?.id===stop.id)return;
+ if(origin?.id===stop.id){
+  if(!result&&proxyStart)draw();
+  return;
+ }
  void load(stop,{fromMap:true});
 }
 function openTransitStop(stop,marker,choices){
@@ -226,14 +232,20 @@ function originNotes(){
   const source=E('p','walk-screenonly');
   sourceLink(source,origin.stopPlan.sourceTitle,origin.stopPlan.sourceUrl);
   root.append(source);
-  if(origin.stopPlan.hideTrackerAlignment)root.append(E('p','','The published stop map differs from the Tracker alignment. Station areas are shown on their own.'));
+  if(origin.stopPlan.alignmentBasis)root.append(E('p','',origin.stopPlan.alignmentBasis));
+  else if(origin.stopPlan.hideTrackerAlignment)root.append(E('p','','The published stop map differs from the Tracker alignment. Station areas are shown on their own.'));
  }
- if(origin.route)root.append(E('p','walk-screenonly','Select a mapped pedestrian path as the walking start. The connection to the stop still needs verification.'));
 }
 function sources(){const root=$('walkSources');root.replaceChildren();if(!bundle)return;const date=new Date(bundle.retrieved_at);root.append(E('p','',`Pedestrian snapshot retrieved ${Number.isNaN(+date)?'date unavailable':date.toLocaleString()}. Retrieval is not field verification. ${(graph?.edges.length||0).toLocaleString()} permitted path segments; ${(graph?.excludedWays||0).toLocaleString()} source ways excluded.`));if(bundle.data.osm3s?.timestamp_osm_base)root.append(E('p','','OSM database timestamp: '+bundle.data.osm3s.timestamp_osm_base));sourceLink(root,'OpenStreetMap data and license','https://www.openstreetmap.org/copyright');root.append(E('p','','Reload checks the published sidewalk snapshot. The DeKalb inventory overlay is a separate reference layer.'));if(bundle.source_file_sha256)sourceLink(root,'Georgia extract source · Geofabrik','https://download.geofabrik.de/north-america/us/georgia.html');sourceLink(root,'DeKalb County Sidewalk Line Network','https://www.arcgis.com/home/item.html?id=2bb7001523734166962db77d5da37347');}
 function starts(){
- startChoice.replaceChildren(new Option(origin.route?'Choose a mapped path as a proxy':'Choose a connected entrance, or click a path',''));
- const candidates=origin.route?[]:C.entranceCandidates(graph,origin.point);
+ if(origin.route){
+  const hit=C.nearest(graph,origin.point,proxyDistanceLimit);
+  proxyStart=hit?{point:hit.point,edge_id:hit.edge.id,manual:true}:null;
+  proxyStatus.textContent=hit?'Mapped path '+(hit.distance<1?'at the stop reference':Math.round(hit.distance)+' m from the stop'):'No nearby mapped path';
+  return;
+ }
+ startChoice.replaceChildren(new Option('Choose a connected entrance, or click a path',''));
+ const candidates=C.entranceCandidates(graph,origin.point);
  for(const node of candidates){
   const distance=Math.round(C.distance(node.point,origin.point));
   startChoice.add(new Option('Mapped entrance · '+distance+' m from station reference',String(node.id)));
@@ -264,6 +276,11 @@ async function load(selected,{refresh=false,fromMap=false}={}){
  walkMap?.closePopup();
  clearResults();
  origin=selected||null;
+ proxyStart=null;
+ proxyStatus.textContent='Checking mapped paths…';
+ $('walkProxyField').hidden=!origin?.route;
+ $('walkStartField').hidden=Boolean(origin?.route);
+ $('walkPick').hidden=Boolean(origin?.route);
  catalog.value=selectionKey(origin);
  syncStopPicker();
  if(!origin){
@@ -297,20 +314,22 @@ async function load(selected,{refresh=false,fromMap=false}={}){
    showTransitStops();
   }
   if(origin.route&&!hasCoverage(origin)){
-   startChoice.add(new Option('No saved sidewalk coverage',''));
-   message('No saved sidewalk coverage for this stop. No walking estimate is available.',true);
+   proxyStatus.textContent='No saved path data';
+   message('No pedestrian path data has been loaded for this stop area. Sidewalks may still be present.',true);
    return;
   }
-  const data=await loader.load(origin.point,{refresh,index});
+  const data=await loader.load(origin.point,{refresh,index,plannedStop:Boolean(origin.stopPlan)});
   if(current!==token||!dialog.open)return;
   bundle=data;
   if(!data.data.elements.length){
+   proxyStatus.textContent='No mapped paths';
    sources();
    message('Saved data loaded, but no pedestrian paths are mapped in this area. Coverage is insufficient; no walkshed has been calculated.',true);
    return;
   }
   graph=C.build(data.data,{avoidSteps:$('walkAvoidSteps').checked});
   if(!graph.edges.length){
+   proxyStatus.textContent='No eligible mapped paths';
    sources();
    message('Saved data loaded, but no usable pedestrian connections remain under these settings. No walkshed has been calculated.',true);
    return;
@@ -323,6 +342,7 @@ async function load(selected,{refresh=false,fromMap=false}={}){
  }catch(error){
   if(current!==token||!dialog.open)return;
   clearResults();
+  proxyStatus.textContent='Path data unavailable';
   message('Pedestrian coverage unavailable: '+error.message+' No walkshed or zero-access conclusion has been generated.',true);
  }
 }
@@ -354,7 +374,7 @@ function addProjectEstimate(list,match,speed){
    .bindPopup(info.cloneNode(true)).addTo(layers);
  marker.on('popupopen',()=>marker.closeTooltip());
 }
-function draw(){legend();if(!graph||!origin)return;displayBase();$('walkMetrics').replaceChildren();$('walkProjects').replaceChildren();$('walkExport').disabled=$('walkExportShapefile').disabled=clearWalkResults.disabled=true;result=null;if(!anchor){message(origin.route?(pathStarts.size?'Choose a mapped path to estimate walking from that point. Access between the path and stop is unverified.':'No mapped pedestrian path within '+proxyDistanceLimit+' meters of the stop area.'):'Choose a mapped entrance or select a walking start on the map.');return;}try{result=C.reach(graph,anchor,budget());}catch(e){message(e.message,true);return;}L.geoJSON(C.bandedFeatureCollection(result,{speed:Number($('walkSpeed').value)}),{style:feature=>({color:feature.properties.band_color,weight:4,opacity:.62}),onEachFeature:pathTooltip}).addTo(layers);L.circleMarker([result.startPoint[1],result.startPoint[0]],{radius:6,color:'#fff',weight:2,fillColor:'#174a83',fillOpacity:1}).bindTooltip(anchor.manual?'Selected pedestrian path start':'Mapped entrance used for analysis').addTo(layers);
+function draw(){legend();if(!graph||!origin)return;if(origin.route)anchor=proxyStart;displayBase();$('walkMetrics').replaceChildren();$('walkProjects').replaceChildren();$('walkExport').disabled=$('walkExportShapefile').disabled=clearWalkResults.disabled=true;result=null;if(!anchor){message(origin.route?'The saved network has no eligible path within '+proxyDistanceLimit+' meters of this stop area.':'Choose a mapped entrance or select a walking start on the map.');return;}try{result=C.reach(graph,anchor,budget());}catch(e){message(e.message,true);return;}L.geoJSON(C.bandedFeatureCollection(result,{speed:Number($('walkSpeed').value)}),{style:feature=>({color:feature.properties.band_color,weight:4,opacity:.62}),onEachFeature:pathTooltip}).addTo(layers);L.circleMarker([result.startPoint[1],result.startPoint[0]],{radius:6,color:'#fff',weight:2,fillColor:'#174a83',fillOpacity:1}).bindTooltip(origin.route?'Nearest mapped path used for the estimate':anchor.manual?'Selected pedestrian path start':'Mapped entrance used for analysis').addTo(layers);
  // Center the comparison circle on the actual walking start, not the station centroid.
  circle.setLatLng([result.startPoint[1],result.startPoint[0]]);
  const all=typeof projects==='undefined'?[]:projects,speed=Number($('walkSpeed').value);accessRows=C.projectAccess(result,all,{speed});const matches=accessRows.filter(r=>r.kind==='near_reachable_path').sort((a,b)=>a.minutes-b.minutes),radial=all.filter(p=>C.distance(result.startPoint,[p.lng,p.lat])<=budget()),units=matches.reduce((n,r)=>n+(typeof residentialUnitsFor==='function'?residentialUnitsFor(r.project):Number(r.project.residentialUnits)||0),0),unresolved=radial.length-matches.filter(r=>C.distance(result.startPoint,[r.project.lng,r.project.lat])<=budget()).length;
@@ -363,7 +383,7 @@ function draw(){legend();if(!graph||!origin)return;displayBase();$('walkMetrics'
  root.append(E('h3','','Projects to review'));
  if(!matches.length)root.append(E('p','','No tracked projects matched the mapped paths.'));
  for(const match of matches)addProjectEstimate(root,match,speed);
- const edgeWarning=C.distance(bundle.center,result.startPoint)+budget()+30>bundle.radius_m?' Snapshot coverage may truncate this walkshed; shorten the time or move the start closer to the pilot center.':'';message(`${$('walkMinutes').value}-minute mapped-path walkshed. ${anchor.manual?'From a user-selected path proxy. The connection to the station or stop is unverified.':'From the selected mapped entrance.'}${edgeWarning}`);$('walkExport').disabled=$('walkExportShapefile').disabled=clearWalkResults.disabled=false;window.TracksideMapLegend?.refresh();}
+ const edgeWarning=C.distance(bundle.center,result.startPoint)+budget()+30>bundle.radius_m?' Snapshot coverage may truncate this walkshed; shorten the time or move the start closer to the pilot center.':'';message(`${$('walkMinutes').value}-minute mapped-path walkshed. ${origin.route?'Starts on the nearest mapped path. Access from the stop needs verification.':anchor.manual?'From a user-selected path proxy. The connection to the station is unverified.':'From the selected mapped entrance.'}${edgeWarning}`);$('walkExport').disabled=$('walkExportShapefile').disabled=clearWalkResults.disabled=false;window.TracksideMapLegend?.refresh();}
 async function inventory(){legend();const current=++inventoryToken;inventoryLayer?.clearLayers();if(!$('walkInventory').checked||!origin){$('walkInventoryStatus').textContent='';return;}const p=[...origin.point];$('walkInventoryStatus').textContent='Loading official DeKalb sidewalk inventory…';try{const data=await loader.sidewalks(p);if(current!==inventoryToken||!dialog.open)return;if(data.outside){$('walkInventoryStatus').textContent='The sidewalk inventory overlay covers DeKalb County only.';return;}L.geoJSON({type:'FeatureCollection',features:data.features},{style:{color:'#a270ba',weight:2,opacity:.42},interactive:false}).addTo(inventoryLayer);$('walkInventoryStatus').textContent=`DeKalb County: ${data.features.length.toLocaleString()} sidewalk features loaded${data.truncated?' · capped at 5,000; overlay is incomplete':''}. Inventory is reference only; survey vintage and crossing connectivity are not established.`;}catch(e){if(current===inventoryToken)$('walkInventoryStatus').textContent='County sidewalk overlay unavailable: '+e.message+'. The pedestrian routing source is separate.';}}
 async function open({station,stop}={}){
  const opening=++token;
@@ -393,7 +413,7 @@ async function open({station,stop}={}){
  if(typeof setMapLayersMenuOpen==='function')setMapLayersMenuOpen(false);
  return load(selected||origins.find(item=>item.id==='rail:North Avenue')||origins[0]);
 }
-function walkingStartBasis(){return anchor?.manual?'user-selected pedestrian path proxy':'mapped rail entrance';}
+function walkingStartBasis(){return origin?.route?'nearest mapped pedestrian path proxy':anchor?.manual?'user-selected pedestrian path proxy':'mapped rail entrance';}
 function exportPaths(){if(!result)return;const fc=C.bandedFeatureCollection(result,{speed:Number($('walkSpeed').value)});fc.metadata={origin:origin.label,start_basis:walkingStartBasis(),walking_start:result.startPoint,time_minutes:Number($('walkMinutes').value),speed_m_s:Number($('walkSpeed').value),walking_time_bands:C.timeBands,avoid_mapped_stairs:$('walkAvoidSteps').checked,source_retrieved_at:bundle.retrieved_at,source_url:bundle.source_url,license:'ODbL 1.0',attribution:'© OpenStreetMap contributors',limitations:'Connected mapped paths only; no confirmed building access, operational transit service, current conditions, or ADA assessment.'};const url=URL.createObjectURL(new Blob([JSON.stringify(fc)],{type:'application/geo+json'})),a=E('a');a.href=url;a.download='trackside-walking-access.geojson';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 catalog.addEventListener('change',()=>{
  const stops=routeStops.get(catalog.value);
@@ -405,7 +425,7 @@ stopChoice.addEventListener('change',()=>{
  if(stop)selectTransitStop(stop);
 });
 startChoice.addEventListener('change',()=>{if(pathStarts.has(startChoice.value)){anchor=pathStarts.get(startChoice.value);}else if(startChoice.value==='manual'){anchor=null;draw();if(!picking)$('walkPick').click();return;}else anchor=startChoice.value?{node_id:Number(startChoice.value)}:null;draw();});for(const id of ['walkMinutes','walkSpeed'])$(id).addEventListener('change',draw);
-$('walkAvoidSteps').addEventListener('change',()=>{if(!bundle?.data.elements.length)return;graph=C.build(bundle.data,{avoidSteps:$('walkAvoidSteps').checked});if(anchor?.node_id&&!graph.adj.get(anchor.node_id)?.length)anchor=null;sources();draw();});$('walkInventory').addEventListener('change',inventory);$('walkExport').addEventListener('click',exportPaths);$('walkExportShapefile').addEventListener('click',()=>window.TracksideShapeExport?.open('walking_paths'));$('walkRefresh').addEventListener('click',()=>load(origin,{refresh:true}));$('walkPick').addEventListener('click',()=>{if(!graph)return;picking=!picking;$('walkMap').classList.toggle('pick',picking);$('walkPick').setAttribute('aria-pressed',String(picking));message(picking?'Click a mapped path to choose the walking start. This does not verify its connection to the station or stop.':'Start selection canceled.');});$('walkClose').addEventListener('click',()=>dialog.close());dialog.addEventListener('close',()=>{token++;inventoryToken++;picking=false;$('walkMap').classList.remove('pick');lastFocus?.focus?.();});let backdropPress=false;dialog.addEventListener('pointerdown',e=>{backdropPress=e.target===dialog;});dialog.addEventListener('click',e=>{if(backdropPress&&e.target===dialog)dialog.close();backdropPress=false;});
+$('walkAvoidSteps').addEventListener('change',()=>{if(!bundle?.data.elements.length)return;graph=C.build(bundle.data,{avoidSteps:$('walkAvoidSteps').checked});if(origin?.route){anchor=null;starts();}else if(anchor?.node_id&&!graph.adj.get(anchor.node_id)?.length)anchor=null;sources();draw();});$('walkInventory').addEventListener('change',inventory);$('walkExport').addEventListener('click',exportPaths);$('walkExportShapefile').addEventListener('click',()=>window.TracksideShapeExport?.open('walking_paths'));$('walkRefresh').addEventListener('click',()=>load(origin,{refresh:true}));$('walkPick').addEventListener('click',()=>{if(!graph||origin?.route)return;picking=!picking;$('walkMap').classList.toggle('pick',picking);$('walkPick').setAttribute('aria-pressed',String(picking));message(picking?'Click a mapped path to choose the walking start. This does not verify its connection to the station or stop.':'Start selection canceled.');});$('walkClose').addEventListener('click',()=>dialog.close());dialog.addEventListener('close',()=>{token++;inventoryToken++;picking=false;$('walkMap').classList.remove('pick');lastFocus?.focus?.();});let backdropPress=false;dialog.addEventListener('pointerdown',e=>{backdropPress=e.target===dialog;});dialog.addEventListener('click',e=>{if(backdropPress&&e.target===dialog)dialog.close();backdropPress=false;});
 const toolbar=document.querySelector('.map-toolbar');if(toolbar){const b=button('Walking access',()=>open(),'map-layers-button');b.id='walkingAccessButton';b.setAttribute('aria-controls','walkingAccessDialog');b.setAttribute('aria-haspopup','dialog');toolbar.append(b);L.DomEvent.disableClickPropagation(b);}
 const stationProfile=$('stationDetail');if(stationProfile)window.TracksideOverviewActions.add(stationProfile,'walking',button('Explore station walking access',()=>{const s=typeof selectedStation==='function'?selectedStation():null;if(s)open({station:s});}));
 const corridorProfile=$('corridorDetail');
@@ -428,7 +448,7 @@ async function updateCorridorAction(route){
  try{
   const index=await loader.list();
   if(check!==corridorCheck)return;
-  corridorStop=candidates.find(stop=>loader.matchingSnapshot(index,stop.point))||candidates.find(stop=>stop.stopPlan);
+  corridorStop=candidates.find(stop=>snapshotForOrigin(stop,index))||candidates.find(stop=>stop.stopPlan);
   corridorWalking.hidden=!corridorStop;
   corridorWalking.textContent=corridorStop?.stopPlan?'Explore planned stop areas':'Explore mapped stop walking access';
  }catch(error){
@@ -492,7 +512,7 @@ async function estimateBusStop(projectPoint,stopPoint,project){
  try{catalog=await loader.list();}catch{return {state:'unavailable',mapPoint:stopPoint};}
  // Keep the endpoints and their allowed snap offsets inside the saved area.
  const entries=catalog.snapshots.map(entry=>({entry,distance:Math.max(C.distance(projectPoint,entry.center),C.distance(stopPoint,entry.center))}))
-  .filter(({entry,distance})=>entry.radius_m-distance>=30).sort((a,b)=>a.distance-b.distance);
+  .filter(({entry,distance})=>!entry.origins&&entry.radius_m-distance>=30).sort((a,b)=>a.distance-b.distance);
  if(!entries.length)return {state:'outside',mapPoint:stopPoint};
  const priority={'disconnected':4,'stop-gap':3,'project-gap':2,'no-sidewalks':1};
  let best=null;
@@ -534,5 +554,5 @@ async function estimateBusStop(projectPoint,stopPoint,project){
  }
  return best||{state:'unavailable',mapPoint:stopPoint};
 }
-window.TracksideWalkingAccess={updateCorridorAction,estimateRailEntrance,nearbyRailStations,nearbyBusStops,estimateBusStop,get legendState(){return {base:!!graph&&!!origin,result:!!result,bands:result?C.timeBands.filter(b=>b.min_minutes<Number($("walkMinutes").value)):[],inventory:!!inventoryLayer?.getLayers().length,transitAlignment:transitLines?.getLayers().length>0,transitStops:transitStops?.getLayers().length||0,transitCoverageGaps,straightLine:!!circle};},open,get result(){return result;},get currentOrigin(){return origin;},get startBasis(){return result?walkingStartBasis():null;},get network(){return bundle;}};
+window.TracksideWalkingAccess={updateCorridorAction,estimateRailEntrance,nearbyRailStations,nearbyBusStops,estimateBusStop,get legendState(){return {base:!!graph&&!!origin,result:!!result,bands:result?C.timeBands.filter(b=>b.min_minutes<Number($("walkMinutes").value)):[],inventory:!!inventoryLayer?.getLayers().length,transitAlignment:transitLines?.getLayers().length>0,planningAlignment:!!transitView?.planningAlignment,transitStops:transitStops?.getLayers().length||0,transitCoverageGaps,straightLine:!!circle};},open,get result(){return result;},get currentOrigin(){return origin;},get startBasis(){return result?walkingStartBasis():null;},get network(){return bundle;}};
 })();

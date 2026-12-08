@@ -1800,6 +1800,773 @@
       "source_way_count": 160,
       "data_status": "available",
       "nearby_proxy_m": 7
+    },
+    {
+      "id": "walk-buford-01",
+      "name": "Buford ART sidewalk area 1",
+      "center": [
+        -84.36464000000001,
+        33.824555000000004
+      ],
+      "radius_m": 1873,
+      "file": "walk-data/walk-buford-01.json",
+      "origins": [
+        {
+          "point": [
+            -84.36975,
+            33.8229
+          ],
+          "nearby_proxy_m": 2.937803070926996
+        },
+        {
+          "point": [
+            -84.36745,
+            33.82551
+          ],
+          "nearby_proxy_m": 10.98079822400354
+        },
+        {
+          "point": [
+            -84.36291,
+            33.8254
+          ],
+          "nearby_proxy_m": 14.998509575611733
+        },
+        {
+          "point": [
+            -84.35845,
+            33.82441
+          ],
+          "nearby_proxy_m": 27.204944192835853
+        }
+      ],
+      "sha256": "abdbf45b5c506e27fe9132bb23c7ab036b45940c1b97744279319d27fa700c25",
+      "data_status": "available",
+      "source_way_count": 1812,
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "retrieved_at": "2026-10-28T22:15:47.943Z"
+    },
+    {
+      "id": "walk-buford-02",
+      "name": "Buford ART sidewalk area 2",
+      "center": [
+        -84.34768000000001,
+        33.82792
+      ],
+      "radius_m": 1874,
+      "file": "walk-data/walk-buford-02.json",
+      "origins": [
+        {
+          "point": [
+            -84.35293,
+            33.82517
+          ],
+          "nearby_proxy_m": 15.426369655679922
+        },
+        {
+          "point": [
+            -84.34701,
+            33.82773
+          ],
+          "nearby_proxy_m": 7.726644560736262
+        },
+        {
+          "point": [
+            -84.3431,
+            33.83086
+          ],
+          "nearby_proxy_m": 2.251551721517213
+        }
+      ],
+      "sha256": "29d285479c14a96a7e377669d6539993a77538063ca2a929d6e3f9f66d176041",
+      "data_status": "available",
+      "source_way_count": 1976,
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "retrieved_at": "2026-10-28T22:15:47.943Z"
+    },
+    {
+      "id": "walk-buford-03",
+      "name": "Buford ART sidewalk area 3",
+      "center": [
+        -84.334915,
+        33.8377175
+      ],
+      "radius_m": 1996,
+      "file": "walk-data/walk-buford-03.json",
+      "origins": [
+        {
+          "point": [
+            -84.34046,
+            33.83348
+          ],
+          "nearby_proxy_m": 9.36353325111527
+        },
+        {
+          "point": [
+            -84.33662,
+            33.8365
+          ],
+          "nearby_proxy_m": 0.4014743086735399
+        },
+        {
+          "point": [
+            -84.33265,
+            33.83911
+          ],
+          "nearby_proxy_m": 12.316538987501685
+        },
+        {
+          "point": [
+            -84.32993,
+            33.84178
+          ],
+          "nearby_proxy_m": 12.125622339413384
+        }
+      ],
+      "sha256": "af70e98f6d423c7e4ca9d36810eab0defa40cc81c1f5e59f459d9f0dccac0fb9",
+      "data_status": "available",
+      "source_way_count": 2255,
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "retrieved_at": "2026-10-28T22:15:47.943Z"
+    },
+    {
+      "id": "walk-buford-04",
+      "name": "Buford ART sidewalk area 4",
+      "center": [
+        -84.32328333333334,
+        33.84768
+      ],
+      "radius_m": 1853,
+      "file": "walk-data/walk-buford-04.json",
+      "origins": [
+        {
+          "point": [
+            -84.32735,
+            33.84404
+          ],
+          "nearby_proxy_m": 4.786988840284246
+        },
+        {
+          "point": [
+            -84.32219,
+            33.84863
+          ],
+          "nearby_proxy_m": 0.04089938227032936
+        },
+        {
+          "point": [
+            -84.32031,
+            33.85037
+          ],
+          "nearby_proxy_m": 4.242213961914171
+        }
+      ],
+      "sha256": "63e801feba4301f2afcc375dd53c3aacf5cfb2270ba3fddc7183a651a1d3ba55",
+      "data_status": "available",
+      "source_way_count": 2265,
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "retrieved_at": "2026-10-28T22:15:47.943Z"
+    },
+    {
+      "id": "walk-buford-05",
+      "name": "Buford ART sidewalk area 5",
+      "center": [
+        -84.3081325,
+        33.8614325
+      ],
+      "radius_m": 2054,
+      "file": "walk-data/walk-buford-05.json",
+      "origins": [
+        {
+          "point": [
+            -84.31369,
+            33.85647
+          ],
+          "nearby_proxy_m": 15.678373077713857
+        },
+        {
+          "point": [
+            -84.30937,
+            33.86024
+          ],
+          "nearby_proxy_m": 7.995383390039987
+        },
+        {
+          "point": [
+            -84.30637,
+            33.86303
+          ],
+          "nearby_proxy_m": 102.69328580854575
+        },
+        {
+          "point": [
+            -84.3031,
+            33.86599
+          ],
+          "nearby_proxy_m": 0.042650339537196526
+        }
+      ],
+      "sha256": "de6c03cb17fdd2b9f866c5315b1571000019ca2e945bcfcc643cd1597abcb711",
+      "data_status": "available",
+      "source_way_count": 1849,
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "retrieved_at": "2026-10-28T22:15:47.943Z"
+    },
+    {
+      "id": "walk-buford-06",
+      "name": "Buford ART sidewalk area 6",
+      "center": [
+        -84.29350666666666,
+        33.87686333333333
+      ],
+      "radius_m": 2021,
+      "file": "walk-data/walk-buford-06.json",
+      "origins": [
+        {
+          "point": [
+            -84.29731,
+            33.87121
+          ],
+          "nearby_proxy_m": 26.147764082000684
+        },
+        {
+          "point": [
+            -84.29286,
+            33.87737
+          ],
+          "nearby_proxy_m": 15.123036788282958
+        },
+        {
+          "point": [
+            -84.29035,
+            33.88201
+          ],
+          "nearby_proxy_m": 6.850379323658322
+        }
+      ],
+      "sha256": "b9f1b52db3b4c2fa38f96108da20f30c082c0bc48e4ec059bc5b24628302e02a",
+      "data_status": "available",
+      "source_way_count": 2293,
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "retrieved_at": "2026-10-28T22:15:47.943Z"
+    },
+    {
+      "id": "walk-buford-07",
+      "name": "Buford ART sidewalk area 7",
+      "center": [
+        -84.2852475,
+        33.891075
+      ],
+      "radius_m": 1979,
+      "file": "walk-data/walk-buford-07.json",
+      "origins": [
+        {
+          "point": [
+            -84.28833,
+            33.88566
+          ],
+          "nearby_proxy_m": 8.847181715835742
+        },
+        {
+          "point": [
+            -84.28638,
+            33.88915
+          ],
+          "nearby_proxy_m": 9.11483846221393
+        },
+        {
+          "point": [
+            -84.28422,
+            33.89292
+          ],
+          "nearby_proxy_m": 2.874317484328836
+        },
+        {
+          "point": [
+            -84.28206,
+            33.89657
+          ],
+          "nearby_proxy_m": 3.5362970077716067
+        }
+      ],
+      "sha256": "a86e155e613836500c2341d79ddc71e089cf21aacd77f7db8ff4f44617f45a06",
+      "data_status": "available",
+      "source_way_count": 2193,
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "retrieved_at": "2026-10-28T22:15:47.943Z"
+    },
+    {
+      "id": "walk-buford-08",
+      "name": "Buford ART sidewalk area 8",
+      "center": [
+        -84.27963,
+        33.902055000000004
+      ],
+      "radius_m": 1425,
+      "file": "walk-data/walk-buford-08.json",
+      "origins": [
+        {
+          "point": [
+            -84.27907,
+            33.90104
+          ],
+          "nearby_proxy_m": 6.926767789578856
+        },
+        {
+          "point": [
+            -84.28019,
+            33.90307
+          ],
+          "nearby_proxy_m": 10.135940744986728
+        }
+      ],
+      "sha256": "31bc55beebb7d4e1a63dfc4473915f20ef95555b176b4d02800db9623dfddedf",
+      "data_status": "available",
+      "source_way_count": 1104,
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "retrieved_at": "2026-10-28T22:15:47.943Z"
+    },
+    {
+      "id": "walk-campbellton-01",
+      "name": "MARTA Rapid Campbellton sidewalk area 1",
+      "center": [
+        -84.429425,
+        33.715605
+      ],
+      "radius_m": 1712,
+      "file": "walk-data/walk-campbellton-01.json",
+      "origins": [
+        {
+          "point": [
+            -84.4253,
+            33.717
+          ],
+          "nearby_proxy_m": 19.121001969497705
+        },
+        {
+          "point": [
+            -84.43355,
+            33.71421
+          ],
+          "nearby_proxy_m": 40.72975977058584
+        }
+      ],
+      "sha256": "99c5efce1e1b74d6b8eb28d3c88bc032cb7fb0e759b98d376d4fc3bea04dc50b",
+      "data_status": "available",
+      "source_way_count": 864,
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "retrieved_at": "2026-10-28T22:15:47.943Z"
+    },
+    {
+      "id": "walk-campbellton-02",
+      "name": "MARTA Rapid Campbellton sidewalk area 2",
+      "center": [
+        -84.45219,
+        33.708664999999996
+      ],
+      "radius_m": 1847,
+      "file": "walk-data/walk-campbellton-02.json",
+      "origins": [
+        {
+          "point": [
+            -84.44693,
+            33.7109
+          ],
+          "nearby_proxy_m": 725.6469662507507
+        },
+        {
+          "point": [
+            -84.45745,
+            33.70643
+          ],
+          "nearby_proxy_m": 8.455389910457049
+        }
+      ],
+      "sha256": "8daf5b03472ff8a41704b26213e9574efe02072118945d669da439558bc23ff2",
+      "data_status": "available",
+      "source_way_count": 80,
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "retrieved_at": "2026-10-28T22:15:47.943Z"
+    },
+    {
+      "id": "walk-campbellton-03",
+      "name": "MARTA Rapid Campbellton sidewalk area 3",
+      "center": [
+        -84.47195500000001,
+        33.702915000000004
+      ],
+      "radius_m": 1996,
+      "file": "walk-data/walk-campbellton-03.json",
+      "origins": [
+        {
+          "point": [
+            -84.46462,
+            33.70427
+          ],
+          "nearby_proxy_m": 329.0247314332458
+        },
+        {
+          "point": [
+            -84.47929,
+            33.70156
+          ],
+          "nearby_proxy_m": 860.51649378602
+        }
+      ],
+      "sha256": "f2d6266c84634afab5ae47919ca39f6d63b2d3b2a7819e1cd294511ac6992455",
+      "data_status": "available",
+      "source_way_count": 57,
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "retrieved_at": "2026-10-28T22:15:47.943Z"
+    },
+    {
+      "id": "walk-campbellton-04",
+      "name": "MARTA Rapid Campbellton sidewalk area 4",
+      "center": [
+        -84.490305,
+        33.69036
+      ],
+      "radius_m": 1663,
+      "file": "walk-data/walk-campbellton-04.json",
+      "origins": [
+        {
+          "point": [
+            -84.4887,
+            33.69333
+          ],
+          "nearby_proxy_m": 186.6193659798697
+        },
+        {
+          "point": [
+            -84.49191,
+            33.68739
+          ],
+          "nearby_proxy_m": 488.4042049532277
+        }
+      ],
+      "sha256": "5dd770221f8b8b0d6d68dd49f02375fad40ab9baca0e668f623eacdcb897b816",
+      "data_status": "available",
+      "source_way_count": 30,
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "retrieved_at": "2026-10-28T22:15:47.943Z"
+    },
+    {
+      "id": "walk-candler-01",
+      "name": "Candler Road ART sidewalk area 1",
+      "center": [
+        -84.27872,
+        33.7716
+      ],
+      "radius_m": 1806,
+      "file": "walk-data/walk-candler-01.json",
+      "origins": [
+        {
+          "point": [
+            -84.2816,
+            33.77539
+          ],
+          "nearby_proxy_m": 30.783517137475645
+        },
+        {
+          "point": [
+            -84.2794,
+            33.77126
+          ],
+          "nearby_proxy_m": 6.087765746313267
+        },
+        {
+          "point": [
+            -84.27516,
+            33.76815
+          ],
+          "nearby_proxy_m": 6.860692968344998
+        }
+      ],
+      "sha256": "828c47086e0f798a61e4847a9761498122a76a79b71281154ebaf7abac27336e",
+      "data_status": "available",
+      "source_way_count": 1582,
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "retrieved_at": "2026-10-28T22:15:47.943Z"
+    },
+    {
+      "id": "walk-candler-02",
+      "name": "Candler Road ART sidewalk area 2",
+      "center": [
+        -84.27274,
+        33.75827
+      ],
+      "radius_m": 1989,
+      "file": "walk-data/walk-candler-02.json",
+      "origins": [
+        {
+          "point": [
+            -84.27828,
+            33.76241
+          ],
+          "nearby_proxy_m": 5.109699012859324
+        },
+        {
+          "point": [
+            -84.27165,
+            33.75709
+          ],
+          "nearby_proxy_m": 3.9795703853063364
+        },
+        {
+          "point": [
+            -84.26829,
+            33.75531
+          ],
+          "nearby_proxy_m": 1.303650119848533
+        }
+      ],
+      "sha256": "4ad3dfe8a3abddca4df9469610b93d6909fe0afec6c3c37bfbdd760d6fc00188",
+      "data_status": "available",
+      "source_way_count": 1276,
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "retrieved_at": "2026-10-28T22:15:47.943Z"
+    },
+    {
+      "id": "walk-candler-03",
+      "name": "Candler Road ART sidewalk area 3",
+      "center": [
+        -84.27510000000001,
+        33.750490000000006
+      ],
+      "radius_m": 1847,
+      "file": "walk-data/walk-candler-03.json",
+      "origins": [
+        {
+          "point": [
+            -84.27069,
+            33.75274
+          ],
+          "nearby_proxy_m": 14.480499503551535
+        },
+        {
+          "point": [
+            -84.27433,
+            33.75061
+          ],
+          "nearby_proxy_m": 19.810317924557836
+        },
+        {
+          "point": [
+            -84.28028,
+            33.74812
+          ],
+          "nearby_proxy_m": 4.869858468929421
+        }
+      ],
+      "sha256": "067c0ef0deed75a5bf3fa52c1c6c30bd282b550ab4a13debaa17f93fb711b81a",
+      "data_status": "available",
+      "source_way_count": 698,
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "retrieved_at": "2026-10-28T22:15:47.943Z"
+    },
+    {
+      "id": "walk-candler-04",
+      "name": "Candler Road ART sidewalk area 4",
+      "center": [
+        -84.28977499999999,
+        33.7432025
+      ],
+      "radius_m": 1802,
+      "file": "walk-data/walk-candler-04.json",
+      "origins": [
+        {
+          "point": [
+            -84.2895,
+            33.74703
+          ],
+          "nearby_proxy_m": 1.8083298875025182
+        },
+        {
+          "point": [
+            -84.29189,
+            33.74601
+          ],
+          "nearby_proxy_m": 16.429083434538597
+        },
+        {
+          "point": [
+            -84.28934,
+            33.74092
+          ],
+          "nearby_proxy_m": 7.059711861036786
+        },
+        {
+          "point": [
+            -84.28837,
+            33.73885
+          ],
+          "nearby_proxy_m": 4.527608202625609
+        }
+      ],
+      "sha256": "de9689ad1256feae5a93b2e7302c28b77113b25fda59a7ca91124dd242b816e0",
+      "data_status": "available",
+      "source_way_count": 617,
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "retrieved_at": "2026-10-28T22:15:47.943Z"
+    },
+    {
+      "id": "walk-candler-05",
+      "name": "Candler Road ART sidewalk area 5",
+      "center": [
+        -84.28316666666666,
+        33.73161666666667
+      ],
+      "radius_m": 1805,
+      "file": "walk-data/walk-candler-05.json",
+      "origins": [
+        {
+          "point": [
+            -84.2859,
+            33.73516
+          ],
+          "nearby_proxy_m": 303.1132826794956
+        },
+        {
+          "point": [
+            -84.28334,
+            33.73191
+          ],
+          "nearby_proxy_m": 107.64004604562427
+        },
+        {
+          "point": [
+            -84.28026,
+            33.72778
+          ],
+          "nearby_proxy_m": 3.581088305925737
+        }
+      ],
+      "sha256": "fca79a636338a8199539415e0d531e1a1809f0bb7a3b7b8c58a097f038d5a60c",
+      "data_status": "available",
+      "source_way_count": 256,
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "retrieved_at": "2026-10-28T22:15:47.943Z"
+    },
+    {
+      "id": "walk-candler-06",
+      "name": "Candler Road ART sidewalk area 6",
+      "center": [
+        -84.27543666666666,
+        33.7189
+      ],
+      "radius_m": 1767,
+      "file": "walk-data/walk-candler-06.json",
+      "origins": [
+        {
+          "point": [
+            -84.27761,
+            33.72269
+          ],
+          "nearby_proxy_m": 379.4664989853119
+        },
+        {
+          "point": [
+            -84.27523,
+            33.71826
+          ],
+          "nearby_proxy_m": 149.739454768819
+        },
+        {
+          "point": [
+            -84.27347,
+            33.71575
+          ],
+          "nearby_proxy_m": 184.0062367757911
+        }
+      ],
+      "sha256": "1f9746cf6181a04bf1e711831f1617389a1b9c0377563685729bf2ffb66e67e0",
+      "data_status": "available",
+      "source_way_count": 147,
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "retrieved_at": "2026-10-28T22:15:47.943Z"
+    },
+    {
+      "id": "walk-candler-07",
+      "name": "Candler Road ART sidewalk area 7",
+      "center": [
+        -84.270852,
+        33.703628
+      ],
+      "radius_m": 2022,
+      "file": "walk-data/walk-candler-07.json",
+      "origins": [
+        {
+          "point": [
+            -84.27181,
+            33.71007
+          ],
+          "nearby_proxy_m": 147.48158812916344
+        },
+        {
+          "point": [
+            -84.2719,
+            33.7072
+          ],
+          "nearby_proxy_m": 2.505333064834862
+        },
+        {
+          "point": [
+            -84.26908,
+            33.7024
+          ],
+          "nearby_proxy_m": 12.22437200964806
+        },
+        {
+          "point": [
+            -84.27024,
+            33.701
+          ],
+          "nearby_proxy_m": 126.72561178232371
+        },
+        {
+          "point": [
+            -84.27123,
+            33.69747
+          ],
+          "nearby_proxy_m": 450.26516080162287
+        }
+      ],
+      "sha256": "65ac17ec5dbc26adc99ccda22f25a43f9490c8fdfaeffd21f87054cb81e5a768",
+      "data_status": "available",
+      "source_way_count": 170,
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "retrieved_at": "2026-10-28T22:15:47.943Z"
+    },
+    {
+      "id": "walk-candler-08",
+      "name": "Candler Road ART sidewalk area 8",
+      "center": [
+        -84.27217999999999,
+        33.691975
+      ],
+      "radius_m": 1593,
+      "file": "walk-data/walk-candler-08.json",
+      "origins": [
+        {
+          "point": [
+            -84.27186,
+            33.69459
+          ],
+          "nearby_proxy_m": 515.9489085764375
+        },
+        {
+          "point": [
+            -84.2725,
+            33.68936
+          ],
+          "nearby_proxy_m": 64.34515214660313
+        }
+      ],
+      "sha256": "9bfc3d12402712a69c61d66176ed78d3d3a873f224ea8b9eecd3799672650471",
+      "data_status": "available",
+      "source_way_count": 116,
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "retrieved_at": "2026-10-28T22:15:47.943Z"
     }
   ],
   "source_extract": {
