@@ -1704,6 +1704,102 @@
       "sha256": "8a938102f10ff3e7b774a5039b42e0a03cad198331eb7ede4503c71b05725795",
       "source_way_count": 4204,
       "data_status": "available"
+    },
+    {
+      "id": "pilot-briarwood-road",
+      "name": "Briarwood Road",
+      "center": [
+        -84.32735,
+        33.84404
+      ],
+      "radius_m": 1400,
+      "file": "walk-data/pilot-briarwood-road.json",
+      "retrieved_at": "2026-10-28T22:15:47.943Z",
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "sha256": "2224c301bcbd7d250b6c31875d7c5cddd78304b49f71583d17eca860083f947d",
+      "source_way_count": 1483,
+      "data_status": "available",
+      "nearby_proxy_m": 5
+    },
+    {
+      "id": "pilot-plaza-fiesta",
+      "name": "Plaza Fiesta",
+      "center": [
+        -84.30637,
+        33.86303
+      ],
+      "radius_m": 1400,
+      "file": "walk-data/pilot-plaza-fiesta.json",
+      "retrieved_at": "2026-10-28T22:15:47.943Z",
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "sha256": "276cafb08549bd5dde81657229d6db34c359742f3651a0c7ac83aeb330fe67ef",
+      "source_way_count": 894,
+      "data_status": "available",
+      "nearby_proxy_m": 103
+    },
+    {
+      "id": "pilot-chamblee-tucker-road",
+      "name": "Chamblee Tucker Road",
+      "center": [
+        -84.28833,
+        33.88566
+      ],
+      "radius_m": 1400,
+      "file": "walk-data/pilot-chamblee-tucker-road.json",
+      "retrieved_at": "2026-10-28T22:15:47.943Z",
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "sha256": "9a56e5c87b16394b649c1fd6cd0e94e74219f3d1d267c76f51f5fb6e4fc50403",
+      "source_way_count": 1149,
+      "data_status": "available",
+      "nearby_proxy_m": 9
+    },
+    {
+      "id": "pilot-norman-drive",
+      "name": "Norman Drive",
+      "center": [
+        -84.43596,
+        33.60816
+      ],
+      "radius_m": 1400,
+      "file": "walk-data/pilot-norman-drive.json",
+      "retrieved_at": "2026-10-28T22:15:47.943Z",
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "sha256": "34bc0ce32648e839247dbdd12b3c28a722fec2870f51490e6b5eb3133817dd42",
+      "source_way_count": 106,
+      "data_status": "available",
+      "nearby_proxy_m": 12
+    },
+    {
+      "id": "pilot-valley-hill-road",
+      "name": "Valley Hill Road",
+      "center": [
+        -84.41254,
+        33.57264
+      ],
+      "radius_m": 1400,
+      "file": "walk-data/pilot-valley-hill-road.json",
+      "retrieved_at": "2026-10-28T22:15:47.943Z",
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "sha256": "5143ae8b8220da175c2baaaf5c4b7fc343e125a12930ef3a61ba91f001fc2128",
+      "source_way_count": 85,
+      "data_status": "available",
+      "nearby_proxy_m": 16
+    },
+    {
+      "id": "pilot-roberts-drive",
+      "name": "Roberts Drive",
+      "center": [
+        -84.41312,
+        33.56652
+      ],
+      "radius_m": 1400,
+      "file": "walk-data/pilot-roberts-drive.json",
+      "retrieved_at": "2026-10-28T22:15:47.943Z",
+      "source_timestamp": "2026-10-27T21:23:59Z",
+      "sha256": "a6018e6c25df53be8845df0073ba8b8f6e2fed253ee4adf2a768d7442a4a5188",
+      "source_way_count": 160,
+      "data_status": "available",
+      "nearby_proxy_m": 7
     }
   ],
   "source_extract": {
@@ -1714,6 +1810,6 @@
     "bytes": 358122789,
     "osm_timestamp": "2026-10-27T21:23:59Z"
   },
-  "listed_origin_count": 114,
-  "prepared_at": "2026-10-28T22:20:56.379537+00:00"
+  "listed_origin_count": 6,
+  "prepared_at": "2026-12-08T00:16:13.793719+00:00"
 }

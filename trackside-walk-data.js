@@ -6,7 +6,7 @@ function create({fetcher=globalThis.fetch,core=globalThis.TracksideWalkCore,now=
  const cache=new Map(),inventoryCache=new Map(),inflight=new Map();let catalog=null,catalogPending=null;
  async function json(url,{refresh=false}={}){const response=await fetcher(url,{signal:AbortSignal.timeout(25000),...(refresh?{cache:'reload'}:{})});if(!response.ok)throw Error('Source returned HTTP '+response.status);const data=await response.json();if(data.error||data.remark)throw Error(data.error?.message||data.remark);return data;}
  function put(map,key,value,limit){map.delete(key);map.set(key,value);while(map.size>limit)map.delete(map.keys().next().value);return value;}
- async function list(refresh=false){if(catalog&&!refresh)return catalog;if(catalogPending)return catalogPending;catalogPending=json('./walk-data/catalog.json?v=20261207-rapid-a-stops',{refresh}).then(data=>{if(data.schema_version!==undefined&&data.schema_version!==1||!Array.isArray(data.snapshots))throw Error('Saved pedestrian catalog is invalid.');catalog=data;return data;}).finally(()=>{catalogPending=null;});return catalogPending;}
+ async function list(refresh=false){if(catalog&&!refresh)return catalog;if(catalogPending)return catalogPending;catalogPending=json('./walk-data/catalog.json?v=20261207-planned-stops',{refresh}).then(data=>{if(data.schema_version!==undefined&&data.schema_version!==1||!Array.isArray(data.snapshots))throw Error('Saved pedestrian catalog is invalid.');catalog=data;return data;}).finally(()=>{catalogPending=null;});return catalogPending;}
  function matchingSnapshot(index,center){
   return index.snapshots.map(snapshot=>({snapshot,distance:core.distance(center,snapshot.center)}))
    .filter(({snapshot,distance})=>distance<=200&&snapshot.radius_m>=1400)

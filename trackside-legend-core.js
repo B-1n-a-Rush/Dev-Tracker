@@ -50,12 +50,14 @@ function bus(s={}){
  return {title:'Map key',context:'Selected route, directions, patterns and project filters.',groups};
 }
 function walking(s={}){
- const rows=(s.bands||[]).map(b=>row(b.label,'line',b.color));if(s.base)rows.push(row('Other mapped paths','line','#a8b4ac'),row('Straight-line comparison','dash','#809383'));
+ const rows=(s.bands||[]).map(b=>row(b.label,'line',b.color));if(s.base)rows.push(row('Other mapped paths','line','#a8b4ac'));
+ if(s.straightLine??s.base)rows.push(row('Straight-line comparison','dash','#809383'));
  if(s.result)rows.push(row('Walking start','dot','#174a83'),...['Planning','Construction','Complete'].map(k=>row(k+' project candidate','dot',statusColors[k])));
  if(s.inventory)rows.push(row('County sidewalk inventory','line','#a270ba'));
  const transit=[];
  if(s.transitAlignment)transit.push(row('Transit alignment','dash','#35577f'));
- if(s.transitStops>1)transit.push(row('Choose a station or stop','ring','#174a83'));
+ if(s.transitStops>1+(s.transitCoverageGaps||0))transit.push(row('Choose a station or stop','ring','#174a83'));
+ if(s.transitCoverageGaps)transit.push(row('Stop with a pedestrian data gap','gap-ring','#68768a'));
  if(s.transitStops)transit.push(row('Selected station or stop','dot','#6b4fb3'));
  return {title:'Walking map key',context:'Walking time along connected mapped paths, not distance bands.',groups:[
   group('walking','Estimated walking time',rows,'Missing paths, crossings and entrances remain uncertain. Estimates do not certify safe or ADA-accessible access.'),

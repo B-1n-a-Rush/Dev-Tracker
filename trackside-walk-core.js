@@ -84,7 +84,7 @@ function origins(stations,routes,legacy=[]){
   const isLegacy=!Array.isArray(route.stops)&&Array.isArray(original?.stops);
   const stops=Array.isArray(route.stops)?route.stops:isLegacy?original.stops:[];
   const parts=route.lines||(route.points?[route.points]:null);
-  const source=route.walkingStopSource;
+  const source=route.walkingStopSource,plan=route.walkingStopPlan;
   for(const [i,stop] of stops.entries()){
    const point=Array.isArray(stop)?[stop[2],stop[1]]:[stop.lng,stop.lat];
    if(!valid(point))continue;
@@ -92,13 +92,14 @@ function origins(stations,routes,legacy=[]){
     project(point,[line[k][1],line[k][0]],[end[1],end[0]]).distance<=100
    )))continue;
    const name=Array.isArray(stop)?stop[0]:stop.name||'Mapped stop';
-   const kind=source?'MARTA Rapid A-Line stop · '+stop.stopId
+   const kind=plan?'Approximate station area from MARTA’s planning map · boarding location unverified'
+    :source?'MARTA Rapid A-Line stop · '+stop.stopId
     :isLegacy?'Legacy tracker planning stop · verify against the current stop plan and boarding location'
     :'Mapped ART/BRT stop · boarding point and operating status unverified';
    out.push({
-    id:'rapid:'+route.name+':'+(source?stop.stopId:i),
+    id:'rapid:'+route.name+':'+(source||plan?stop.stopId:i),
     label:route.name+' · '+name+(isLegacy?' · planning reference':''),
-    kind,route:route.name,point,legacy:isLegacy,...(source?{stopSource:source}:{})
+    kind,route:route.name,point,legacy:isLegacy,...(source?{stopSource:source}:{}),...(plan?{stopPlan:plan}:{})
    });
   }
  }
