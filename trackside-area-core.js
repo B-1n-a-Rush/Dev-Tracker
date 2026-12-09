@@ -93,10 +93,27 @@ function orderedProjects(projects,order,{updated=()=>0,distance=()=>Infinity}={}
   order==='distance'?(a,b)=>distance(a)-distance(b):(a,b)=>(housing(b)??-1)-(housing(a)??-1);
  return projects.slice().sort((a,b)=>compare(a,b)||String(a.name).localeCompare(String(b.name)));
 }
+function projectAreaLabel(project,{stations,stationRadiusMeters,distance,nearestCorridor}){
+ const fallback='MARTA service area';
+ const coordinates=[project.lat,project.lng];
+ if(coordinates.some(value=>value==null||String(value).trim()===''))return fallback;
+ const point=coordinates.map(Number);
+ if(!Number.isFinite(point[0])||!Number.isFinite(point[1])||Math.abs(point[0])>90||Math.abs(point[1])>180)return fallback;
+ const recorded=String(project.area||'').trim().replace(/\s+/g,' ').replace(/\bstation station\b/ig,'Station').toLowerCase();
+ let nearest='',limit=stationRadiusMeters;
+ for(const [name,lat,lng] of stations){
+  const meters=distance(point,[lat,lng]);
+  if(meters>stationRadiusMeters)continue;
+  const label=name+' Station Area';
+  if(label.toLowerCase()===recorded)return label;
+  if(!nearest||meters<limit){nearest=label;limit=meters;}
+ }
+ return nearest||nearestCorridor(project)||fallback;
+}
 function matchesRouteSelection(corridor,bus,mode){
  if(corridor===null)return bus!==false;
  if(bus===null)return corridor;
  return mode==='both' ? corridor&&bus : corridor||bus;
 }
-return {stages,count,http,housing,affordability,scope,summarize,projectScale,orderedProjects,matchesRouteSelection};
+return {stages,count,http,housing,affordability,scope,summarize,projectScale,orderedProjects,projectAreaLabel,matchesRouteSelection};
 });

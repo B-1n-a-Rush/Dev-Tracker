@@ -54,3 +54,20 @@ test('Explore sorting is stable, retains all matches and leaves canonical orderi
  assert.deepEqual(C.orderedProjects(list,'distance',{distance:p=>p.name==='B'?42:Infinity}).map(p=>p.name),['B','A','C']);
  assert.deepEqual(list.map(p=>p.name),['B','A','C']);
 });
+test('A project heading uses a mapped station only when its point is in the station buffer',()=>{
+ const rules={stations:[['Nearer',100,0],['Recorded',150,0],['Outside',801,0]],stationRadiusMeters:800,
+  distance:(_point,station)=>station[0],nearestCorridor:()=>assert.fail('A qualifying station takes priority')};
+ const project={lat:'33.7',lng:-84.4};
+ assert.equal(C.projectAreaLabel({...project,area:' RECORDED STATION STATION AREA '},rules),'Recorded Station Area');
+ assert.equal(C.projectAreaLabel({...project,area:'OUTSIDE STATION AREA'},rules),'Nearer Station Area');
+ assert.equal(C.projectAreaLabel(project,{...rules,stations:[['Edge',800,0]]}),'Edge Station Area');
+});
+test('Outside station buffers, the heading uses the nearest published corridor or the service area',()=>{
+ const project={lat:33.7,lng:-84.4,area:'UNVERIFIED STATION AREA',transitRouteOverrides:['Unrelated BRT']};
+ const rules={stations:[],stationRadiusMeters:800,distance:()=>assert.fail('No stations to check'),nearestCorridor:()=> 'Summerhill BRT'};
+ assert.equal(C.projectAreaLabel(project,rules),'Summerhill BRT');
+ assert.equal(C.projectAreaLabel(project,{...rules,nearestCorridor:()=>undefined}),'MARTA service area');
+ for(const lat of [null,'','  ',NaN,91]){
+  assert.equal(C.projectAreaLabel({...project,lat},{...rules,nearestCorridor:()=>assert.fail('Invalid pin cannot qualify')}),'MARTA service area');
+ }
+});

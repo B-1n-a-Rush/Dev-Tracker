@@ -285,6 +285,7 @@ setDetailDrawerOpen=function(open){
  return result;
 };
 back.addEventListener('click',()=>{
+ if(window.TracksideInfrastructureReview?.profileOpen){window.TracksideInfrastructureReview.exitMap();return;}
  if(window.TracksideAreaNavigation?.back())return;
  const tool=currentAnalysis();
  if(tool)backToAnalyze(tool);

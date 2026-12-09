@@ -92,7 +92,7 @@
     const header = node('header','proposal-heading infra-review-head');
     const title = node('div');
     title.append(node('h3','','Infrastructure Review'),
-      node('p','','Compare agency evidence, decide what to keep, and publish verified construction dates.'));
+      node('p','','Compare agency evidence and publish verified phase and construction date decisions.'));
     const refreshButton = button('Refresh', () => refresh());
     const headerActions = node('div','infra-review-header-actions');
     const mapButton = openMap && button('Review on map', () => openMap(filteredRows()));
@@ -185,9 +185,29 @@
       const dateEvidence = new Map(schedule.map(item => [item.evidence,item]));
       const editable = !!row.infrastructure_id && !['missing','reverted'].includes(row.kind);
       const conflict = row.kind === 'discrepancy';
-      const hasPhaseConflict = (row.comparisons || []).some(item =>
-        /phase|status/i.test(item.field || item.label) && item.before?.some(Boolean) && item.after?.some(Boolean) &&
-        values(item.before).toLowerCase() !== values(item.after).toLowerCase());
+      const phaseComparisons = (row.comparisons || []).filter(item =>
+        /^(?:(?:published|project|construction) phase|phase|RATL_STATUS|current stage(?: of project)?|current_stage_of_project|(?:project|published|current) status|status)$/i.test(item.field || item.label));
+      const phaseEvidence = phaseComparisons.length === 1 ? phaseComparisons[0] : null;
+      const phaseChoice = node('select','infra-review-phase-decision');
+      const phaseOptions = new Map();
+      const phaseOption = (key,label,evidence,url) => {
+        const value = evidence?.length === 1 ? String(evidence[0] ?? '').trim() : '';
+        if (!url || !value || value.length > 400 || /^(?:tbd|tba|unknown|not published|unpublished)$/i.test(value)) return;
+        const option = new Option(label+' — '+value,key);
+        phaseOptions.set(key,{value,url,option});
+        phaseChoice.add(option);
+      };
+      const gis = atlantaGisLink(row);
+      const isProjectPage = row.source_name === 'Atlanta DOT project pages';
+      let currentPhaseCell;
+      if (editable && phaseEvidence) {
+        phaseChoice.add(new Option('Choose a decision','pending'));
+        phaseChoice.add(new Option('Keep current Tracker phase','keep'));
+        if (gis) phaseOption('gis','Use GIS phase',phaseEvidence.before,gis.href);
+        phaseOption('incoming',isProjectPage ? 'Use project page phase' :
+          /\bgis\b/i.test(row.source_name) ? 'Use GIS phase' : 'Use source phase',
+          phaseEvidence.after,safeSourceUrl(row.source_url));
+      }
       const editors = new Map();
       const currentCells = new Map();
       let baseline;
@@ -198,8 +218,10 @@
       let finished = false;
       let draft = drafts.get(row.id);
       if (!draft || draft.version !== row.review_version) {
-        draft = {version:row.review_version, note:row.review_note || '', dates:{}, keepPhase:false};
+        draft = {version:row.review_version, note:row.review_note || '', dates:{}, phase:'pending'};
       }
+      const canReviewPhase = phaseOptions.size > 0;
+      if (canReviewPhase) phaseChoice.value = draft.phase;
       const profileStatus = node('p','land-message');
       profileStatus.setAttribute('role','status');
 
@@ -216,6 +238,7 @@
           return data;
         }
         if (entry && editable) currentCells.set(entry.endpoint,cell('Current Tracker date','Open finding to load'));
+        if (comparison === phaseEvidence && canReviewPhase) currentPhaseCell = cell('Current Tracker phase','Open finding to load');
         cell(row.previous_label,values(comparison.before));
         cell(row.incoming_label,values(comparison.after));
         if (entry && editable) {
@@ -251,16 +274,20 @@
             control.addEventListener(event, () => { remember(); updateActions(); });
           }
         }
+        if (comparison === phaseEvidence && canReviewPhase) {
+          group.append(fieldLabel('Phase decision',phaseChoice));
+          phaseChoice.addEventListener('change',() => { remember(); updateActions(); });
+        }
         comparisonSection.append(group);
       }
       if (comparisonSection.children.length > 1) card.append(comparisonSection);
-      if (editors.size) card.append(profileStatus);
+      const hasEditors = editors.size > 0 || canReviewPhase;
+      if (hasEditors) card.append(profileStatus);
 
       const evidence = node('div','proposal-evidence');
       const links = node('div','data-health-actions');
       const source = sourceLink(row.source_url,
-        row.source_name === 'Atlanta DOT project pages' ? 'Open project page ↗' : 'Open source ↗');
-      const gis = atlantaGisLink(row);
+        isProjectPage ? 'Open project page ↗' : 'Open source ↗');
       if (source) links.append(source);
       if (gis) links.append(gis);
       const onMap = row.infrastructure_id && !mapReview && openMap &&
@@ -279,15 +306,6 @@
       note.maxLength = 1000;
       form.append(fieldLabel('Review note',note));
       note.addEventListener('input',remember);
-      const keepPhase = node('input');
-      keepPhase.type = 'checkbox';
-      keepPhase.checked = draft.keepPhase;
-      if (hasPhaseConflict && editors.size) {
-        const phaseLabel = node('label','land-check');
-        phaseLabel.append(keepPhase,document.createTextNode('Keep the current Tracker phase while publishing dates'));
-        form.append(phaseLabel);
-        keepPhase.addEventListener('change', () => { remember(); updateActions(); });
-      }
       const actions = node('div','proposal-actions infra-review-form-actions');
       const defer = button('Needs agency confirmation', () => save('agency_confirmation'));
       const keep = button('Keep current', () => save('keep_current'));
@@ -295,7 +313,7 @@
       actions.append(defer,keep);
       const publish = node('button','proposal-accept proposal-primary');
       publish.type = 'submit';
-      if (editors.size) actions.append(publish);
+      if (hasEditors) actions.append(publish);
       else if (!['missing','reverted'].includes(row.kind)) actions.append(button('Mark evidence verified',() => save('verified_update')));
       form.append(actions);
       card.append(form);
@@ -305,7 +323,7 @@
 
       function remember() {
         draft.note = note.value;
-        draft.keepPhase = keepPhase.checked;
+        if (canReviewPhase) draft.phase = phaseChoice.value;
         for (const [endpoint,{choice,input,certainty,source}] of editors) {
           draft.dates[endpoint] = {choice:choice.value,value:input.value,certainty:certainty.value,source:source.value};
         }
@@ -315,33 +333,49 @@
       function updateActions() {
         const locked = busy || stale || finished;
         let unresolved = 0;
-        let accepted = 0;
+        const accepted = [];
         let invalid = false;
-        for (const {choice,input,certainty,source,manual} of editors.values()) {
+        for (const [endpoint,{choice,input,certainty,source,manual}] of editors) {
           const enter = choice.value === 'manual';
           manual.hidden = !enter;
           choice.disabled = locked || !baseline;
           input.disabled = certainty.disabled = source.disabled = locked || !enter || !baseline;
           if (choice.value === 'pending') unresolved++;
-          if (enter || choice.value === 'source') accepted++;
+          if (enter || choice.value === 'source') accepted.push(endpoint === 'start' ? 'start date' : 'finish date');
           if (enter && (!input.value.trim() || !safeSourceUrl(source.value))) invalid = true;
         }
-        note.disabled = keepPhase.disabled = locked;
+        if (canReviewPhase) {
+          phaseChoice.disabled = locked || !baseline;
+          if (phaseChoice.value === 'pending') unresolved++;
+          if (phaseOptions.has(phaseChoice.value)) accepted.unshift('phase');
+        }
+        note.disabled = locked;
         for (const action of actions.children) action.disabled = locked;
         if (onMap) onMap.disabled = busy || stale;
-        publish.disabled = locked || !baseline || unresolved > 0 || invalid || (accepted > 0 && hasPhaseConflict && !keepPhase.checked);
-        publish.textContent = !baseline ? 'Load current dates to publish' :
-          unresolved ? 'Review '+unresolved+' remaining '+(unresolved === 1 ? 'date' : 'dates') :
-          accepted ? 'Publish '+accepted+' accepted '+(accepted === 1 ? 'date' : 'dates') : 'Keep current dates';
+        publish.disabled = locked || !baseline || unresolved > 0 || invalid;
+        const fields = new Intl.ListFormat('en-US').format(accepted);
+        publish.textContent = !baseline ? 'Load current project fields to publish' :
+          unresolved ? 'Review '+unresolved+' remaining '+(unresolved === 1 ? 'field' : 'fields') :
+          fields ? 'Publish '+fields : 'Keep current values';
         publish.classList.toggle('blocked',publish.disabled);
       }
 
       async function loadProfile() {
-        if (!editors.size || loadingProfile || loadedProfile || !active) return;
+        if (!hasEditors || loadingProfile || loadedProfile || !active) return;
         loadingProfile = true;
-        profileStatus.textContent = 'Loading current Tracker dates…';
+        profileStatus.textContent = 'Loading current Tracker fields…';
         try {
           baseline = await window.TracksideLand.infrastructureDateContext(row.infrastructure_id);
+          if (currentPhaseCell) {
+            currentPhaseCell.textContent = baseline.profile.sourceStatus || 'Not published';
+            const gisOption = phaseOptions.get('gis');
+            const currentGis = baseline.agency.raw?.RATL_STATUS;
+            if (gisOption && currentGis && gisOption.value.toLowerCase() !== String(currentGis).trim().toLowerCase()) {
+              gisOption.option.disabled = true;
+              gisOption.option.textContent += ' (GIS has changed)';
+              if (phaseChoice.value === 'gis') phaseChoice.value = 'pending';
+            }
+          }
           for (const [endpoint,cell] of currentCells) {
             cell.textContent = dates.endpointLabel(baseline.profile,endpoint);
             const {choice,entry,estimate} = editors.get(endpoint);
@@ -355,8 +389,9 @@
           profileStatus.textContent = '';
         } catch (error) {
           for (const cell of currentCells.values()) cell.textContent = 'Unavailable';
+          if (currentPhaseCell) currentPhaseCell.textContent = 'Unavailable';
           profileStatus.textContent = error.message;
-          profileStatus.append(button('Retry current dates',loadProfile));
+          profileStatus.append(button('Retry current fields',loadProfile));
         } finally {
           loadingProfile = false;
           if (active) updateActions();
@@ -375,13 +410,12 @@
           confidence[endpoint] = choice.value === 'manual' ? certainty.value : 'estimated';
           sources[endpoint] = choice.value === 'manual' ? safeSourceUrl(source.value) : safeSourceUrl(row.source_url);
         }
-        if (!Object.keys(selection).length) return save('keep_current');
+        const phase = phaseOptions.get(phaseChoice.value);
+        if (phase?.option.disabled) return;
+        if (!Object.keys(selection).length && !phase) return save('keep_current');
         try {
           const {agency,profile} = baseline;
-          const record = dates.verifiedSchedule(agency,profile.manualSchedule,Object.values(sources)[0],selection,confidence);
-          // The existing RPC stores the finding's source URL at the record level.
-          // Store the actual source for each accepted date explicitly.
-          for (const [endpoint,url] of Object.entries(sources)) record[endpoint+'_source_url'] = url;
+          const record = dates.verifiedReview(agency,profile.reviewedInfrastructure,selection,confidence,sources,phase);
           await save('verified_update',record);
         } catch (error) {
           status.textContent = error.message;
@@ -397,12 +431,12 @@
         updateActions();
         updateHeader();
         status.setAttribute('data-state','');
-        status.textContent = record ? 'Publishing accepted dates…' : 'Saving review decision…';
+        status.textContent = record ? 'Publishing accepted fields…' : 'Saving review decision…';
         let result;
         let savedSchedule;
         try {
           if (record) {
-            const saved = await api.publishInfrastructureSourceDates(row.id,row.review_version,note.value.trim(),record,baseline.profile.manualSchedule);
+            const saved = await api.publishInfrastructureSourceDates(row.id,row.review_version,note.value.trim(),record,baseline.profile.reviewedInfrastructure);
             result = saved.finding;
             savedSchedule = saved.schedule;
           } else {
@@ -415,7 +449,7 @@
           if (current) Object.assign(current,result);
           drafts.delete(row.id);
           finished = true;
-          notice = row.project_name + (record ? ' — accepted dates published.' : ' — review decision saved.');
+          notice = row.project_name + (record ? ' — accepted fields published.' : ' — review decision saved.');
           status.textContent = notice;
           status.setAttribute('data-state','success');
         } catch (error) {
@@ -443,7 +477,7 @@
             window.TracksideLand.syncInfrastructureDates(savedSchedule,mapReview?.panel);
           } catch (error) {
             console.error('Could not refresh the infrastructure profile after publishing.',error);
-            notice += ' Reload the map to see the updated dates.';
+            notice += ' Reload the map to see the updated project fields.';
           }
         }
         const after = filteredRows();

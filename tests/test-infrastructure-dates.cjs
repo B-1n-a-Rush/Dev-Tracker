@@ -156,3 +156,30 @@ test('Bus screening retains explicit partial construction dates and excludes gen
   assert.equal(bus.phases(watershed)[0].start,null);
   assert.equal(require(runtimeFile('trackside-land-core.js')).constructionDates(watershed).start,null);
 });
+
+test('A reviewed phase changes screening status without making agency dates manual', () => {
+  const observed = {...agency,sourceStatus:'Construction',phase:'Construction'};
+  const phase = {value:'Engineering/Design',url:'https://example.gov/phase'};
+  const record = dates.verifiedReview(observed,null,{},{},{},phase);
+  const project = dates.apply(observed,record);
+  assert.equal(project.sourceStatus,phase.value);
+  assert.equal(project.phase,'Planning / design');
+  assert.equal(project.start,observed.start);
+  assert.equal(project.finish,observed.finish);
+  assert.equal(project.manualSchedule,undefined);
+  assert.equal(project.reviewedInfrastructure.phase_source_url,phase.url);
+  assert.equal(dates.matchesFilter(project,'under-construction',Date.UTC(2028,2,1)),false);
+  assert.equal(dates.matchesFilter(project,'manual'),false);
+  assert.equal(observed.sourceStatus,'Construction');
+});
+
+test('A combined review records independent provenance for phase and date', () => {
+  const phase = {value:'Construction',url:'https://example.gov/phase'};
+  const saved = dates.verifiedReview(agency,null,{finish:'2028-08'},{finish:'estimated'},{finish:source_url},phase);
+  const row = dates.apply(agency,saved);
+  assert.equal(row.phase,'Construction');
+  assert.equal(row.sourceStatus,'Construction');
+  assert.equal(row.reviewedInfrastructure.phase_source_url,phase.url);
+  assert.equal(row.finish,'2028-08');
+  assert.deepEqual(dates.projectDateSources(row),[{label:'Finish source',url:source_url}]);
+});

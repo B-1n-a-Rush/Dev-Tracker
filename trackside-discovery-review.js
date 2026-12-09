@@ -85,7 +85,12 @@ const TracksideDiscoveryReview = (() => {
   markerFilter.addEventListener('change', () => renderReviewMap(false));
   const refresh = button('Refresh', () => loadReviewMap());
   const queue = button('Back to queue', () => openQueue(origin));
-  const close = button('Exit review', () => stopReviewMap());
+  function exitReviewMap() {
+    stopReviewMap();
+    map.getContainer?.().focus({preventScroll:true});
+  }
+  const close = button('Exit map review', exitReviewMap);
+  close.setAttribute('aria-keyshortcuts','Escape');
   bar.append(title, markerFilter, summary, refresh, queue, close);
   mapArea.append(bar);
 
@@ -115,6 +120,14 @@ const TracksideDiscoveryReview = (() => {
     bar.hidden = true;
     reviewPins.clearLayers().remove();
   }
+
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !reviewOpen ||
+      document.querySelector('.modal.open,dialog[open]:modal')) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    exitReviewMap();
+  }, true);
 
   function stopDraftMap() {
     draftBar.hidden = true;

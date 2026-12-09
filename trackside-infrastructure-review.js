@@ -22,13 +22,34 @@
     return control;
   }
 
-  function closeMap() {
-    if (!reviewMap) return;
-    reviewMap.layers.remove();
-    reviewMap.panel?.remove();
-    reviewMap.bar.remove();
-    reviewMap = null;
+  function clearReviewProfile(session) {
+    if (!session.panel) return;
+    window.TracksideLand.closeInfrastructureReview(session.panel);
+    session.panel.remove();
+    session.panel = null;
   }
+
+  function closeMap() {
+    const session = reviewMap;
+    if (!session) return;
+    reviewMap = null;
+    session.layers.remove();
+    clearReviewProfile(session);
+    session.bar.remove();
+  }
+
+  function exitMap() {
+    closeMap();
+    map.getContainer?.().focus({preventScroll:true});
+  }
+
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !reviewMap ||
+      document.querySelector('.modal.open,dialog[open]:modal')) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    exitMap();
+  }, true);
 
   async function openMap(findings, requested) {
     if (section.hidden) return;
@@ -52,14 +73,16 @@
       tab?.focus();
     }
     const back = action('Back to queue',returnToQueue);
-    bar.append(element('strong','Infrastructure review'),picker,status,back,action('Exit review',closeMap));
+    const exit = action('Exit map review',exitMap);
+    exit.setAttribute('aria-keyshortcuts','Escape');
+    bar.append(element('strong','Infrastructure review'),exit,picker,status,back);
     mapArea.append(bar);
     const session = {layers,bar,panel:null};
     reviewMap = session;
     closeAuthModal();
     setPage('explore');
     document.querySelector('[data-view="map"]')?.click();
-    back.focus();
+    exit.focus();
 
     try {
       await land.loadInfrastructure();
@@ -108,12 +131,14 @@
           const target = entries.find(item => item.id === next?.id) || entries.find(item => item.id !== id);
           if (target) select(target.id);
           else {
-            panel.remove();
-            session.panel = null;
+            clearReviewProfile(session);
             back.focus();
           }
         }});
-        panel.append(card);
+        const controls = element('div');
+        controls.className = 'infra-review-header-actions';
+        controls.append(action('Exit map review',exitMap));
+        panel.append(controls,card);
         land.focusInfrastructure(project,{fit,reviewPanel:panel});
         panel.focus({preventScroll:true});
       }
@@ -169,6 +194,8 @@
 
   window.TracksideInfrastructureReview = {
     closeMap,
+    exitMap,
+    get profileOpen() { return Boolean(reviewMap?.panel?.isConnected); },
     get mapOpen() { return Boolean(reviewMap); },
     sync(active) {
       section.hidden = !active;

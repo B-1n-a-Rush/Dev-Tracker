@@ -70,3 +70,21 @@ test('Only a successful review triggers an update to that queue badge', async ()
   await assert.rejects(stale.api.publishInfrastructureSourceDates('f'.repeat(64),0,'',{},null),/Finding changed/);
   assert.equal(stale.events.length,0);
 });
+
+test('Removing manual infrastructure dates preserves a reviewed phase and its provenance', async () => {
+  const phase = {reviewed_phase:'Engineering/Design',phase_source_url:'https://example.gov/phase'};
+  const baseline = {...phase,updated_at:'2026-12-09T18:00:00.000Z'};
+  const {api,calls} = client({body:JSON.stringify([{...phase,construction_start:null,construction_finish:null}])});
+  const result = await api.removeInfrastructureDates('atl-capital:4114',baseline);
+  assert.equal(result.reviewed_phase,phase.reviewed_phase);
+  assert.equal(result.phase_source_url,phase.phase_source_url);
+  const {url,options} = calls.at(-1);
+  assert.equal(options.method,'PATCH');
+  assert.equal(new URL(url).searchParams.get('updated_at'),'eq.'+baseline.updated_at);
+  const fields = JSON.parse(options.body);
+  assert.equal(fields.construction_start,null);
+  assert.equal(fields.construction_finish,null);
+  assert.equal(fields.reviewed_phase,undefined);
+  assert.equal(await api.removeInfrastructureDates('atl-capital:4114',{updated_at:baseline.updated_at}),null);
+  assert.equal(calls.at(-1).options.method,'DELETE');
+});

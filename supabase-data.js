@@ -528,10 +528,19 @@
   }
 
   async function removeInfrastructureDates(id, baseline) {
-    const rows = await dataRequest('infrastructure_construction_dates?infrastructure_id=eq.'+encodeURIComponent(id)+'&updated_at=eq.'+encodeURIComponent(baseline.updated_at), {
-      method:'DELETE', headers:{Prefer:'return=representation'}
-    }, true);
-    if (rows?.length !== 1) throw new Error('Another administrator changed these dates. Reopen the editor after refreshing sources.');
+    const hasPhase = Boolean(baseline.reviewed_phase);
+    const options = {method:'DELETE', headers:{Prefer:'return=representation'}};
+    if (hasPhase) {
+      options.method = 'PATCH';
+      options.headers['Content-Type'] = 'application/json';
+      options.body = JSON.stringify({
+        construction_start:null, start_certainty:null, start_source_url:null, agency_start:null,
+        construction_finish:null, finish_certainty:null, finish_source_url:null, agency_finish:null
+      });
+    }
+    const rows = await dataRequest('infrastructure_construction_dates?infrastructure_id=eq.'+encodeURIComponent(id)+'&updated_at=eq.'+encodeURIComponent(baseline.updated_at),options,true);
+    if (rows?.length !== 1) throw new Error('Another administrator changed these fields. Reopen the editor after refreshing sources.');
+    return hasPhase ? rows[0] : null;
   }
 
   async function saveRouteSchedule(record, baseline) {

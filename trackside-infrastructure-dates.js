@@ -28,10 +28,18 @@
 
   function apply(row, manual) {
     if (!manual || !eligible(row)) return row;
+    const reviewed = { ...row, reviewedInfrastructure: manual };
+    if (manual.reviewed_phase) {
+      reviewed.sourceStatus = manual.reviewed_phase;
+      reviewed.phase = land.infrastructurePhase(manual.reviewed_phase);
+      reviewed.complete = land.completeStatus(manual.reviewed_phase);
+      reviewed.longRange = /^long range$/i.test(manual.reviewed_phase);
+    }
+    if (!manual.construction_start && !manual.construction_finish) return reviewed;
     const start = manual.construction_start ?? agencyConstructionDate(row, 'start');
     const finish = manual.construction_finish ?? agencyConstructionDate(row, 'finish');
     return {
-      ...row, start, finish, manualSchedule: manual,
+      ...reviewed, start, finish, manualSchedule: manual,
       agencySchedule: {start: row.start, finish: row.finish, label: row.scheduleType},
       scheduleType: 'Sourced construction dates',
       date_certainty: manual.start_certainty === 'confirmed' && manual.finish_certainty === 'confirmed' ? 'confirmed' : 'estimated'
@@ -238,5 +246,30 @@
     return record;
   }
 
-  return {eligible, apply, endpointLabel, routeEndpointLabel, routeConstructionLabel, projectDateSources, routeDateSources, agencyChanged, reviewSnapshot, reviewNeeded, coverage, atlantaDay, constructionOutlook, matchesFilter, matchesSearch, validate, findingSchedule, verifiedSchedule, certainty};
+  function verifiedReview(agency, saved, selection, confidence, sources, phase) {
+    const endpointsChanged = Object.keys(selection);
+    const record = endpointsChanged.length
+      ? verifiedSchedule(agency, saved, sources[endpointsChanged[0]], selection, confidence)
+      : {
+          infrastructure_id: agency.id,
+          project_name: agency.name,
+          source_url: saved?.source_url || phase.url,
+          agency_start: saved?.agency_start ?? null,
+          agency_finish: saved?.agency_finish ?? null,
+          ...Object.fromEntries(endpoints.flatMap(endpoint => [
+            ['construction_' + endpoint, saved?.['construction_' + endpoint] ?? null],
+            [endpoint + '_certainty', saved?.[endpoint + '_certainty'] ?? null],
+            [endpoint + '_source_url', saved?.['construction_' + endpoint]
+              ? saved[endpoint + '_source_url'] || saved.source_url : null]
+          ]))
+        };
+    for (const endpoint of endpointsChanged) record[endpoint + '_source_url'] = sources[endpoint];
+    if (phase) {
+      record.reviewed_phase = phase.value;
+      record.phase_source_url = phase.url;
+    }
+    return record;
+  }
+
+  return {eligible, apply, verifiedReview, endpointLabel, routeEndpointLabel, routeConstructionLabel, projectDateSources, routeDateSources, agencyChanged, reviewSnapshot, reviewNeeded, coverage, atlantaDay, constructionOutlook, matchesFilter, matchesSearch, validate, findingSchedule, verifiedSchedule, certainty};
 });

@@ -154,6 +154,7 @@ test('Disputed dates can be published from the queue with their own provenance a
       assert.equal(schedule.construction_finish,'2029-10-15');
       assert.equal(schedule.finish_certainty,'confirmed');
       assert.equal(schedule.finish_source_url,alternative);
+      assert.equal(schedule.reviewed_phase,undefined);
       return {
         finding:{...row,decision:'verified_update',review_version:1,review_note:note},
         schedule:{...schedule,source_url:row.source_url}
@@ -187,8 +188,9 @@ test('Disputed dates can be published from the queue with their own provenance a
   source.value=alternative;
   await source.fire('input');
   assert.equal(publish.disabled,true);
-  form.children[1].children[0].checked=true;
-  await form.children[1].children[0].fire('change');
+  const phaseChoice=card.querySelector('.infra-review-phase-decision');
+  phaseChoice.value='keep';
+  await phaseChoice.fire('change');
   assert.equal(publish.disabled,false);
   // Map review uses the same decisions and source, without dropping the queue draft.
   await actions.children.find(link=>link.tagName==='BUTTON').click();
@@ -197,10 +199,10 @@ test('Disputed dates can be published from the queue with their own provenance a
   const panel=context.document.createElement('section');
   const mapCard=queue.mapCard(mapArgs[1],{panel});
   await new Promise(setImmediate);
-  assert.match(mapCard.querySelector('.proposal-primary').textContent,/Publish 1 accepted date/);
+  assert.match(mapCard.querySelector('.proposal-primary').textContent,/Publish finish date/);
   await form.handlers.submit[0]({preventDefault() {}});
   assert.equal(writeCount,1);
-  assert.match(host.children[1].textContent,/accepted dates published/);
+  assert.match(host.children[1].textContent,/accepted fields published/);
   assert.match(host.children[3].children[0].textContent,/Example 4200/);
   assert.deepEqual(dates.projectDateSources(profile),[
     {label:'Start source',url:saved.source_url},{label:'Finish source',url:alternative}
@@ -234,3 +236,48 @@ test('A stale review stays visible and cannot be repeated until the latest decis
   assert.match(host.children[1].textContent,/1 reviewed/);
   queue.destroy();
 });
+
+for (const [source,choice,expected] of [
+ ['GIS','gis','Engineering/Design'],['project page','incoming','Planning/Scoping']
+]) {
+ test('The queue publishes the '+source+' phase by itself with its own evidence URL', async () => {
+  const phase={field:'RATL_STATUS',label:'Published phase',before:['Engineering/Design'],after:['Planning/Scoping']};
+  const row=fixture('4120',{comparisons:[phase]});
+  const agency={id:row.infrastructure_id,sourceId:'4120',name:row.project_name,source:{kind:'atlanta'},
+    sourceStatus:'Construction',raw:{RATL_STATUS:'Engineering/Design'},start:'2027-06',finish:'2029-08'};
+  const saved={infrastructure_id:agency.id,construction_start:'2027-07',start_certainty:'estimated',
+    source_url:'https://example.gov/earlier-review',updated_at:checkedAt};
+  let submitted;
+  const {host,queue}=startQueue({
+    rows:()=>[row],
+    async dateContext() { return {agency,profile:dates.apply(agency,saved)}; },
+    async publish(id,version,note,record,baseline) {
+      assert.equal(baseline,saved);
+      submitted=record;
+      return {finding:{...row,decision:'verified_update',review_version:1},schedule:record};
+    },
+    sync() {}
+  });
+  await new Promise(setImmediate);
+  const card=host.children[3].children[0];
+  assert.match(card.textContent,/Current Tracker phase\s+Construction/);
+  const choiceField=card.querySelector('.infra-review-phase-decision');
+  assert.deepEqual(choiceField.options.map(option=>option._optionValue),['pending','keep','gis','incoming']);
+  const publish=card.querySelector('.proposal-primary');
+  assert.equal(publish.disabled,true);
+  choiceField.value=choice;
+  await choiceField.fire('change');
+  assert.equal(publish.disabled,false);
+  assert.equal(publish.textContent,'Publish phase');
+  await card.querySelector('.infra-review-form').handlers.submit[0]({preventDefault(){}});
+  assert.equal(submitted.reviewed_phase,expected);
+  if (choice === 'gis') assert.equal(new URL(submitted.phase_source_url).searchParams.get('where'),"PROJECT_NUMBER = '4120'");
+  else assert.equal(submitted.phase_source_url,row.source_url);
+  assert.equal(submitted.construction_start,saved.construction_start);
+  assert.equal(submitted.start_certainty,saved.start_certainty);
+  assert.equal(submitted.start_source_url,saved.source_url);
+  assert.equal(submitted.construction_finish,null);
+  assert.equal(dates.apply(agency,submitted).sourceStatus,expected);
+  queue.destroy();
+ });
+}

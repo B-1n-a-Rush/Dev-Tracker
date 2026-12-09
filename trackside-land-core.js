@@ -343,5 +343,5 @@
     if(!results.some(r=>r.ok))return 'failed';
     return results.some(r=>!r.ok||r.truncated)?'partial':'covered';
   }
-  return {coverageState,text,pick,numeric,http,parcel,groupParcels,dateRange,dateLabel,schedule,constructionDates,category,infrastructure,applyAtlantaProjectPage,joinFulton,geometryDistance,prepareIntersector,arcJurisdictions,officialIdentifiers,reconcileInfrastructure,isImportedRapidTransit};
+  return {coverageState,text,pick,numeric,http,parcel,groupParcels,dateRange,dateLabel,schedule,constructionDates,category,completeStatus,infrastructurePhase,infrastructure,applyAtlantaProjectPage,joinFulton,geometryDistance,prepareIntersector,arcJurisdictions,officialIdentifiers,reconcileInfrastructure,isImportedRapidTransit};
 });
