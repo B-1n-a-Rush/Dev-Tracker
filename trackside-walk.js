@@ -31,11 +31,11 @@ function sourceLink(root,label,url){if(!/^https:\/\//.test(url||''))return;const
 function walkingOrigins(routes,stations=[]){
  const legacy=[typeof campbelltonBrt==='undefined'?null:campbelltonBrt,typeof southlakeBrt==='undefined'?null:southlakeBrt,typeof bufordArt==='undefined'?null:bufordArt,typeof northAveBrt==='undefined'?null:northAveBrt,typeof metropolitanArt==='undefined'?null:metropolitanArt,typeof clevelandAveArt==='undefined'?null:clevelandAveArt].filter(Boolean);
  const rapidA=window.TracksideRapidAStops;
- const configuredRoutes=routes.map(route=>rapidA&&route.slug===rapidA.routeSlug
+ const configuredRoutes=routes.map(route=>rapidA&&(route.slug===rapidA.routeSlug||TracksideTransitCatalog.matchesName(route,'Summerhill BRT'))
   ?{...route,stops:rapidA.stops,walkingStopSource:rapidA}
   :route);
  const plans=window.TracksidePlannedStops||[];
- const matchesPlan=(route,plan)=>plan.routeNames.some(name=>route.name.toLowerCase()===name.toLowerCase());
+ const matchesPlan=(route,plan)=>plan.routeNames.some(name=>TracksideTransitCatalog.matchesName(route,name));
  for(const plan of plans){
   const index=configuredRoutes.findIndex(route=>matchesPlan(route,plan));
   const existing=configuredRoutes[index];

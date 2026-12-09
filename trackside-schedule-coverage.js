@@ -40,7 +40,14 @@ function render(){
 async function load(){
  const request=++token;loading=true;refresh.disabled=true;message.textContent='Loading schedule coverage…';privateError='';cards.replaceChildren(P('Loading saved schedules…'));stats.replaceChildren();queue.textContent='';historyToken++;history.hidden=true;history.replaceChildren();
  try{await window.tracksideAppReady;const routeRows=routes();let schedules;
-  try{schedules=await api.listRouteSchedules();live=true;}catch(error){live=false;schedules=routeRows.map(r=>{const s=(window.TRACKSIDE_ROUTE_SCHEDULE_SNAPSHOT||[]).find(s=>s.route_slug===window.TracksideCoordinationCore.slug(r.slug||r.name));return s?{...s,route_id:r.remoteId}:null;}).filter(Boolean);}
+  try{schedules=await api.listRouteSchedules();live=true;}catch(error){
+    live=false;
+    const snapshot=window.TRACKSIDE_ROUTE_SCHEDULE_SNAPSHOT||[],noLiveSchedules=new Map();
+    schedules=routeRows.flatMap(route=>{
+      const saved=window.TracksideCoordinationCore.resolveSchedule(route,noLiveSchedules,snapshot,TracksideTransitCatalog.legacyName(route));
+      return saved?[{...saved,route_id:route.remoteId}]:[];
+    });
+  }
   let checkpoints=[];if(admin()&&live){try{checkpoints=await api.listCoordinationScheduleCheckpoints();}catch(error){privateError='Coordination queue unavailable: '+error.message;}}
   if(request!==token||!dialog.open)return;loading=false;reviews=admin()?checkpoints:[];items=C.build(routeRows,schedules,{staleDays:age.value});message.textContent=live?'Current saved schedule records. Refreshing does not verify agency dates.':'Live schedules unavailable. Showing the bundled research snapshot; changes and coordination rechecks cannot be verified.';render();
  }catch(error){if(request!==token)return;items=[];reviews=[];cards.replaceChildren();stats.replaceChildren();message.textContent='Schedule coverage unavailable: '+error.message;}
