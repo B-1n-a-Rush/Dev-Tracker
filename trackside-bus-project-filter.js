@@ -49,6 +49,7 @@
   installRouteContextToggle(profile);
   document.getElementById('corridorDetail').after(profile);
   const viewButton = document.createElement('button');
+  viewButton.id = 'openBusFilterOverview';
   viewButton.type = 'button';
   viewButton.className = 'area-view-button';
   viewButton.textContent = 'Open route overview';

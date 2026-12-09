@@ -22,16 +22,150 @@ const phoneQuery=matchMedia('(max-width:740px)');function moveExtraNav(){(phoneQ
 sidebar.dataset.wsPanel='explore';panel.append(sidebar,detail);sidebar.querySelector('h1').textContent='Explore projects';sidebar.querySelector('.intro').textContent='Find development around stations and transit corridors.';
 const toolbar=document.querySelector('.shell > .toolbar'),search=toolbar.querySelector('.search');header.insertBefore(search,header.querySelector('.header-right'));search.querySelector('input').placeholder='Search projects…';
 const filters=make('details','ws-filters'),filterSummary=make('summary','','Filters'),filterCount=make('span','ws-filter-count');filterCount.hidden=true;filterSummary.append(filterCount);filters.id='workspaceFilters';
-const filterContent=make('section','ws-filter-content'),filterHead=make('div','ws-filter-head'),filterTitle=make('h2','','Project filters'),filterClose=make('button','','Close'),filterBody=make('div','ws-filter-body'),filterFoot=make('div','ws-filter-foot'),filterResults=make('span','ws-filter-results'),filterClear=make('button','','Clear all filters');filterClose.type=filterClear.type='button';filterTitle.id='workspaceFilterTitle';filterContent.setAttribute('aria-labelledby',filterTitle.id);filterResults.setAttribute('aria-live','polite');
-filterHead.append(filterTitle,filterClose);filterBody.append(toolbar);filterFoot.append(filterResults,filterClear);filterContent.append(filterHead,filterBody,filterFoot);filters.append(filterSummary,filterContent);main.append(filters);
-function closeFilters(){filters.open=false;filterSummary.focus({preventScroll:true});}filterClose.addEventListener('click',closeFilters);filterClear.addEventListener('click',()=>clearAllFilters());
+const filterContent=make('section','ws-filter-content'),filterHead=make('div','ws-filter-head'),filterTitle=make('h2','','Filters'),filterClose=make('button','','Close'),filterBody=make('div','ws-filter-body'),filterFoot=make('div','ws-filter-foot'),filterResults=make('span','ws-filter-results'),filterClear=make('button','','Clear all');filterClose.type=filterClear.type='button';filterClear.setAttribute('aria-label','Clear all filters');filterTitle.id='workspaceFilterTitle';filterContent.setAttribute('aria-labelledby',filterTitle.id);filterResults.setAttribute('aria-live','polite');
+const addFilter=make('label','ws-filter-field','Add a filter'),filterPicker=make('select'),editors=new Map();
+filterPicker.add(new Option('Choose a filter',''));
+addFilter.append(filterPicker);
+filterBody.append(addFilter);
+filterHead.append(filterTitle,filterClose);filterFoot.append(filterResults,filterClear);filterContent.append(filterHead,filterBody,filterFoot);filters.append(filterSummary,filterContent);main.append(filters);
+for(const [category,entries] of [
+ ['Project details', [['projectStatusFilter','Project status'],['developmentTypeOptions','Development type'],['residentialUnitsFilter','Residential units'],['driOnlyFilter','DRI projects only']]],
+ ['Transit access', [['station','Rail station'],['stationRadiusFilter','Station radius'],['corridorFilter','Transit corridor'],['localBusProjectFilter','Local bus route',['openBusFilterOverview']],['secondLocalBusProjectFilter','Compare with a second local route']]],
+ ['Location', [['cityFilter','City'],['countyFilter','County']]],
+ ['Dates and news', [['recentlyUpdated','Updated in past 30 days'],['verifiedDateFilter','Recorded project date'],['recentNewsFilter','Recent news',['recentNewsStatus','retryRecentNews']]]]
+]){
+ const group=make('optgroup');
+ group.label=category;
+ for(const [id,title,extra=[]] of entries){
+  const control=$(id);
+  if(!control)continue;
+  const option=new Option(title,id),editor=make('div','ws-filter-editor');
+  editor.hidden=true;
+  editor.append(control.closest('label')||control);
+  for(const extraId of extra)if($(extraId))editor.append($(extraId));
+  editors.set(id,{editor,option});
+  group.append(option);
+  filterBody.append(editor);
+ }
+ filterPicker.append(group);
+}
+const filterControlIds={
+ status:'projectStatusFilter',stationRadius:'stationRadiusFilter',projectType:'developmentTypeOptions',
+ corridor:'corridorFilter',localBusRoute:'localBusProjectFilter',secondLocalBusRoute:'secondLocalBusProjectFilter',
+ city:'cityFilter',county:'countyFilter',recent:'recentlyUpdated',news:'recentNewsFilter',
+ residentialUnits:'residentialUnitsFilter',verifiedDate:'verifiedDateFilter',dri:'driOnlyFilter'
+};
+function filterEditor(key){
+ const id=filterControlIds[key]||key;
+ return editors.has(id)?id:null;
+}
+function showFilterEditor(id){
+ filterPicker.value=editors.has(id)?id:'';
+ for(const [key,{editor}] of editors)editor.hidden=key!==filterPicker.value;
+}
+function openFilterEditor(id,{focus=false}={}){
+ showFilterEditor(id);
+ if(id==='localBusProjectFilter')void window.TracksideBusProjectFilter?.load().catch(()=>{});
+ const control=$(id);
+ if(focus)(control?.querySelector('input[type="checkbox"]')||control||filterPicker).focus({preventScroll:true});
+}
+function resetFilterEditor(){
+ showFilterEditor('');
+ filterPicker.focus({preventScroll:true});
+}
+filterPicker.addEventListener('change',()=>openFilterEditor(filterPicker.value));
+$('activeFilterChips').addEventListener('click',event=>{
+ const editor=event.target.closest('[data-edit-filter]');
+ if(!editor)return;
+ filters.open=true;
+ placeActiveFilters();
+ openFilterEditor(editor.dataset.editFilter,{focus:true});
+});
+filterBody.addEventListener('change',event=>{
+ const id=event.target.id;
+ if(id&&id===filterPicker.value&&id!=='cityFilter'&&id!=='recentNewsFilter'){
+  resetFilterEditor();
+ }
+});
+$('recentlyUpdated')?.addEventListener('click',resetFilterEditor);
+const secondBusField=$('secondLocalBusFilterField'),secondBusEditor=editors.get('secondLocalBusProjectFilter');
+function syncSecondBusChoice(){
+ if(!secondBusEditor)return;
+ secondBusEditor.option.hidden=secondBusEditor.option.disabled=secondBusField.hidden;
+ if(secondBusField.hidden&&filterPicker.value==='secondLocalBusProjectFilter')showFilterEditor('');
+}
+if(secondBusField)new MutationObserver(syncSecondBusChoice).observe(secondBusField,{attributes:true,attributeFilter:['hidden']});
+syncSecondBusChoice();
+function closeFilters(){filters.open=false;filterSummary.focus({preventScroll:true});}
+filterClose.addEventListener('click',closeFilters);
+filterClear.addEventListener('click',()=>{clearAllFilters();resetFilterEditor();});
 function syncFilterCount(){const count=$('activeFilterChips').querySelectorAll('.active-filter-chip').length;filterCount.textContent=count;filterCount.hidden=!count;filterSummary.setAttribute('aria-label','Filters'+(count?', '+count+' active':''));filterClear.disabled=!count;}
 new MutationObserver(syncFilterCount).observe($('activeFilterChips'),{childList:true,subtree:true,characterData:true});syncFilterCount();
-const dismissFiltersOutside=e=>{if(filters.open&&!filters.contains(e.target)&&!e.target.closest?.('#controlsGuideDialog'))filters.open=false;};document.addEventListener('pointerdown',dismissFiltersOutside);document.addEventListener('click',dismissFiltersOutside,true);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&filters.open&&!document.querySelector('dialog:modal,.modal.open')){closeFilters();e.preventDefault();e.stopPropagation();}},true);
+const dismissFiltersOutside=e=>{if(filters.open&&!filters.contains(e.target)&&!e.target.closest?.('#controlsGuideDialog,[data-edit-filter]'))filters.open=false;};document.addEventListener('pointerdown',dismissFiltersOutside);document.addEventListener('click',dismissFiltersOutside,true);document.addEventListener('keydown',e=>{if(e.key==='Escape'&&filters.open&&!document.querySelector('dialog:modal,.modal.open')){closeFilters();e.preventDefault();e.stopPropagation();}},true);
 const metrics=sidebar.querySelector('.metric-grid'),totals=make('details','ws-totals');totals.append(make('summary','','Entire tracker totals'),metrics);sidebar.querySelector('.section-head').before(totals);
 sidebar.querySelector('.section-head h2').childNodes[0].textContent='';sidebar.querySelector('.eyebrow').hidden=true;
-const resultCount=make('span','ws-result-count');sidebar.querySelector('.section-head h2').prepend(resultCount);const updateResultCount=()=>{const count=$('projectList').querySelectorAll('button.project').length;resultCount.textContent=count+' project'+(count===1?'':'s');filterResults.textContent=count+' project'+(count===1?'':'s')+' match';};new MutationObserver(updateResultCount).observe($('projectList'),{childList:true});updateResultCount();
-const viewSwitch=toolbar.querySelector('.view-switch');sidebar.querySelector('.section-head').after(viewSwitch);
+const resultCount=make('span','ws-result-count'),undo=make('button','','Undo last filter');
+const projectList=$('projectList');
+sidebar.querySelector('.section-head h2').prepend(resultCount);
+undo.type='button';undo.hidden=true;
+filterFoot.insertBefore(undo,filterClear);
+let renderedFilters,pendingFilter,lastFilter,undoing=false;
+function recordFilterChange(id){
+ const navigation=window.TracksideAreaNavigation;
+ if(!navigation||!renderedFilters||undoing||projectDataState==='loading')return;
+ pendingFilter={id,before:renderedFilters,openArea:navigation.currentArea()?.open};
+}
+filterBody.addEventListener('change',event=>{
+ const id=filterPicker.value;
+ if(id&&$(id).contains(event.target))recordFilterChange(id);
+},true);
+$('recentlyUpdated').addEventListener('click',()=>recordFilterChange('recentlyUpdated'),true);
+routeMatchOptions.addEventListener('click',event=>{
+ const button=event.target.closest('[data-route-match]');
+ if(button&&button.dataset.routeMatch!==routeMatchMode)recordFilterChange('routeMatch');
+},true);
+function updateResultCount(){
+ const count=projectList.querySelectorAll('button.project').length;
+ const loading=projectDataState==='loading'||$('recentNewsStatus')?.textContent.startsWith('Loading');
+ const rendered=window.TracksideAreaNavigation?.captureFilters();
+ const signature=JSON.stringify(rendered);
+ if(pendingFilter&&rendered){
+  if(signature!==JSON.stringify(pendingFilter.before)){
+   lastFilter={...pendingFilter,after:signature};
+   pendingFilter=null;
+  }else if(pendingFilter.id!=='cityFilter'||$('cityFilter').value===rendered.city){
+   pendingFilter=null;
+  }
+ }
+ renderedFilters=rendered;
+ resultCount.textContent=count+' project'+(count===1?'':'s');
+ filterResults.textContent=loading?'Loading matches…':resultCount.textContent+(count===1?' matches':' match');
+ if(lastFilter&&lastFilter.after!==signature)lastFilter=null;
+ undo.hidden=loading||count>0||undoing||!lastFilter;
+ const empty=projectList.querySelector('.ts-project-empty');
+ if(empty&&!undo.hidden&&!empty.querySelector('.ws-empty-undo')){
+  const button=make('button','land-button ws-empty-undo',undo.textContent);
+  button.type='button';
+  button.addEventListener('click',undoLastFilter);
+  empty.firstElementChild.after(button);
+ }else if(empty&&undo.hidden)empty.querySelector('.ws-empty-undo')?.remove();
+}
+async function undoLastFilter(){
+ if(undo.hidden||!lastFilter)return;
+ const previous=lastFilter;
+ undoing=true;
+ lastFilter=pendingFilter=null;
+ updateResultCount();
+ try{await window.TracksideAreaNavigation.undoFilters(previous.before,previous.openArea);}
+ catch(error){console.warn('Could not undo the filter.',error);}
+ finally{undoing=false;updateResultCount();(filters.open?filterPicker:filterSummary).focus({preventScroll:true});}
+}
+undo.addEventListener('click',undoLastFilter);
+const resultObserver=new MutationObserver(updateResultCount);
+resultObserver.observe(projectList,{childList:true});
+if($('recentNewsStatus'))resultObserver.observe($('recentNewsStatus'),{childList:true});
+updateResultCount();
+const viewSwitch=toolbar.querySelector('.view-switch');sidebar.querySelector('.section-head').after(viewSwitch);toolbar.hidden=true;
 const activeFilters=$('activeFiltersBar');
 function placeActiveFilters(){
  if(filters.open){if(activeFilters.parentElement!==filterContent)filterHead.after(activeFilters);}
@@ -39,7 +173,10 @@ function placeActiveFilters(){
  else if(activeFilters.parentElement!==mapArea)mapArea.append(activeFilters);
 }
 L.DomEvent.disableClickPropagation(activeFilters);L.DomEvent.disableScrollPropagation(activeFilters);
-filters.addEventListener('toggle',placeActiveFilters);
+filters.addEventListener('toggle',()=>{
+ if(!filters.open)showFilterEditor('');
+ placeActiveFilters();
+});
 new MutationObserver(placeActiveFilters).observe(shell,{attributes:true,attributeFilter:['class']});
 const resultToolbar=make('div','ws-result-toolbar'),resultHeading=sidebar.querySelector('.section-head');resultHeading.before(resultToolbar);resultToolbar.append(resultHeading,viewSwitch);placeActiveFilters();
 const layersControl=$('mapLayersControl');layerSection.append(layersControl);
@@ -209,5 +346,6 @@ new MutationObserver(syncAdmin).observe($('adminButton'),{attributes:true,childL
 document.addEventListener('keydown',e=>{if(e.key!=='Escape'||document.querySelector('.modal.open,dialog[open]:modal'))return;if(mode==='review'){e.preventDefault();activate('explore');navButtons.get('explore')?.focus({preventScroll:true});return;}if(!currentDock)return;e.preventDefault();currentDock.close();});
 if($('routeUploadFile')){$('routeUploadFile').style.display='block';$('routeUploadFile').style.position='static';$('routeUploadFile').style.opacity='1';$('routeUploadFile').style.width='100%';$('routeUploadFile').style.height='auto';}
 setSidebarCollapsed(false,false);setCurrentNavigation();
-window.TracksideWorkspacePreview={activate,get mode(){return mode;},get dock(){return currentDock?.id||null;}};
+window.TracksideWorkspacePreview={activate,filterEditor,get mode(){return mode;},get dock(){return currentDock?.id||null;}};
+updateActiveFilterChips();
 })();

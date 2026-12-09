@@ -13,20 +13,21 @@
 }
 .city-view-heading h2 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
 .city-view-heading button { flex-shrink: 0; }
-.city-view-heading button[aria-expanded="true"] { background: var(--brand-blue-hover, #dce8fa); }
 .city-view-heading button:focus-visible { outline: 2px solid var(--brand-blue, #174a83); outline-offset: 2px; }
 .city-view-card .overview-actions { margin: 6px 0 0; }
-.city-view-options { margin-top: 8px; }
+.city-view-options { width: min(360px, calc(100vw - 24px)); }
+.city-view-options .land-note { margin: 0 0 8px; }
 .workspace-preview #projectSidebar:has(.city-view-card:not([hidden])) {
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
+  overflow: hidden;
 }
 .workspace-preview #projectSidebar:has(.city-view-card:not([hidden])) > :is(h1, .intro) {
   display: none;
 }
 .workspace-preview #projectSidebar:has(.city-view-card:not([hidden])) > .project-list {
-  flex: none;
-  overflow: visible;
+  flex: 1 1 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  align-content: start;
 }
 .workspace-preview .shell:not(.list-mode) #projectSidebar:has(.city-view-card:not([hidden])) .project {
   min-height: 0;
@@ -35,7 +36,7 @@
 }
 @media (max-width: 740px) {
   .workspace-preview .shell[data-workspace="explore"]:not(.list-mode, .detail-open, .ws-panel-collapsed) main:has(.city-view-card:not([hidden])) {
-    grid-template-rows: minmax(150px, 1fr) minmax(240px, 57%);
+    grid-template-rows: minmax(120px, 1fr) minmax(220px, 65%);
   }
 }
 .city-view-layers {

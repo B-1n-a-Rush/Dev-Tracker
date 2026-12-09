@@ -243,5 +243,32 @@ test('The complete local route list is ordered by route number and selects a rou
  await h.ctx.TracksideLocalBus.open();
  assert.equal(snap(h).controls.busRoute.value,'r132');
 });
+test('Layers search narrows choices, and choosing a route turns on only that route',async()=>{
+ const h=fixture({admin:false}),bus=h.ctx.TracksideLocalBus;
+ for(const [id,name] of [['r1','1 Example Avenue'],['r11','11 Example Street']]){
+  h.net.data.routes.push({line_id:id,line_name:name,line_color:'#123456'});
+  h.net.data.directions.push({...h.net.data.directions[0],line_id:id,dir_id:id+'-out'});
+  h.net.mode_overrides[id]={mode:'local_bus',evidence:'Fixture classifies bus mode'};
+ }
+ const search=h.registry.get('localBusMapSearch'),choice=h.registry.get('localBusMapRoute'),toggle=h.registry.get('layerLocalBus');
+ await bus.open();
+ await h.registry.get('closeLocalBusWorkspace').fire('click');
+ search.value='1';
+ await search.fire('input');
+ assert.equal(toggle.checked,false);
+ assert.deepEqual(Array.from(choice.options,option=>option.value),['','r1','r11','r14']);
+ choice.value='r1';
+ await choice.fire('change');
+ assert.equal(toggle.checked,true);
+ assert.deepEqual(Array.from(bus.mainExport.directionIds),['r1-out']);
+ assert.deepEqual(Array.from(bus.legendState.main.routes,route=>route.line_name),['1 Example Avenue']);
+ search.value='11';
+ await search.fire('input');
+ assert.deepEqual(Array.from(bus.mainExport.directionIds),['r1-out']);
+ await bus.applyMapView({enabled:true,routeId:'r11',search:'1'});
+ assert.deepEqual(Array.from(bus.mainExport.directionIds),['r11-out']);
+ await bus.applyMapView({enabled:true,search:'1'});
+ assert.equal(bus.mainExport.directionIds.size,3);
+});
 (async()=>{for(const[n,f]of tasks){await f();console.log('PASS '+n)}console.log(tasks.length+' bus controller integration checks passed')})().catch(e=>{console.error(e);process.exitCode=1});
 

@@ -6,8 +6,10 @@ const $=id=>document.getElementById(id),N=(tag,cls,text)=>{const e=document.crea
 function link(t,url){const a=N('a','land-link',t);a.href=D.http(url);a.target='_blank';a.rel='noopener noreferrer';return a;}
 function field(label,id,choices,parent){const l=N('label','land-field',label),e=N(choices?'select':'input');e.id=id;if(choices)for(const[v,t]of choices)e.add(new Option(t,v));else e.className='bus-input';l.append(e);parent.append(l);return e;}
 const ui=window.TracksideBusViewState.create();
-const layerSection=N('section','map-layer-section');layerSection.innerHTML='<div class="map-layer-section-title">Local bus service</div><label class="map-layer-option"><span class="map-layer-copy"><strong>Local Bus Routes</strong><small id="localBusLayerHelp">Load an imported service network</small></span><input type="checkbox" id="layerLocalBus"></label><input class="bus-input" id="localBusMapSearch" aria-label="Filter local bus map routes by number or name" placeholder="Route number or name"><label class="land-check"><input type="checkbox" id="layerLocalBusStops"> Local bus stops</label><p class="bus-layer-note" id="localBusStopHelp">Zoom in to see stops.</p>';
-const launch=B('Routes & construction impacts',()=>open());launch.id='openLocalBusImpacts';launch.classList.add('land-wide');layerSection.append(launch);$('layerProjects').closest('.map-layer-section').before(layerSection);
+const networkControls=N('div');
+networkControls.innerHTML='<label class="map-layer-option"><span class="map-layer-copy"><strong>Local Bus Routes</strong><small id="localBusLayerHelp">Load an imported service network</small></span><input type="checkbox" id="layerLocalBus"></label><label class="land-field">Find a local bus route<input type="search" class="bus-input" id="localBusMapSearch" placeholder="Route number or name" aria-describedby="localBusMapSearchStatus"></label><label class="land-field">Show on map<select id="localBusMapRoute"><option value="">All local bus routes</option></select></label><p class="bus-layer-note" id="localBusMapSearchStatus" role="status" hidden></p><label class="land-check"><input type="checkbox" id="layerLocalBusStops"> Local bus stops</label><p class="bus-layer-note" id="localBusStopHelp">Zoom in to see stops.</p>';
+const launch=B('Routes & construction impacts',()=>open());launch.id='openLocalBusImpacts';launch.classList.add('land-wide');networkControls.append(launch);
+$('mapExistingRouteOptions').after(networkControls);
 const adminEntry=B('Manage local bus network & impacts',()=>{$('closeAuthModal').click();open(true);});adminEntry.id='adminLocalBusNetwork';adminEntry.hidden=!admin();$('adminRouteManager').before(adminEntry);
 const dialog=N('dialog','coord-dialog bus-dialog');dialog.id='localBusWorkspace';dialog.setAttribute('aria-labelledby','localBusTitle');
 dialog.innerHTML='<div class="coord-head"><div><h2 id="localBusTitle">Local bus construction impacts</h2></div><button type="button" class="land-button" id="closeLocalBusWorkspace" aria-label="Close local bus workspace">×</button></div><div class="coord-scroll"><p id="busMessage" class="land-message" role="status"></p><div id="busControls" class="bus-controls"></div><div id="busRouteSummary" class="bus-route-header"></div><div class="land-actions"><button type="button" class="land-button" id="busRefresh">Refresh network & project sources</button><button type="button" class="land-button" id="busFit">Fit route</button><button type="button" class="land-button" id="busClear">Clear impact filters</button></div><div id="busStats" class="bus-summary-grid"></div><details id="busWindowsSection"><summary id="busWindowsSummary">Route-wide combined construction windows</summary><div id="busCombinedWindows" class="bus-windows" aria-label="Route-wide simultaneous construction windows"></div></details><div class="bus-grid" id="busResultsGrid"><section><div id="busImpactMap" class="bus-map" aria-label="Selected local bus route, potentially affected segments, stops and projects"></div><p id="busMapMessage" class="bus-stop-message"></p><label class="land-check"><input type="checkbox" id="busShowStops"> Show route stops (zoom 14+)</label><p class="land-note">Dashed segments and outlined stops show potential impacts.</p><div id="busFindingDetail" class="bus-detail"></div></section><section><h3>Potentially affected construction</h3><div class="land-actions bus-export-actions" role="group" aria-label="Export findings"><span>Export findings</span><button type="button" class="land-button" id="busExport" disabled>CSV</button><button type="button" class="land-button" id="busExportShapefile" aria-haspopup="dialog" disabled>Shapefile ZIP</button></div><div id="busFindingList" class="bus-list"></div><div id="busPagination" class="land-actions bus-pagination"></div><details id="busSavedNotes" hidden><summary>Saved follow-ups outside the current screening</summary><div id="busSavedNotesList"></div></details></section></div><section id="busTimeline" class="bus-timeline" aria-label="Construction projects affecting the selected route"></section><details class="bus-coverage"><summary>Sources & method</summary><div id="busNetworkMeta" class="bus-meta"></div><div id="busCoverage"></div><p class="land-note">Screening uses the full route and stop data, including stops hidden at this zoom. Distance defaults to 250 feet. Work limits take priority over corridors and approximate project points. Nearby work, crossings and access conditions require review.</p><p class="land-note">Combined windows require overlapping construction dates on the same route. Dates may be estimated. Service hours are outside this analysis.</p></details><details id="busNetworkManagement" class="bus-management" hidden><summary>Administrator: import & manage network versions</summary><div id="busImportArea"></div><div id="busVersionEditor"></div></details></div>';
@@ -23,7 +25,7 @@ async function ensureView(){if(viewMounted)return true;if(viewLoading)return vie
 
 const networkChoice=ui.control('Network version','busNetworkVersion',[]),routeChoice=ui.control('Local bus route','busRoute',[]),directionChoice=ui.control('Direction','busDirection',[['','All directions']]),patternChoice=ui.control('Pattern','busPattern',[['','All patterns']]),distanceChoice=ui.control('Screening distance','busDistance',[['30.48','100 feet'],['76.2','250 feet'],['152.4','500 feet'],['402.336','¼ mile'],['804.672','½ mile'],['1609.344','1 mile']]),scheduleChoice=ui.control('Construction timing','busSchedule',[['','All construction timing'],['under-construction','Under construction now'],['starts-next-90','Starting in the next 90 days']]),categoryChoice=ui.control('Project type','busProjectType',[['','All types']]),dateStart=ui.control('Construction range: from','busDateStart',null),dateFinish=ui.control('Construction range: through','busDateFinish',null),agencyChoice=ui.control('Responsible agency','busAgency',[['','All agencies']]),jurisdictionChoice=ui.control('Jurisdiction','busJurisdiction',[['','All four']]),statusChoice=ui.control('Coordination status (staff)','busReviewStatus',[['','All statuses'],...Object.entries(C.statuses)]),decisionChoice=ui.control('Impact review (staff)','busDecisionFilter',[['','All findings'],['potential','Potential / review needed'],['confirmed','Staff-confirmed potential impact'],['dismissed','Dismissed by staff']]);
 distanceChoice.value='76.2';dateStart.placeholder=dateFinish.placeholder='YYYY, YYYY-MM or YYYY-MM-DD';patternChoice.parentElement.hidden=true;
-const mainRoutes=L.featureGroup(),mainStops=L.featureGroup(),mainRenderer=L.canvas({pane:'transitContextPane',padding:.5}),mainSearch=$('localBusMapSearch'),mainToggle=$('layerLocalBus'),mainStopToggle=$('layerLocalBusStops');
+const mainRoutes=L.featureGroup(),mainStops=L.featureGroup(),mainRenderer=L.canvas({pane:'transitContextPane',padding:.5}),mainSearch=$('localBusMapSearch'),mainRouteChoice=$('localBusMapRoute'),mainSearchStatus=$('localBusMapSearchStatus'),mainToggle=$('layerLocalBus'),mainStopToggle=$('layerLocalBusStops');
 const mainStopRenderer=stopRenderer(map);
 let detailStopRenderer;
 function stopRenderer(targetMap){
@@ -32,6 +34,8 @@ function stopRenderer(targetMap){
   return L.svg({pane});
 }
 let networks=[],network=null,routeRows=[],baseFindings=[],visible=[],reviews=new Map(),selected=null,page=0,worker=null,localIndex=null,request=0,scanGeneration=0,networkPromise=null,screening=false,loadingSources=false,dirty=false,lastFocus=null,busMap=null,mapRoutes=null,mapStops=null,mapImpacts=null,mapProjects=null,renderer=null,pendingBundle=null,reviewReady=false,reviewError='',lastScope='',lastScanAt=0;
+let mainRouteId='',sharedBusSearch='';
+const sharedSearchOption='__shared_bus_search__';
 const pending=new Map();
 
 const networkCache=new Map(),mainRouteLayers=new Map(),mainActiveDirections=new Set(),detailLayers=new Map(),timelineRows=new Map();
@@ -65,7 +69,6 @@ function stopsForDirections(directions){
   const ids=new Set();for(const d of directions)for(const id of stopIdsByDirection.get(d.dir_id)||[])ids.add(id);
   const stops=[...ids].map(id=>stopsById.get(id)).filter(Boolean);directionStopCache.set(key,stops);if(directionStopCache.size>64)directionStopCache.delete(directionStopCache.keys().next().value);return stops;
 }
-function debounce(fn,delay=160){let timer;return(...args)=>{clearTimeout(timer);timer=setTimeout(()=>fn(...args),delay);};}
 function oncePerFrame(fn){let scheduled=false;return()=>{if(scheduled)return;scheduled=true;const schedule=typeof requestAnimationFrame==='function'?requestAnimationFrame:fn=>setTimeout(fn,0);schedule(()=>{scheduled=false;fn();});};}
 function updateTimelineSelection(){ui.select(selected,page);}
 
@@ -101,7 +104,7 @@ async function loadNetwork(force=false,preferred='',background=false){
     const catalog=await api.listLocalBusNetworks(),prior=preferred||network?.fingerprint;
     const chosen=catalog.find(n=>n.fingerprint===prior&&(preferred||!force||!network?.is_active||n.is_active))||catalog.find(n=>n.is_active)||catalog[0];
     if(background&&(dirty||screening||metadataDraft()||(!dialog.open&&!mainToggle.checked)))return false;
-    if(!chosen){network=null;routeRows=[];routeChoice.replaceChildren();baseFindings=[];lastScope='';ui.set({busy:false});renderNetworkDetails();renderManagement();paintMain();render();message(admin()?'No network imported yet. Import a ZIP under network management.':'Local bus route data is unavailable.');return false;}
+    if(!chosen){network=null;routeRows=[];routeChoice.replaceChildren();baseFindings=[];lastScope='';ui.set({busy:false});renderNetworkDetails();renderManagement();renderMainRoutePicker();paintMain();render();message(admin()?'No network imported yet. Import a ZIP under network management.':'Local bus route data is unavailable.');return false;}
     const previous=network,priorSignature=networkSignature();
     let stored=networkCache.get(chosen.fingerprint);
     if(!stored){stored=await api.getLocalBusNetwork(chosen.fingerprint);}
@@ -115,7 +118,7 @@ async function loadNetwork(force=false,preferred='',background=false){
     const catalogKey=networks.map(n=>n.fingerprint+':'+n.updated_at+':'+n.is_active).join('|');
     if(catalogKey!==networkCatalogKey){networkChoice.replaceChildren();for(const n of networks)networkChoice.add(new Option((n.is_active?'Active network':'Previous version')+' · '+n.imported_at.slice(0,10)+' · '+n.fingerprint.slice(0,8),n.fingerprint));networkCatalogKey=catalogKey;}
     networkChoice.value=network.fingerprint;
-    if(priorSignature!==signature){routeRows=C.routes(network.data,reference,network.mode_overrides);prepareDisplayIndex();populateRoutes(routeChoice.value);}
+    if(priorSignature!==signature){routeRows=C.routes(network.data,reference,network.mode_overrides);prepareDisplayIndex();populateRoutes(routeChoice.value);renderMainRoutePicker();}
     renderNetworkDetails();if(changed)renderManagement();
     await prepareIndex();
     if(priorSignature!==signature)paintMain();
@@ -142,7 +145,75 @@ function renderNetworkDetails(){
   ];
   for(const text of provenance)meta.append(N('span','bus-badge',text));
 }
-function populateRoutes(preferred){const prior=preferred||routeChoice.value,bus=routeRows.filter(r=>r.mode==='local_bus').sort((a,b)=>a.line_name.localeCompare(b.line_name,undefined,{numeric:true}));routeChoice.replaceChildren();for(const r of bus)routeChoice.add(new Option(r.line_name,r.line_id));routeChoice.value=bus.some(r=>r.line_id===prior)?prior:bus.find(r=>/^14\s/.test(r.line_name))?.line_id||bus[0]?.line_id||'';populatePatterns();}
+function localRoutes(){return routeRows.filter(route=>route.mode==='local_bus');}
+function orderedLocalRoutes(){return localRoutes().sort((a,b)=>a.line_name.localeCompare(b.line_name,undefined,{numeric:true}));}
+function populateRoutes(preferred){const prior=preferred||routeChoice.value,bus=orderedLocalRoutes();routeChoice.replaceChildren();for(const r of bus)routeChoice.add(new Option(r.line_name,r.line_id));routeChoice.value=bus.some(r=>r.line_id===prior)?prior:bus.find(r=>/^14\s/.test(r.line_name))?.line_id||bus[0]?.line_id||'';populatePatterns();}
+function mainMapRoutes(){
+ return localRoutes().filter(route=>mainRouteId?route.line_id===mainRouteId:route.line_name.toLowerCase().includes(sharedBusSearch.toLowerCase()));
+}
+const normalizeRouteNumber=value=>value.replace(/^0+(?=\d)/,'');
+function localRouteQuery(){return mainSearch.value.trim().toLowerCase().replace(/^route\s+(?=\d)/,'');}
+function matchingLocalRoutes(query){
+ const routes=orderedLocalRoutes();
+ if(!query)return routes;
+ if(/^\d+$/.test(query)){
+  const number=normalizeRouteNumber(query),matches=routes.filter(route=>normalizeRouteNumber(route.number).startsWith(number));
+  return [...matches.filter(route=>normalizeRouteNumber(route.number)===number),
+    ...matches.filter(route=>normalizeRouteNumber(route.number)!==number)];
+ }
+ return routes.filter(route=>route.line_name.toLowerCase().includes(query));
+}
+function renderMainRoutePicker(){
+ const query=localRouteQuery(),matches=matchingLocalRoutes(query);
+ mainRouteChoice.replaceChildren(new Option('All local bus routes',''));
+ if(sharedBusSearch)mainRouteChoice.add(new Option('Routes from shared view',sharedSearchOption));
+ if(mainRouteId&&!matches.some(route=>route.line_id===mainRouteId)){
+  const current=localRoutes().find(route=>route.line_id===mainRouteId);
+  mainRouteChoice.add(new Option(current?current.line_name:'Selected route unavailable',mainRouteId));
+ }
+ for(const route of matches)mainRouteChoice.add(new Option(route.line_name,route.line_id));
+ mainRouteChoice.value=mainRouteId||(sharedBusSearch?sharedSearchOption:'');
+ mainSearchStatus.textContent=!query?'':!network?'Local bus routes are unavailable.':matches.length
+  ?matches.length+' match'+(matches.length===1?'':'es')+' · choose a route to show'
+  :'No local bus routes match.';
+ mainSearchStatus.hidden=!query;
+}
+async function loadMainRoutePicker(){
+ if(network)return;
+ await loadNetwork();
+ renderMainRoutePicker();
+}
+mainSearch.addEventListener('focus',()=>void loadMainRoutePicker());
+mainRouteChoice.addEventListener('focus',()=>void loadMainRoutePicker());
+mainSearch.addEventListener('input',()=>{
+ if(network)renderMainRoutePicker();
+ else void loadMainRoutePicker();
+});
+mainSearch.addEventListener('keydown',event=>{
+ if(event.key!=='Enter'||event.isComposing)return;
+ const query=localRouteQuery();
+ if(!query)return;
+ event.preventDefault();
+ const matches=matchingLocalRoutes(query);
+ const exact=matches.filter(route=>route.line_name.toLowerCase()===query
+  ||(/^\d+$/.test(query)&&normalizeRouteNumber(route.number)===normalizeRouteNumber(query)));
+ const route=exact.length===1?exact[0]:matches.length===1?matches[0]:null;
+ if(route){
+  mainRouteChoice.value=route.line_id;
+  mainRouteChoice.dispatchEvent(new Event('change',{bubbles:true}));
+ }else if(matches.length)mainRouteChoice.focus();
+});
+mainRouteChoice.addEventListener('change',()=>{
+ if(mainRouteChoice.value===sharedSearchOption)return;
+ mainRouteId=mainRouteChoice.value;
+ sharedBusSearch='';
+ mainSearch.value='';
+ renderMainRoutePicker();
+ mainToggle.checked=true;
+ paintMain();
+ updateMapLayersCount();
+ if(!network)void loadNetwork().then(paintMain);
+});
 const patternOption=pattern=>'pattern:'+(pattern??'');
 function populatePatterns(){
   const dir=directionChoice.value,pattern=patternChoice.value;
@@ -170,7 +241,7 @@ function paintMain(){window.TracksideMapLegend?.refresh();
   if(signature!==mainGeometryKey){mainRoutes.clearLayers();mainRouteLayers.clear();mainActiveDirections.clear();mainGeometryKey=signature;mainStopsKey='';}
   if(!network||!mainToggle.checked){map.removeLayer(mainRoutes);mainStops.clearLayers();mainStopMarkers.clear();mainStopsKey='';map.removeLayer(mainStops);return;}
   if(!map.hasLayer(mainRoutes))mainRoutes.addTo(map);
-  const q=mainSearch.value.trim().toLowerCase(),routes=routeRows.filter(r=>r.mode==='local_bus'&&r.line_name.toLowerCase().includes(q)),lookup=new Map(routes.map(r=>[r.line_id,r]));
+  const lookup=new Map(mainMapRoutes().map(route=>[route.line_id,route]));
   const directions=network.data.directions.filter(d=>lookup.has(d.line_id)),wanted=new Set(directions.map(d=>d.dir_id));
   for(const id of mainActiveDirections)if(!wanted.has(id)){mainRoutes.removeLayer(mainRouteLayers.get(id));mainActiveDirections.delete(id);}
   for(const d of directions){
@@ -236,7 +307,7 @@ function updateStopMarkers(layer,markers,stops,bounds,appearance){
 }
 function paintMainStops(){
   if(!network||!mainToggle.checked||!mainStopToggle.checked||map.getZoom()<14){if(mainStopsKey!=='hidden'){mainStops.clearLayers();mainStopMarkers.clear();map.removeLayer(mainStops);mainStopsKey='hidden';}$('localBusStopHelp').textContent='Zoom in to see stops.';return;}
-  const q=mainSearch.value.trim().toLowerCase(),ids=new Set(routeRows.filter(r=>r.mode==='local_bus'&&r.line_name.toLowerCase().includes(q)).map(r=>r.line_id)),directions=network.data.directions.filter(d=>ids.has(d.line_id)),bounds=map.getBounds().pad(.1);
+  const ids=new Set(mainMapRoutes().map(route=>route.line_id)),directions=network.data.directions.filter(d=>ids.has(d.line_id)),bounds=map.getBounds().pad(.1);
   const key=networkSignature()+'|'+directions.map(d=>d.dir_id).join(',')+'|'+map.getZoom()+'|'+boundsKey(bounds);
   if(key===mainStopsKey)return;mainStopsKey=key;
   if(!map.hasLayer(mainStops))mainStops.addTo(map);
@@ -440,7 +511,7 @@ statusChoice.parentElement.hidden=decisionChoice.parentElement.hidden=!admin();s
 networkChoice.addEventListener('change',async()=>{if(!canLeave()){networkChoice.value=network.fingerprint;return;}dirty=false;if(!await loadNetwork(false,networkChoice.value)){if(network)networkChoice.value=network.fingerprint;return;}await scan();fitRoute();});routeChoice.addEventListener('change',async()=>{if(!canLeave()){routeChoice.value=lastScope;return;}dirty=false;selected=null;directionChoice.value=patternChoice.value='';populatePatterns();await scan();fitRoute();});distanceChoice.dataset.previous=distanceChoice.value;distanceChoice.addEventListener('change',()=>{if(!canLeave()){distanceChoice.value=distanceChoice.dataset.previous;return;}distanceChoice.dataset.previous=distanceChoice.value;dirty=false;scan();});
 for(const input of [directionChoice,patternChoice,categoryChoice,agencyChoice,jurisdictionChoice,statusChoice,decisionChoice,scheduleChoice,dateStart,dateFinish]){input.addEventListener('focus',()=>input.dataset.previous=input.value);input.addEventListener('change',()=>{if(!canLeave()){input.value=input.dataset.previous||'';return;}dirty=false;page=0;if(input===directionChoice)populatePatterns();render();input.dataset.previous=input.value;});}
 const priorLayerCount=updateMapLayersCount;updateMapLayersCount=function(){priorLayerCount();const badge=$('mapLayersCount'),button=$('mapLayersButton');if(badge&&button){const count=Number(badge.textContent)+(mainToggle.checked?1:0)+(mainToggle.checked&&mainStopToggle.checked?1:0);badge.textContent=String(count);button.setAttribute('aria-label','Map layers, '+count+' visible');}};
-mainToggle.addEventListener('change',async()=>{if(mainToggle.checked)await loadNetwork();paintMain();updateMapLayersCount();});mainSearch.addEventListener('input',debounce(paintMain));mainStopToggle.addEventListener('change',()=>{updateMapLayersCount();if(mainStopToggle.checked&&!mainToggle.checked){mainToggle.checked=true;updateMapLayersCount();loadNetwork().then(paintMain);}else paintMainStops();});map.on('moveend zoomend',oncePerFrame(paintMainStops));
+mainToggle.addEventListener('change',async()=>{if(mainToggle.checked)await loadNetwork();paintMain();updateMapLayersCount();});mainStopToggle.addEventListener('change',()=>{updateMapLayersCount();if(mainStopToggle.checked&&!mainToggle.checked){mainToggle.checked=true;updateMapLayersCount();loadNetwork().then(paintMain);}else paintMainStops();});map.on('moveend zoomend',oncePerFrame(paintMainStops));
 window.addEventListener('trackside:infrastructure-loaded',()=>{if(dialog.open&&!loadingSources&&!dirty&&network)scan(false);});function metadataDraft(){return admin()&&network&&(($('busNetworkEffectiveDate')?.value||'')!==(network.effective_date||'')||($('busNetworkVerification')?.value||'unverified')!==network.verification_status||($('busNetworkVerificationNote')?.value||'')!==(network.verification_note||'')||$('busModeEvidence')?.value||$('busModeSource')?.value);}
 window.addEventListener('focus',async()=>{
   if((!dialog.open&&!mainToggle.checked)||dirty||screening||metadataDraft()||Date.now()-networkCheckedAt<FOCUS_CHECK_INTERVAL)return;
@@ -449,7 +520,19 @@ window.addEventListener('focus',async()=>{
   if(dialog.open&&!dirty&&!screening&&!metadataDraft()&&(old!==networkSignature()||Date.now()-lastScanAt>=SCREEN_REUSE_INTERVAL))await scan(false);
 });
 const priorAdmin=updateAdminUi;updateAdminUi=function(...args){const value=priorAdmin(...args);ui.set({staff:!!admin()});adminEntry.hidden=!admin();$('busNetworkManagement').hidden=!admin();if(!admin()){reviews.clear();reviewReady=false;dirty=false;statusChoice.value=decisionChoice.value='';renderDetail();renderSaved();}renderManagement();if(dialog.open){if(admin())loadReviews().then(render);else render();}return value;};
-async function applyMapView(view){mainSearch.value=view.search||'';mainToggle.checked=!!view.enabled||!!view.stops;mainStopToggle.checked=!!view.stops;if(mainToggle.checked&&!await loadNetwork())throw Error('Local-bus routes could not load.');paintMain();paintMainStops();updateMapLayersCount();}
+async function applyMapView(view){
+ mainRouteId=view.routeId||'';
+ sharedBusSearch=mainRouteId?'':(view.search||'').trim();
+ mainSearch.value='';
+ mainToggle.checked=!!view.enabled||!!view.stops;
+ mainStopToggle.checked=!!view.stops;
+ const loaded=!mainToggle.checked||await loadNetwork();
+ renderMainRoutePicker();
+ paintMain();
+ updateMapLayersCount();
+ if(!loaded)throw Error('Local-bus routes could not load.');
+ if(mainToggle.checked&&mainRouteId&&!mainMapRoutes().length)throw Error('The selected local bus route is unavailable.');
+}
 const demo=new URL(location.href).searchParams.get('demo');
 if(demo==='route-78')Promise.resolve(window.tracksideAppReady).then(()=>{
  if(!document.querySelector('dialog[open],.modal.open')){
@@ -457,5 +540,5 @@ if(demo==='route-78')Promise.resolve(window.tracksideAppReady).then(()=>{
   return open(false,'33453c0b-48fb-417e-b08e-c92e4da5280f','','','atl-capital:4091');
  }
 });
-window.TracksideLocalBus={get legendState(){const q=mainSearch.value.trim().toLowerCase(),routes=routeRows.filter(r=>r.mode==="local_bus"&&r.line_name.toLowerCase().includes(q)).map(r=>({line_name:r.line_name,line_color:r.line_color}));return {main:{enabled:mainToggle.checked,loaded:!!network,verified:network?.verification_status==="confirmed",routes,stops:mainStopToggle.checked,zoom:map.getZoom()},detail:{loaded:!!network,verified:network?.verification_status==="confirmed",route:selectedRoute()?{line_name:selectedRoute().line_name,line_color:selectedRoute().line_color}:null,potential:visible.length>0,stops:!!busMap&&$("busShowStops").checked&&busMap.getZoom()>=14}};},open,applyMapView,refresh:()=>scan(true),get network(){return network;},get findings(){return baseFindings;},get visibleFindings(){return visible;},get exportFindings(){return visible.map(f=>({...f,stop_ids:[...new Set(scopedAlignments(f).flatMap(a=>a.stops.map(s=>s.stop_id)))]}));},get mainExport(){return {directionIds:new Set(map.hasLayer(mainRoutes)?mainActiveDirections:[]),stopIds:new Set(map.hasLayer(mainStops)?mainStopMarkers.keys():[])};}};
+window.TracksideLocalBus={get legendState(){const routes=mainMapRoutes().map(r=>({line_name:r.line_name,line_color:r.line_color}));return {main:{enabled:mainToggle.checked,loaded:!!network,verified:network?.verification_status==="confirmed",routes,stops:mainStopToggle.checked,zoom:map.getZoom()},detail:{loaded:!!network,verified:network?.verification_status==="confirmed",route:selectedRoute()?{line_name:selectedRoute().line_name,line_color:selectedRoute().line_color}:null,potential:visible.length>0,stops:!!busMap&&$("busShowStops").checked&&busMap.getZoom()>=14}};},open,applyMapView,refresh:()=>scan(true),get network(){return network;},get mapSelection(){return {routeId:mainRouteId,search:sharedBusSearch};},get findings(){return baseFindings;},get visibleFindings(){return visible;},get exportFindings(){return visible.map(f=>({...f,stop_ids:[...new Set(scopedAlignments(f).flatMap(a=>a.stops.map(s=>s.stop_id)))]}));},get mainExport(){return {directionIds:new Set(map.hasLayer(mainRoutes)?mainActiveDirections:[]),stopIds:new Set(map.hasLayer(mainStops)?mainStopMarkers.keys():[])};}};
 })();

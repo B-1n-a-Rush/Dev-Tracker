@@ -6,6 +6,23 @@ const coord = require(runtimeFile('trackside-coordination-core.js'));
 const here = require(runtimeFile('trackside-here-core.js'));
 const view = require(runtimeFile('trackside-map-view-core.js'));
 
+test('Shared project statuses preserve multiple choices and older single-stage links',()=>{
+  const state={v:1,map:[33.76,-84.39,12]};
+  const restore=status=>view.decode(view.encode({...state,filters:{status}})).filters.status;
+  assert.equal(restore(undefined),'all');
+  assert.equal(restore('Complete'),'Complete');
+  assert.equal(restore('Construction,Planning'),'Planning,Construction');
+  assert.throws(()=>restore('Planning,Unknown'),/unsupported option/);
+});
+
+test('Shared map links preserve multiple development types and earlier single-type selections',()=>{
+  const state={v:1,map:[33.76,-84.39,12]};
+  const restore=type=>view.readUrl(view.buildUrl('https://example.test/tracker/',{...state,filters:{type}})).filters.type;
+  assert.equal(restore(undefined),'all');
+  assert.equal(restore('Retail'),'Retail');
+  assert.equal(restore('Residential,Mixed-use'),'Residential,Mixed-use');
+});
+
 test('Shared route comparisons preserve the choice and legacy overlap links',()=>{
   const base={v:1,map:[33.76,-84.39,12]};
   const corridor={kind:'rapid',route:{name:'Northside Drive BRT'}};
@@ -26,6 +43,14 @@ test('Shared route comparisons preserve the choice and legacy overlap links',()=
   assert.throws(()=>restore({...twoLocal,secondLocalBusRoute:'51'}),/two distinct/);
   assert.throws(()=>restore({...twoLocal,corridor}),/two distinct/);
   assert.throws(()=>restore({secondLocalBusRoute:'78'}),/two distinct/);
+});
+
+test('Shared bus layers retain an exact route ID and still read earlier search links',()=>{
+  const base={v:1,map:[33.76,-84.39,12],layers:{bus:true}};
+  const restore=bus=>view.decode(view.encode({...base,bus})).bus;
+  assert.deepEqual(restore({routeId:'r1',search:'1'}),{routeId:'r1',search:'',network:''});
+  assert.deepEqual(restore({search:'1'}),{search:'1',network:''});
+  assert.throws(()=>restore({routeId:'x'.repeat(161)}),/too long/);
 });
 
 test('Station focus shares independently of the strict station filter',()=>{

@@ -17,15 +17,30 @@ card.hidden=true;
 card.setAttribute('aria-label','City view');
 const heading=create('div','','city-view-heading');
 const optionsButton=create('button','City options','land-button');
-const optionsPanel=create('div','','city-view-options');
+const optionsDialog=create('dialog','','area-view-dialog city-view-options');
+const optionsPanel=create('div','','area-brief-page');
+const optionsHeading=create('div','','area-view-head');
+const optionsTitle=create('h2','City options');
+const optionsClose=create('button','Close','land-button');
+const optionsReport=create('p','','land-message');
+optionsTitle.id='cityViewOptionsTitle';
+optionsClose.type='button';
+optionsClose.autofocus=true;
+optionsClose.addEventListener('click',()=>optionsDialog.close());
+optionsHeading.append(optionsTitle,optionsClose);
+optionsReport.setAttribute('role','status');
+optionsDialog.id='cityViewOptions';
+optionsDialog.setAttribute('aria-labelledby',optionsTitle.id);
+optionsDialog.append(optionsHeading,optionsPanel);
 optionsButton.type='button';
-optionsButton.setAttribute('aria-expanded','false');
-optionsButton.setAttribute('aria-controls','cityViewOptions');
-optionsPanel.id='cityViewOptions';
-optionsPanel.hidden=true;
-optionsButton.addEventListener('click',()=>{
- optionsPanel.hidden=!optionsPanel.hidden;
- optionsButton.setAttribute('aria-expanded',String(!optionsPanel.hidden));
+optionsButton.setAttribute('aria-haspopup','dialog');
+optionsButton.setAttribute('aria-controls',optionsDialog.id);
+optionsButton.addEventListener('click',()=>optionsDialog.showModal());
+optionsDialog.addEventListener('click',event=>{
+ if(event.target===optionsDialog)optionsDialog.close();
+});
+optionsDialog.addEventListener('close',()=>{
+ if(!card.hidden)optionsButton.focus({preventScroll:true});
 });
 heading.append(title,optionsButton);
 const report=create('p','','land-message');
@@ -42,8 +57,8 @@ caption.setAttribute('data-overview-subtitle','');
 const layers=create('fieldset','','city-view-layers'),legend=create('legend','Layers in this view');
 layers.append(legend);
 report.setAttribute('role','status');
-card.append(heading,caption,report,optionsPanel);
-optionsPanel.append(layers);
+card.append(heading,caption,report,optionsDialog);
+optionsPanel.append(layers,optionsReport);
 const contextToggle=installProjectContextToggle(layers,checked=>{
  if(!scope)return;
  scope.showContext=checked;
@@ -97,9 +112,9 @@ function refreshLayerControls(){
 window.addEventListener('trackside:city-layers-updated',refreshLayerControls);
 button('brief','Open brief',()=>void run('Preparing the city brief…',brief));
 button('share','Share city view',()=>window.TracksideMapView?.open());
-button('fit-city','Fit city view',fit);
-button('stops-csv','SR2T stops CSV',()=>void run('Preparing SR2T stop data…',current=>exportStops(current,'csv')));
-button('stops-shapefile','SR2T stops shapefile',()=>void run('Preparing SR2T stop data…',current=>exportStops(current,'shp')));
+button('fit-city','Fit city view',()=>{fit();optionsDialog.close();});
+button('stops-csv','SR2T stops CSV',()=>void run('Preparing SR2T stop data…',current=>exportStops(current,'csv'),optionsReport));
+button('stops-shapefile','SR2T stops shapefile',()=>void run('Preparing SR2T stop data…',current=>exportStops(current,'shp'),optionsReport));
 const additionalActions=create('div','','overview-actions');
 additionalActions.append(card.querySelector('.overview-actions-secondary'));
 optionsPanel.prepend(caption,additionalActions);
@@ -151,6 +166,7 @@ function refreshOverview(){
  overviewCity.value=scope?.key||'';
  openCity.disabled=!overviewCity.value;
  card.hidden=!scope;
+ if(!scope&&optionsDialog.open)optionsDialog.close();
  title.textContent=scope?.label||'City view';
  contextToggle.checked=!!scope?.showContext;
  caption.textContent=scope?.regions.length
@@ -165,6 +181,7 @@ function refresh(redraw){
  }else map.removeLayer(highlight);
  refreshOverview();
  report.textContent='';
+ optionsReport.textContent='';
  if(redraw)render();
  window.TracksideLand?.refreshCityView();
  window.TracksideSR2T?.refreshCityView();
@@ -234,15 +251,15 @@ async function select(value,{fitMap=true,showContext=false}={}){
   throw error;
  }
 }
-async function run(message,work){
+async function run(message,work,status=report){
  if(!scope||busy)return;
  const current=scope;
  const controls=card.querySelectorAll('.overview-action');
  busy=true;
  for(const control of controls)control.disabled=true;
- report.textContent=message;
- try{await work(current);if(current===scope)report.textContent='';}
- catch(error){if(current===scope)report.textContent=error.message;}
+ status.textContent=message;
+ try{await work(current);if(current===scope)status.textContent='';}
+ catch(error){if(current===scope)status.textContent=error.message;}
  finally{busy=false;for(const control of controls)control.disabled=false;}
 }
 function requireCurrent(current){

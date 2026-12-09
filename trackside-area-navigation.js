@@ -7,7 +7,7 @@ const detail=document.querySelector('aside.detail'),results=$('projectSidebar'),
 if(!detail||!results||!backButton)return;
 const shell=detail.closest('.shell'),list=$('projectList');
 const filterIds=['search','status','station','corridorFilter','stationRadiusFilter','projectTypeFilter',
- 'residentialUnitsFilter','verifiedDateFilter','countyFilter','recentNewsFilter','studyBufferMiles','projectListSort'];
+ 'residentialUnitsFilter','verifiedDateFilter','countyFilter','recentNewsFilter','studyBufferMiles'];
 const readControls=()=>Object.fromEntries(filterIds.map(id=>[id,$(id)?.value??'']));
 const drawerOpen=()=>shell.classList.contains('detail-open');
 const shown=panel=>!!panel?.getClientRects().length;
@@ -54,15 +54,19 @@ function currentArea(){
  return null;
 }
 
-function capture(area,id){
- const {lat,lng}=map.getCenter(),city=window.TracksideCityView,bus=window.TracksideBusProjectFilter;
- return {...area,id,center:[lat,lng],zoom:map.getZoom(),detailScroll:detail.scrollTop,listScroll:list.scrollTop,
-  resultScroll:results.scrollTop,listMode:shell.classList.contains('list-mode'),
-  sections:[...area.panel.querySelectorAll('details[data-reach-relation][open]')].map(item=>item.dataset.reachRelation),
-  controls:readControls(),stationFocus:focusedStationName,recent:recentlyUpdatedOnly,dri:driOnlyFilter.checked,
+function captureFilters(){
+ const city=window.TracksideCityView,bus=window.TracksideBusProjectFilter,reach=window.TracksideReach;
+ return {controls:readControls(),reach:reach?.selected,reachContext:reach?.showContext,stationFocus:focusedStationName,recent:recentlyUpdatedOnly,dri:driOnlyFilter.checked,
   study:structuredClone(studyAreaGeometry),studyContext:showStudyContext,
   city:city?.value||'all',cityContext:!!city?.showContext,
   primaryBus:bus?.route?.id,secondBus:bus?.secondRoute?.id,routeMode:routeMatchMode,routeContext:showRouteContext};
+}
+function capture(area,id){
+ const {lat,lng}=map.getCenter(),filters=captureFilters();
+ return {...filters,...area,id,center:[lat,lng],zoom:map.getZoom(),detailScroll:detail.scrollTop,listScroll:list.scrollTop,
+  resultScroll:results.scrollTop,listMode:shell.classList.contains('list-mode'),
+  sections:[...area.panel.querySelectorAll('details[data-reach-relation][open]')].map(item=>item.dataset.reachRelation),
+  controls:{...filters.controls,projectListSort:$('projectListSort').value}};
 }
 
 function backLabel(){
@@ -166,5 +170,16 @@ function back(){
  return true;
 }
 
-window.TracksideAreaNavigation={back,backLabel};
+async function undoFilters(state,restoreArea){
+ const before=captureFilters();
+ const geographyChanged=['station','corridorFilter'].some(id=>before.controls[id]!==state.controls[id])
+  ||before.primaryBus!==state.primaryBus||before.stationFocus!==state.stationFocus;
+ await restoreFilters(state,()=>true);
+ if(geographyChanged){
+  if(restoreArea)restoreArea();
+  else if(['stationDetail','corridorDetail','busRouteDetail'].some(profileVisible))clearDetailPanel();
+ }
+ render();
+}
+window.TracksideAreaNavigation={back,backLabel,captureFilters,undoFilters,currentArea};
 })();

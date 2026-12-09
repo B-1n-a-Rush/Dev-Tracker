@@ -123,7 +123,7 @@
   const distanceCache=new Map();let routeGeometrySignature='';
   const layerSection=node('section','map-layer-section');
   layerSection.innerHTML='<div class="map-layer-section-title">Infrastructure</div><label class="map-layer-option"><span class="map-layer-copy"><strong>Public infrastructure projects</strong><small id="infrastructureLayerHelp">Four-jurisdiction coverage · roads, paths, sidewalks and utilities</small></span><input id="layerInfrastructure" type="checkbox" /></label><button type="button" class="land-button land-wide" id="browseInfrastructure">Browse & coordinate</button>';
-  $('mapLayersPanel').querySelector('.map-layers-head').after(layerSection);
+  $('mapLayersPanel').append(layerSection);
   const layerInput=$('layerInfrastructure'),layerHelp=$('infrastructureLayerHelp');
   let infrastructureShownForTool=false;
   function setInfrastructureVisible(visible,{temporary=false}={}){

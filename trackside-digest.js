@@ -9,17 +9,20 @@ dialog.innerHTML='<div class="digest-head"><div><h2 id="digestTitle">Your change
 document.body.append(dialog);
 let watches=[],watchUpdates=[],allUpdates=[],storageError='',selection='',busy=false,generation=0,lastFocus=null,formDirty=false,routeCatalog=[],busNetwork=null,busOptions=[],formSeed=null,filter='all',page=1,followingTab='updates',followingPanels={},savedSyncPromise=null,savedSyncAgain=false;
 const results=new Map(),routeMap=new Map(),recordMap=new Map();
+let outlineWatchId=null;
 const launch=B('Change digest',()=>open());launch.id='digestOpen';launch.classList.add('digest-launch');const badge=N('span','digest-badge');badge.hidden=true;launch.append(badge);
 function context(id,text,target,quick=false){
  const button=B(text,()=>{try{open(target(),{quick});}catch(e){say(e.message,true);}});
  button.classList.add('digest-context-button');
  const host=$(id);
- if(quick&&host){
+ if(!host)return button;
+ const actions=window.TracksideOverviewActions.add(host,'follow',button);
+ if(quick){
   const description=N('p','overview-actions-note','See new and changed development projects nearby in Following.');
   description.id=id+'FollowHelp';
   button.setAttribute('aria-describedby',description.id);
-  window.TracksideOverviewActions.add(host,'follow',button).append(description);
- }else host?.append(button);
+  actions.append(description);
+ }
  return button;
 }
 context('stationDetail','Follow this area',()=>{const s=selectedStation();if(!s)throw Error('Select a station first.');return{type:'station',projectsOnly:true,name:s[0]+' Station',geometry:{type:'Point',coordinates:[s[2],s[1]]},radius:stationBufferRadiusMeters};},true);
@@ -28,8 +31,8 @@ context('studyAreaDetail','Watch this study area',()=>{if(!studyAreaGeometry)thr
 const busWatch=B('Watch this bus route',()=>{const line=$('busRoute')?.value;if(!line)return;const close=$('closeLocalBusWorkspace');close?.click();if($('localBusWorkspace')?.open)return;open({type:'bus',key:'bus:'+line,name:window.TracksideLocalBus?.network?.data.routes.find(r=>r.line_id===line)?.line_name,radius:804.672});});$('busFit')?.after(busWatch);
 function savedIds(){return (typeof projects!=='undefined'?projects:[]).filter(p=>p.saved).map(p=>p.id);}
 function say(text,error=false){$('digestMessage').textContent=text;$('digestMessage').dataset.error=String(error);}
-function read(){try{watches=C.read(localStorage);storageError='';}catch(e){storageError=e.message;watches=[];}}
-function commit(next){const saved=C.write(localStorage,next);watches=saved;storageError='';window.dispatchEvent(new Event('trackside:watches-updated'));}
+function read(){try{watches=C.read(localStorage);storageError='';}catch(e){storageError=e.message;watches=[];return;}clearRemovedWatchOutline();}
+function commit(next){const saved=C.write(localStorage,next);watches=saved;storageError='';clearRemovedWatchOutline();window.dispatchEvent(new Event('trackside:watches-updated'));}
 function mayLeave(){return !formDirty||confirm('Discard the unsaved watch settings?');}
 function hideForm(){formDirty=false;formSeed=null;$('digestFormHost').hidden=true;$('digestFormHost').replaceChildren();}
 function close(){if(!mayLeave())return;generation++;busy=false;hideForm();dialog.close();lastFocus?.focus?.();}
@@ -268,6 +271,29 @@ function removeWatch(w){if(w.id===C.savedWatchId){selectFollowingTab('saved');re
 function openRecord(r,w){if(r.type==='reach'){close();window.TracksideReach?.open(r.id);}else if(r.type==='news'){close();window.TracksideWorkspacePreview?.activate('explore');setPage('explore');show(r.values.projectId);}else if(r.type==='project'){close();window.TracksideWorkspacePreview?.activate('explore');setPage('explore');show(r.id);}else if(r.type==='sr2t'){close();window.TracksideSR2T?.open(false,r.id);}else if(r.type==='schedule')openCoordination({...w,scope:{type:'route',key:'rapid:'+r.id,radius:804.672}});else{const row=A.infrastructureRows.find(x=>x.id===r.id);if(!row)return say('Refresh infrastructure sources to reopen this record.',true);close();A.focusInfrastructure(row);}}
 function openCoordination(w){const r=routeMap.get(w.scope.key);if(r?.kind==='bus'){close();window.TracksideLocalBus.open(false,w.scope.key.slice(4));}else if(r){close();window.TracksideCoordination.open(r);}else say('Choose a watched transit route to open its coordination timeline. The source records remain available in this digest.');}
 const highlight=L.featureGroup();
+function clearWatchedAreaOutline(){
+ outlineWatchId=null;
+ highlight.clearLayers();
+}
+function clearRemovedWatchOutline(){
+ if(outlineWatchId&&!watches.some(watch=>watch.id===outlineWatchId))clearWatchedAreaOutline();
+}
+const clearArea=B('Clear outline',()=>{
+ const hadFocus=document.activeElement===clearArea;
+ clearWatchedAreaOutline();
+ if(hadFocus)map.getContainer().focus({preventScroll:true});
+});
+clearArea.id='digestClearOutline';
+clearArea.title='Clear watched-area outline';
+clearArea.hidden=true;
+const outlineControl=L.control({position:'topleft'});
+outlineControl.onAdd=()=>{
+ L.DomEvent.disableClickPropagation(clearArea);
+ L.DomEvent.disableScrollPropagation(clearArea);
+ return clearArea;
+};
+outlineControl.addTo(map);
+highlight.on('layeradd layerremove',()=>{clearArea.hidden=highlight.getLayers().length===0;});
 function restoreExploreArea(scope){
  if(scope.type==='station'){
   const [lng,lat]=scope.geometry.coordinates;
@@ -285,8 +311,28 @@ function restoreExploreArea(scope){
  }
  return false;
 }
-function showArea(w){if(w.scope.type==='reach'){close();window.TracksideReach?.open(w.scope.key);return;}if(w.scope.projectsOnly&&(w.scope.type==='station'||routeMap.has(w.scope.key))){close();window.TracksideWorkspacePreview?.activate('explore');setPage('explore');highlight.clearLayers();if(restoreExploreArea(w.scope))return;}const geometry=['route','bus'].includes(w.scope.type)?routeMap.get(w.scope.key)?.geometry:w.scope.geometry;if(!geometry)return say('Check for updates to load the current route geometry.',true);highlight.clearLayers();if(!map.hasLayer(highlight))highlight.addTo(map);const layer=geometry.type==='Point'?L.circle([geometry.coordinates[1],geometry.coordinates[0]],{radius:w.scope.radius,color:'#174a83',weight:3,fillOpacity:.08}):L.geoJSON(geometry,{style:{color:'#174a83',weight:5,fillOpacity:.08}});layer.addTo(highlight);if(dialog.open)close();setPage('explore');map.fitBounds(layer.getBounds(),{padding:[35,35],maxZoom:15});}
-const clearArea=B('Clear watched-area outline',()=>highlight.clearLayers());clearArea.id='digestClearOutline';$('mapLayersPanel')?.append(clearArea);
+function showArea(w){
+ if(w.scope.type==='reach'){close();window.TracksideReach?.open(w.scope.key);return;}
+ if(w.scope.projectsOnly&&(w.scope.type==='station'||routeMap.has(w.scope.key))){
+  close();
+  window.TracksideWorkspacePreview?.activate('explore');
+  setPage('explore');
+  clearWatchedAreaOutline();
+  if(restoreExploreArea(w.scope))return;
+ }
+ const geometry=['route','bus'].includes(w.scope.type)?routeMap.get(w.scope.key)?.geometry:w.scope.geometry;
+ if(!geometry)return say('Check for updates to load the current route geometry.',true);
+ clearWatchedAreaOutline();
+ if(!map.hasLayer(highlight))highlight.addTo(map);
+ const layer=geometry.type==='Point'
+  ?L.circle([geometry.coordinates[1],geometry.coordinates[0]],{radius:w.scope.radius,color:'#174a83',weight:3,fillOpacity:.08})
+  :L.geoJSON(geometry,{style:{color:'#174a83',weight:5,fillOpacity:.08}});
+ outlineWatchId=w.id;
+ layer.addTo(highlight);
+ if(dialog.open)close();
+ setPage('explore');
+ map.fitBounds(layer.getBounds(),{padding:[35,35],maxZoom:15});
+}
 async function form(seed={}){
  if(storageError||busy)return;if(!mayLeave())return;hideForm();selectFollowingTab('manage',true);formSeed=structuredClone(seed);const host=$('digestFormHost');host.hidden=false;const el=N('form','digest-form');el.id='digestWatchForm';el.append(N('h3','',seed.editWatchId?'Adjust watch':'Add a watch'),P('The first successful check establishes a baseline. Only later net changes are flagged.'));
  const grid=N('div','digest-form-grid'),name=N('input'),type=N('select'),target=N('select'),radius=N('select'),includeBoundary=N('input');includeBoundary.type='checkbox';includeBoundary.checked=seed.includeBoundary===true;name.id='digestWatchName';name.maxLength=100;name.required=true;name.value=seed.name||'';type.id='digestWatchType';target.id='digestWatchTarget';radius.id='digestWatchRadius';for(const[v,t]of [['station','Station'],['route','High-capacity / rail route'],['bus','Local bus route'],['reach','MARTA Reach zone'],['projects','Selected / saved projects'],['area','Current drawn study area']])type.add(new Option(t,v));type.value=seed.type||'station';for(const[v,t]of [['402.336','¼ mile'],['804.672','½ mile'],['1609.344','1 mile']])radius.add(new Option(t,v));radius.value=String(seed.radius??804.672);if(!radius.value&&seed.radius!==undefined){radius.add(new Option((seed.radius/1609.344).toFixed(2)+' miles',String(seed.radius)));radius.value=String(seed.radius);}
