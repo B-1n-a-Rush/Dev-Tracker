@@ -244,6 +244,7 @@ const TracksideDiscoveryReview = (() => {
 
   function openReviewMap(section) {
     if (!activeAdmin()) return;
+    window.TracksideInfrastructureReview?.closeMap();
     origin = section;
     markerFilter.value = 'all';
     closeAuthModal();
@@ -271,7 +272,7 @@ const TracksideDiscoveryReview = (() => {
     if (submissionReview) closeProjectModal();
   }).observe(get('adminButton'), {attributeFilter: ['class']});
 
-  return { automated, seed, point, openQueue, showDraftMap, stopDraftMap, showNearbyProjects,
+  return { automated, seed, point, openQueue, showDraftMap, stopDraftMap, stopReviewMap, showNearbyProjects,
     get privateMapOpen() { return reviewOpen || !draftBar.hidden || Boolean(submissionReview); }
   };
 })();

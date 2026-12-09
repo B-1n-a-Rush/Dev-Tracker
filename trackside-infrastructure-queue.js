@@ -24,174 +24,492 @@
   function values(value) {
     return Array.isArray(value) && value.length ? value.map(item => item == null ? 'Unpublished' : item).join(' / ') : '—';
   }
-  function sourceLink(value) {
+  function safeSourceUrl(value) {
     try {
       const url = new URL(value);
-      if (url.protocol !== 'https:') return null;
-      const link = node('a','land-link','Open source ↗');
-      link.href = url.href;
-      link.target = '_blank';
-      link.rel = 'noopener noreferrer';
-      return link;
+      return url.protocol === 'https:' && !url.username && !url.password ? url.href : null;
     } catch { return null; }
   }
 
-  function mount(host) {
+  function sourceLink(value, label = 'Open source ↗') {
+    const href = safeSourceUrl(value);
+    if (!href) return null;
+    const link = node('a','land-link',label);
+    link.href = href;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    return link;
+  }
+
+
+  function sourceConfidence(row) {
+    // A review score measures the evidence for using the incoming value.
+    // It is separate from the certainty an agency assigns to its dates.
+    if (row.kind === 'discrepancy') return {score:35, detail:'The sources differ. Confirm the phase or dates with the agency before using either value.'};
+    if (['missing','reverted'].includes(row.kind)) return {score:25, detail:'The source record disappeared or a prior change reversed. Its current status needs confirmation.'};
+    if (row.comparisons?.some(item => item.after?.some(value => value != null && value !== ''))) {
+      return {score:65, detail:'One source publishes an incoming value. Verify it against the current project record.'};
+    }
+    return {score:null, detail:'There is too little evidence to score this finding.'};
+  }
+
+  function atlantaGisLink(row) {
+    const match = /^atl-capital:([a-z0-9-]+)$/i.exec(row.infrastructure_id || '');
+    const source = window.TracksideLand?.infrastructureSources?.find(item => item.id === 'atl-capital');
+    if (!match || !source || row.source_name !== 'Atlanta DOT project pages') return null;
+    const query = new URL(source.url + '/query');
+    query.search = new URLSearchParams({
+      where: "PROJECT_NUMBER = '" + match[1] + "'",
+      outFields: 'PROJECT_NUMBER,FUNDING_PROJECT_NAME,RATL_STATUS,CONSTRUCTION_START_DATE,CONSTRUCTION_COMPLETION_DATE,LAST_UPDATE',
+      returnGeometry: 'false',
+      f: 'pjson'
+    });
+    return sourceLink(query.href, 'Open Atlanta DOT GIS record ↗');
+  }
+
+
+  function fieldLabel(text, input) {
+    const label = node('label', 'land-field', text);
+    label.append(input);
+    return label;
+  }
+
+  function mount(host, openMap) {
+    const api = window.tracksideSupabase;
+    const dates = window.TracksideInfrastructureDates;
+    const landCore = window.TracksideLandCore;
+    const drafts = new Map();
     let active = true;
     let rows = [];
     let limit = pageSize;
-    let lastLoad = 0;
+    let currentId;
+    let loaded = false;
     let loading = false;
-    let saving = 0;
-    const api = window.tracksideSupabase;
-    const header = node('header','data-health-head infra-review-head');
+    let saving = false;
+    let loadError = '';
+    let notice = '';
+
+    const header = node('header','proposal-heading infra-review-head');
     const title = node('div');
-    title.append(node('h3','','Infrastructure Review'),node('p','','Shared source findings for tracker administrators'));
-    const refreshButton = button('Refresh findings', () => void refresh(true));
-    header.append(title,refreshButton);
+    title.append(node('h3','','Infrastructure Review'),
+      node('p','','Compare agency evidence, decide what to keep, and publish verified construction dates.'));
+    const refreshButton = button('Refresh', () => refresh());
+    const headerActions = node('div','infra-review-header-actions');
+    const mapButton = openMap && button('Review on map', () => openMap(filteredRows()));
+    if (mapButton) headerActions.append(mapButton);
+    headerActions.append(refreshButton);
+    header.append(title,headerActions);
     const message = node('p','data-health-empty');
     message.setAttribute('role','status');
     const controls = node('div','data-health-controls infra-review-controls');
     const search = node('input');
     search.type = 'search';
     search.placeholder = 'Search by project, source, or ID';
-    search.setAttribute('aria-label','Search shared infrastructure findings');
+    search.setAttribute('aria-label','Search infrastructure findings');
     const filter = node('select');
-    filter.setAttribute('aria-label','Filter by review decision');
-    filter.add(new Option('Open findings','open'));
+    filter.setAttribute('aria-label','Filter infrastructure findings');
+    filter.add(new Option('Needs review','pending'));
+    filter.add(new Option('Needs agency confirmation','agency_confirmation'));
+    filter.add(new Option('Open source conflicts','conflicts'));
+    filter.add(new Option('Reviewed','reviewed'));
     filter.add(new Option('All findings','all'));
-    for (const [value,label] of Object.entries(decisions)) filter.add(new Option(label,value));
+    filter.add(new Option('Verified only','verified_update'));
+    filter.add(new Option('Kept current only','keep_current'));
+    const list = node('div','proposal-list infra-review-list');
     controls.append(search,filter);
-    const list = node('div','data-health-list infra-review-list');
     host.append(header,message,controls,list);
-    for (const control of [search,filter]) control.addEventListener(control === search ? 'input' : 'change', () => { limit = pageSize; render(); });
-
-    async function showOnMap(row, control, status) {
-      control.disabled = true;
-      status.textContent = 'Finding the map record…';
-      try {
-        const land = window.TracksideLand;
-        if (!land) throw Error('The infrastructure layer is unavailable.');
-        await land.loadInfrastructure();
-        if (!active) return;
-        const target = land.infrastructureRows.find(item => item.id === row.infrastructure_id);
-        if (!target?.geometry) throw Error('A mapped project is unavailable. Open the source for its location.');
-        closeAuthModal();
-        land.focusInfrastructure(target);
-        status.textContent = '';
-      } catch (error) { if (active) status.textContent = error.message; }
-      finally { control.disabled = false; }
+    for (const [control,event] of [[search,'input'],[filter,'change']]) {
+      control.addEventListener(event, () => {
+        limit = pageSize;
+        currentId = null;
+        notice = '';
+        render();
+      });
     }
 
-    function finding(row) {
-      const card = node('details','data-health-item infra-review-item '+(row.priority === 2 ? 'medium' : ''));
-      const summary = node('summary');
-      const names = node('span','data-health-project',row.project_name);
-      names.append(node('span','data-health-meta',' · '+row.source_name));
-      const badges = node('span','data-health-badges');
-      const state = node('span','data-health-badge',decisions[row.decision] || decisions.pending);
+    const pending = row => row.decision === 'pending';
+    const awaitingAgency = row => row.decision === 'agency_confirmation';
+    const reviewed = row => !pending(row) && !awaitingAgency(row);
+    function filteredRows() {
+      const query = search.value.trim().toLowerCase();
+      return rows.filter(row => {
+        if (query && ![row.project_name,row.source_name,row.infrastructure_id,row.reason].some(value => value?.toLowerCase().includes(query))) return false;
+        if (filter.value === 'all') return true;
+        if (filter.value === 'reviewed') return reviewed(row);
+        if (filter.value === 'conflicts') return row.kind === 'discrepancy' && !reviewed(row);
+        return row.decision === filter.value;
+      });
+    }
+
+    function updateHeader() {
+      refreshButton.disabled = loading || saving;
+      search.disabled = filter.disabled = saving;
+      if (mapButton) mapButton.disabled = loading || saving || !filteredRows().some(row => row.infrastructure_id);
+      if (loading) message.textContent = 'Loading infrastructure findings…';
+      else if (loadError) message.textContent = loadError;
+      else {
+        const counts = rows.filter(pending).length+' to review · '+rows.filter(awaitingAgency).length+' awaiting agency confirmation · '+rows.filter(reviewed).length+' reviewed';
+        message.textContent = notice ? notice+' '+counts : counts;
+      }
+    }
+
+    function finding(row, mapReview, expanded = false) {
+      const card = node('details','proposal-item infra-review-item');
+      const summary = node('summary','proposal-title-row');
+      const names = node('span','data-health-project proposal-title',row.project_name);
+      names.append(node('span','data-health-meta',row.source_name + (row.infrastructure_id ? ' · '+row.infrastructure_id.split(':').slice(1).join(':') : '')));
+      const badges = node('span','proposal-title-tools');
+      const state = node('span','data-health-badge infra-review-decision',decisions[row.decision]);
+      state.setAttribute('data-decision',row.decision);
       badges.append(node('span','data-health-badge',kinds[row.kind] || 'Source finding'),state);
-      if (row.priority === 2) badges.append(node('span','data-health-badge','Timing or phase'));
+      const assessment = sourceConfidence(row);
+      if (assessment.score !== null) {
+        badges.append(node('span','proposal-confidence '+(assessment.score < 50 ? 'low' : 'medium'),
+          'Evidence confidence '+assessment.score+'/100'));
+      }
       summary.append(names,badges);
-      const checked = new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeZone:'America/New_York'}).format(new Date(row.checked_at));
-      card.append(summary,node('p','data-health-empty',row.reason),node('p','data-health-meta','Source checked '+checked));
-      const comparisons = node('div','infra-review-differences');
+
+      const context = node('div','infra-review-context');
+      context.append(node('strong','proposal-section-label','Why it was flagged'),
+        node('p','',row.reason),node('p','proposal-summary',assessment.detail));
+      const date = new Date(row.checked_at);
+      if (!Number.isNaN(date.getTime())) {
+        const checked = new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeZone:'America/New_York'}).format(date);
+        context.append(node('p','history-meta','Source checked '+checked));
+      }
+      card.append(summary,context);
+
+      const comparisonSection = node('section','infra-review-schedule');
+      comparisonSection.append(node('h4','','Changed-field comparison'));
+      const schedule = dates.findingSchedule(row);
+      const dateEvidence = new Map(schedule.map(item => [item.evidence,item]));
+      const editable = !!row.infrastructure_id && !['missing','reverted'].includes(row.kind);
+      const conflict = row.kind === 'discrepancy';
+      const hasPhaseConflict = (row.comparisons || []).some(item =>
+        /phase|status/i.test(item.field || item.label) && item.before?.some(Boolean) && item.after?.some(Boolean) &&
+        values(item.before).toLowerCase() !== values(item.after).toLowerCase());
+      const editors = new Map();
+      const currentCells = new Map();
+      let baseline;
+      let loadedProfile = false;
+      let loadingProfile = false;
+      let busy = false;
+      let stale = false;
+      let finished = false;
+      let draft = drafts.get(row.id);
+      if (!draft || draft.version !== row.review_version) {
+        draft = {version:row.review_version, note:row.review_note || '', dates:{}, keepPhase:false};
+      }
+      const profileStatus = node('p','land-message');
+      profileStatus.setAttribute('role','status');
+
       for (const comparison of row.comparisons || []) {
-        const group = node('div','infra-review-difference');
-        const previous = node('div');
-        previous.append(node('span','',row.previous_label),document.createTextNode(values(comparison.before)));
-        const incoming = node('div');
-        incoming.append(node('span','',row.incoming_label),document.createTextNode(values(comparison.after)));
-        group.append(node('strong','',comparison.label),previous,incoming);
-        comparisons.append(group);
+        const entry = dateEvidence.get(comparison);
+        const group = node('div','infra-review-date');
+        const valuesRow = node('dl','infra-review-date-values');
+        group.append(node('h5','',comparison.label),valuesRow);
+        function cell(label,value) {
+          const item = node('div');
+          const data = node('dd','',value);
+          item.append(node('dt','',label),data);
+          valuesRow.append(item);
+          return data;
+        }
+        if (entry && editable) currentCells.set(entry.endpoint,cell('Current Tracker date','Open finding to load'));
+        cell(row.previous_label,values(comparison.before));
+        cell(row.incoming_label,values(comparison.after));
+        if (entry && editable) {
+          const {endpoint} = entry;
+          const selected = draft.dates[endpoint] || {};
+          const choice = node('select');
+          choice.className = 'infra-review-date-decision';
+          choice.add(new Option('Choose a decision','pending'));
+          choice.add(new Option('Keep current date','keep'));
+          const allowEstimate = !conflict && entry.date && safeSourceUrl(row.source_url);
+          const estimate = allowEstimate ? new Option('Use source estimate','source') : null;
+          if (estimate) choice.add(estimate);
+          choice.add(new Option('Enter verified date','manual'));
+          choice.value = selected.choice || 'pending';
+          const input = node('input');
+          input.placeholder = 'YYYY, YYYY-MM, or YYYY-MM-DD';
+          input.value = selected.value || '';
+          input.maxLength = 10;
+          const certainty = node('select');
+          for (const [key,label] of Object.entries(dates.certainty)) certainty.add(new Option(label,key));
+          certainty.value = selected.certainty || 'estimated';
+          const source = node('input');
+          source.type = 'url';
+          source.value = selected.source || '';
+          source.placeholder = 'https://…';
+          source.maxLength = 1800;
+          const manual = node('div','infra-review-edit-endpoint');
+          manual.append(fieldLabel('Verified date',input),fieldLabel('Date certainty',certainty),
+            fieldLabel('Verified source URL',source));
+          group.append(fieldLabel(comparison.label+' decision',choice),manual);
+          editors.set(endpoint,{entry,choice,input,certainty,source,manual,estimate});
+          for (const [control,event] of [[choice,'change'],[input,'input'],[certainty,'change'],[source,'input']]) {
+            control.addEventListener(event, () => { remember(); updateActions(); });
+          }
+        }
+        comparisonSection.append(group);
       }
-      card.append(comparisons);
-      const actions = node('div','data-health-actions');
-      const source = sourceLink(row.source_url);
-      if (source) actions.append(source);
-      const status = node('p','data-health-empty');
-      status.setAttribute('role','status');
-      if (row.infrastructure_id) {
-        const map = button('Show on map', () => void showOnMap(row,map,status));
-        actions.append(map);
+      if (comparisonSection.children.length > 1) card.append(comparisonSection);
+      if (editors.size) card.append(profileStatus);
+
+      const evidence = node('div','proposal-evidence');
+      const links = node('div','data-health-actions');
+      const source = sourceLink(row.source_url,
+        row.source_name === 'Atlanta DOT project pages' ? 'Open project page ↗' : 'Open source ↗');
+      const gis = atlantaGisLink(row);
+      if (source) links.append(source);
+      if (gis) links.append(gis);
+      const onMap = row.infrastructure_id && !mapReview && openMap &&
+        button('Review on map', () => { remember(); openMap(filteredRows(),row); });
+      if (onMap) links.append(onMap);
+      if (links.children.length) {
+        evidence.append(node('strong','proposal-section-label','Source evidence'),links);
+        card.append(evidence);
       }
-      card.append(actions);
-      const form = node('form','infra-review-controls');
-      const choiceLabel = node('label','land-field','Review decision');
-      const choice = node('select');
-      choice.required = true;
-      choice.add(new Option('Choose a decision',''));
-      for (const [value,label] of Object.entries(decisions)) if (value !== 'pending') choice.add(new Option(label,value));
-      choice.value = row.decision === 'pending' ? '' : row.decision;
-      choiceLabel.append(choice);
-      const noteLabel = node('label','land-field','Verification note');
+
+      const form = node('form','infra-review-form');
       const note = node('textarea');
-      note.placeholder = 'Optional. Include what you verified or what still needs confirmation.';
-      note.maxLength = 1000;
+      note.placeholder = 'Optional';
+      note.value = draft.note;
       note.rows = 2;
-      note.value = row.review_note || '';
-      noteLabel.append(note);
-      const save = node('button','history-refresh','Save review decision');
-      save.type = 'submit';
-      form.append(choiceLabel,noteLabel,save);
+      note.maxLength = 1000;
+      form.append(fieldLabel('Review note',note));
+      note.addEventListener('input',remember);
+      const keepPhase = node('input');
+      keepPhase.type = 'checkbox';
+      keepPhase.checked = draft.keepPhase;
+      if (hasPhaseConflict && editors.size) {
+        const phaseLabel = node('label','land-check');
+        phaseLabel.append(keepPhase,document.createTextNode('Keep the current Tracker phase while publishing dates'));
+        form.append(phaseLabel);
+        keepPhase.addEventListener('change', () => { remember(); updateActions(); });
+      }
+      const actions = node('div','proposal-actions infra-review-form-actions');
+      const defer = button('Needs agency confirmation', () => save('agency_confirmation'));
+      const keep = button('Keep current', () => save('keep_current'));
+      keep.className += ' proposal-reject';
+      actions.append(defer,keep);
+      const publish = node('button','proposal-accept proposal-primary');
+      publish.type = 'submit';
+      if (editors.size) actions.append(publish);
+      else if (!['missing','reverted'].includes(row.kind)) actions.append(button('Mark evidence verified',() => save('verified_update')));
+      form.append(actions);
+      card.append(form);
+      const status = node('p','data-health-empty infra-review-result');
+      status.setAttribute('role','status');
+      card.append(status);
+
+      function remember() {
+        draft.note = note.value;
+        draft.keepPhase = keepPhase.checked;
+        for (const [endpoint,{choice,input,certainty,source}] of editors) {
+          draft.dates[endpoint] = {choice:choice.value,value:input.value,certainty:certainty.value,source:source.value};
+        }
+        drafts.set(row.id,draft);
+      }
+
+      function updateActions() {
+        const locked = busy || stale || finished;
+        let unresolved = 0;
+        let accepted = 0;
+        let invalid = false;
+        for (const {choice,input,certainty,source,manual} of editors.values()) {
+          const enter = choice.value === 'manual';
+          manual.hidden = !enter;
+          choice.disabled = locked || !baseline;
+          input.disabled = certainty.disabled = source.disabled = locked || !enter || !baseline;
+          if (choice.value === 'pending') unresolved++;
+          if (enter || choice.value === 'source') accepted++;
+          if (enter && (!input.value.trim() || !safeSourceUrl(source.value))) invalid = true;
+        }
+        note.disabled = keepPhase.disabled = locked;
+        for (const action of actions.children) action.disabled = locked;
+        if (onMap) onMap.disabled = busy || stale;
+        publish.disabled = locked || !baseline || unresolved > 0 || invalid || (accepted > 0 && hasPhaseConflict && !keepPhase.checked);
+        publish.textContent = !baseline ? 'Load current dates to publish' :
+          unresolved ? 'Review '+unresolved+' remaining '+(unresolved === 1 ? 'date' : 'dates') :
+          accepted ? 'Publish '+accepted+' accepted '+(accepted === 1 ? 'date' : 'dates') : 'Keep current dates';
+        publish.classList.toggle('blocked',publish.disabled);
+      }
+
+      async function loadProfile() {
+        if (!editors.size || loadingProfile || loadedProfile || !active) return;
+        loadingProfile = true;
+        profileStatus.textContent = 'Loading current Tracker dates…';
+        try {
+          baseline = await window.TracksideLand.infrastructureDateContext(row.infrastructure_id);
+          for (const [endpoint,cell] of currentCells) {
+            cell.textContent = dates.endpointLabel(baseline.profile,endpoint);
+            const {choice,entry,estimate} = editors.get(endpoint);
+            if (!estimate) continue;
+            const current = landCore.dateRange(landCore.constructionDates(baseline.profile)[endpoint]);
+            const incoming = landCore.dateRange(entry.date);
+            estimate.disabled = Boolean(current && incoming && current.first === incoming.first && current.last === incoming.last);
+            if (estimate.disabled && choice.value === 'source') choice.value = 'pending';
+          }
+          loadedProfile = true;
+          profileStatus.textContent = '';
+        } catch (error) {
+          for (const cell of currentCells.values()) cell.textContent = 'Unavailable';
+          profileStatus.textContent = error.message;
+          profileStatus.append(button('Retry current dates',loadProfile));
+        } finally {
+          loadingProfile = false;
+          if (active) updateActions();
+        }
+      }
+
       form.addEventListener('submit',async event => {
         event.preventDefault();
-        if (save.disabled) return;
-        saving++;
-        save.disabled = choice.disabled = note.disabled = refreshButton.disabled = true;
-        status.textContent = 'Saving review decision…';
+        if (publish.disabled) return;
+        const selection = {};
+        const confidence = {};
+        const sources = {};
+        for (const [endpoint,{entry,choice,input,certainty,source}] of editors) {
+          if (choice.value === 'keep') continue;
+          selection[endpoint] = choice.value === 'manual' ? input.value.trim() : entry.date;
+          confidence[endpoint] = choice.value === 'manual' ? certainty.value : 'estimated';
+          sources[endpoint] = choice.value === 'manual' ? safeSourceUrl(source.value) : safeSourceUrl(row.source_url);
+        }
+        if (!Object.keys(selection).length) return save('keep_current');
         try {
-          const reviewed = await api.saveInfrastructureSourceReview(row.id,row.review_version,choice.value,note.value.trim());
-          if (!active) return;
-          Object.assign(row,reviewed);
-          state.textContent = decisions[row.decision];
-          status.textContent = 'Review decision saved. Use the map record to make a separate sourced schedule edit.';
-          message.textContent = countText();
-        } catch (error) { if (active) status.textContent = error.message; }
-        finally {
-          saving--;
-          choice.disabled = note.disabled = save.disabled = false;
-          refreshButton.disabled = loading || saving > 0;
+          const {agency,profile} = baseline;
+          const record = dates.verifiedSchedule(agency,profile.manualSchedule,Object.values(sources)[0],selection,confidence);
+          // The existing RPC stores the finding's source URL at the record level.
+          // Store the actual source for each accepted date explicitly.
+          for (const [endpoint,url] of Object.entries(sources)) record[endpoint+'_source_url'] = url;
+          await save('verified_update',record);
+        } catch (error) {
+          status.textContent = error.message;
+          status.setAttribute('data-state','error');
         }
       });
-      card.append(form,status);
+
+      async function save(decision, record) {
+        if (!active || busy || saving || loading || stale || finished) return;
+        remember();
+        const before = filteredRows();
+        busy = saving = true;
+        updateActions();
+        updateHeader();
+        status.setAttribute('data-state','');
+        status.textContent = record ? 'Publishing accepted dates…' : 'Saving review decision…';
+        let result;
+        let savedSchedule;
+        try {
+          if (record) {
+            const saved = await api.publishInfrastructureSourceDates(row.id,row.review_version,note.value.trim(),record,baseline.profile.manualSchedule);
+            result = saved.finding;
+            savedSchedule = saved.schedule;
+          } else {
+            result = await api.saveInfrastructureSourceReview(row.id,row.review_version,decision,note.value.trim());
+          }
+          if (!active) return;
+          Object.assign(row,result);
+          // A refresh can replace the row objects while the map view is still open.
+          const current = rows.find(item=>item.id === row.id);
+          if (current) Object.assign(current,result);
+          drafts.delete(row.id);
+          finished = true;
+          notice = row.project_name + (record ? ' — accepted dates published.' : ' — review decision saved.');
+          status.textContent = notice;
+          status.setAttribute('data-state','success');
+        } catch (error) {
+          if (!active) return;
+          status.textContent = error.message;
+          status.setAttribute('data-state','error');
+          if (error.status === 409 || /Refresh findings/i.test(error.message)) {
+            stale = true;
+            status.append(button(mapReview ? 'Return to queue and refresh' : 'Refresh findings', async () => {
+              drafts.delete(row.id);
+              if (mapReview) mapReview.onStale?.();
+              await refresh();
+            }));
+          }
+        } finally {
+          busy = saving = false;
+          if (active) {
+            updateActions();
+            updateHeader();
+          }
+        }
+        if (!active || !finished) return;
+        if (savedSchedule) {
+          try {
+            window.TracksideLand.syncInfrastructureDates(savedSchedule,mapReview?.panel);
+          } catch (error) {
+            console.error('Could not refresh the infrastructure profile after publishing.',error);
+            notice += ' Reload the map to see the updated dates.';
+          }
+        }
+        const after = filteredRows();
+        const position = before.findIndex(item => item.id === row.id);
+        const available = after.filter(item => item.id !== row.id);
+        const availableIds = new Set(available.map(item=>item.id));
+        const next = before.slice(position+1).find(item => availableIds.has(item.id)) || available[0];
+        currentId = next?.id;
+        render(!mapReview);
+        mapReview?.onSaved?.(after,next);
+      }
+
+      card.addEventListener('toggle',() => {
+        if (!card.open) return;
+        if (!mapReview) currentId = row.id;
+        void loadProfile();
+      });
+      updateActions();
+      if (mapReview || expanded) {
+        card.open = true;
+        void loadProfile();
+      }
       return card;
     }
-    const open = row => ['pending','agency_confirmation'].includes(row.decision);
-    const countText = () => rows.filter(open).length.toLocaleString()+' open findings · '+rows.length.toLocaleString()+' total';
-    function render() {
-      const query = search.value.trim().toLowerCase();
-      const displayed = rows.filter(row => (filter.value === 'all' || (filter.value === 'open' ? open(row) : row.decision === filter.value)) &&
-        (!query || [row.project_name,row.source_name,row.infrastructure_id,row.reason].some(value => value?.toLowerCase().includes(query))));
-      list.replaceChildren(...displayed.slice(0,limit).map(finding));
-      if (!displayed.length && !loading && lastLoad) list.append(node('p','data-health-empty',rows.length ? 'No findings match these filters.' : 'No shared findings have been recorded.'));
+
+    function render(focus = false) {
+      const displayed = filteredRows();
+      const selected = displayed.findIndex(row => row.id === currentId);
+      if (selected >= limit) limit = selected + 1;
+      if (selected < 0) currentId = displayed[0]?.id;
+      const cards = displayed.slice(0,limit).map(row => finding(row,null,row.id === currentId));
+      list.replaceChildren(...cards);
+      if (!displayed.length && loaded) {
+        list.append(node('p','history-details',rows.length ? 'No findings match this view.' : 'No infrastructure findings have been recorded.'));
+      }
       if (limit < displayed.length) list.append(button('Show more findings',() => { limit += pageSize; render(); }));
+      updateHeader();
+      if (focus) {
+        const next = cards[displayed.findIndex(row => row.id === currentId)]?.children[0] || filter;
+        next.focus?.();
+      }
     }
-    async function refresh(force = false) {
-      if (!active || loading || saving || (!force && Date.now()-lastLoad<30000)) return;
+
+    async function refresh() {
+      if (!active || loading || saving) return;
       loading = true;
-      refreshButton.disabled = true;
-      message.textContent = 'Loading shared review findings…';
+      loadError = '';
+      updateHeader();
       try {
         const next = await api.listInfrastructureSourceFindings();
         if (!active) return;
         rows = next;
-        lastLoad = Date.now();
-        message.textContent = countText();
+        loaded = true;
+        for (const [id,draft] of drafts) {
+          if (!rows.some(row => row.id === id && row.review_version === draft.version)) drafts.delete(id);
+        }
       } catch (error) {
-        if (active) message.textContent = error.status === 401 || error.status === 403
-          ? 'Administrator sign-in is required to view the shared queue.'
-          : 'Shared findings could not load. Refresh findings to retry.';
+        if (active) loadError = error.status === 401 || error.status === 403 ?
+          'Administrator sign-in is required to view these findings.' : 'Infrastructure findings could not load. Refresh to retry.';
       } finally {
         loading = false;
-        if (active) {
-          refreshButton.disabled = saving > 0;
-          render();
-        }
+        if (active) render();
       }
     }
     void refresh();
-    return {refresh, destroy(){active=false;host.replaceChildren();}};
+    return {refresh,mapCard:finding,destroy(){active=false;host.replaceChildren();}};
   }
   window.TracksideInfrastructureQueue = {mount};
 })();

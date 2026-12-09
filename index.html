@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <link rel="stylesheet" href="./trackside-land.css?v=20261124-infrastructure-views">
+  <link rel="stylesheet" href="./trackside-land.css?v=20261209-review-queue">
   <link rel="stylesheet" href="./trackside-here.css?v=20261118-interface-palette">
   <style>
     #brandHome{min-width:0;flex-shrink:1}
@@ -621,7 +621,7 @@
 <script src="./trackside-field-core.js?v=20261101-1"></script>
 <script src="./trackside-geometry-cache.js?v=20261101-1"></script>
 <script src="./trackside-data-status-core.js?v=20261103-1"></script>
-<script src="./supabase-data.js?v=20261124-shared-review"></script>
+<script src="./supabase-data.js?v=20261209-review-queue"></script>
 <script src="./trackside-data-status.js?v=20261103-1"></script>
 <script src="./trackside-area-core.js?v=20261208-route-comparison"></script>
 <script src="./route-file-parser.js?v=20261006-route-uploads"></script>
@@ -2384,12 +2384,12 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape'&&shellElemen
 document.getElementById('clear').addEventListener('click',clearAllFilters);
 document.getElementById('search').addEventListener('input',render);stationSelect.addEventListener('change',()=>{focusedStationName='';handleStationSelection()});document.getElementById('clear').addEventListener('click',clearAllFilters);document.querySelectorAll('nav button[data-page]').forEach(button=>button.addEventListener('click',()=>setPage(button.dataset.page)));document.getElementById('brandHome').addEventListener('click',event=>{event.preventDefault();setPage('explore')});document.querySelectorAll('.view-switch button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.view-switch button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelector('.shell').classList.toggle('list-mode',b.dataset.view==='list');if(b.dataset.view==='map')setTimeout(()=>map.invalidateSize(),80)});addProjectButton.addEventListener('click',()=>supabaseAdmin&&!pendingInviteActivation?openProjectModal():openNewProjectSuggestion());document.getElementById('closeModal').addEventListener('click',closeProjectModal);document.getElementById('placePoint').addEventListener('click',startPinPlacement);document.getElementById('selectParcels').addEventListener('click',startParcelSelection);document.getElementById('finishParcels').addEventListener('click',finishParcelSelection);document.getElementById('deleteProject').addEventListener('click',deleteProject);document.getElementById('saveProjectToggle').addEventListener('click',toggleSavedProject);editProjectButton.addEventListener('click',()=>{if(selected)openEditProject(selected)});reportProjectButton.addEventListener('click',openReportModal);document.getElementById('closeReportModal').addEventListener('click',closeReportModal);document.getElementById('cancelReport').addEventListener('click',closeReportModal);reportForm.addEventListener('submit',submitInformationReport);reportModal.addEventListener('click',event=>{if(event.target===reportModal)closeReportModal()});form.addEventListener('submit',saveProject);modal.addEventListener('click',e=>{if(e.target===modal)closeProjectModal()});adminButton.addEventListener('click',openAuthModal);document.getElementById('closeAuthModal').addEventListener('click',closeAuthModal);document.getElementById('signOutButton').addEventListener('click',handleAdminSignOut);document.getElementById('refreshAdminProposals').addEventListener('click',loadAdminProposals);document.getElementById('refreshAdminHistory').addEventListener('click',loadAdminHistory);authForm.addEventListener('submit',handleAdminSignIn);authModal.addEventListener('click',event=>{if(event.target===authModal)closeAuthModal()});if(normalizeProjectDescriptions())persistProjects();async function startTrackerApp(){updateAdminUi();render();try{await initializeAuthRedirect();}catch(error){console.warn('Login link could not be checked.',error);}await initializeSupabaseSync();if(pendingInviteActivation)openAuthModal()}window.tracksideAppReady=startTrackerApp();
 </script>
-<script src="./trackside-discovery-review.js?v=20261113-4"></script>
+<script src="./trackside-discovery-review.js?v=20261209-review-queue"></script>
 <script src="./trackside-land-core.js?v=20261210-demo"></script>
-<script src="./trackside-infrastructure-dates.js?v=20261124-infrastructure-dates"></script>
+<script src="./trackside-infrastructure-dates.js?v=20261209-review-queue"></script>
 <script src="./trackside-atlanta-project-schedules.js?v=20261124-infrastructure-dates"></script>
 <script src="./trackside-infrastructure-sources.js?v=20261124"></script>
-<script src="./trackside-land.js?v=20261208-layer-order"></script>
+<script src="./trackside-land.js?v=20261209-review-queue"></script>
 <script src="./trackside-here-core.js?v=20261122-public-workflows"></script>
 <script src="./trackside-here.js?v=20261206-share-address"></script>
 <link rel="stylesheet" href="./trackside-coordination.css?v=20261207-tool-alignment">
@@ -2429,8 +2429,8 @@ document.getElementById('search').addEventListener('input',render);stationSelect
 <script src="./trackside-sr2t-core.js?v=20261206-sr2t-street-view"></script>
 <link rel="stylesheet" href="./trackside-field-visits.css?v=20261117-coordination-theme">
 <script src="./trackside-editor-react.js?v=20261209-export-context"></script>
-<script src="./trackside-infrastructure-queue.js?v=20261124-shared-review"></script>
-<script src="./trackside-infrastructure-review.js?v=20261124-shared-review"></script>
+<script src="./trackside-infrastructure-queue.js?v=20261209-review-queue"></script>
+<script src="./trackside-infrastructure-review.js?v=20261209-review-queue"></script>
 <script src="./trackside-project-state.js?v=20261123-sourced-history"></script>
 <script src="./trackside-news-core.js?v=20261103-1"></script>
 <script src="./trackside-project-details.js?v=20261210-demo"></script>
@@ -2446,7 +2446,7 @@ document.getElementById('search').addEventListener('input',render);stationSelect
 <script src="./trackside-digest.js?v=20261209-watch-controls"></script>
 <link rel="stylesheet" href="./trackside-owner-tools.css?v=20261119-owner-check">
 <script src="./trackside-owner-tools.js?v=20261203-review-checkpoints"></script>
-<script src="./workspace.js?v=20261209-verified-label"></script>
+<script src="./workspace.js?v=20261209-review-queue"></script>
 <link rel="stylesheet" href="trackside-shape-export.css?v=20261208-export-preview">
 <script src="trackside-shapefile.js?v=20261208-export-preview"></script>
 <script src="trackside-shape-data.js?v=20261210-demo"></script>
@@ -2459,7 +2459,7 @@ document.getElementById('search').addEventListener('input',render);stationSelect
 <script src="./trackside-area-views.js?v=20261207-station-actions"></script>
 <link rel="stylesheet" href="./trackside-city-view.css?v=20261208-city-list-scroll">
 <script src="./trackside-city-view.js?v=20261208-city-list-scroll"></script>
-<script src="./trackside-map-view.js?v=20261208-development-types"></script>
+<script src="./trackside-map-view.js?v=20261209-review-queue"></script>
 <script src="./trackside-owner-public-check.js?v=20261119-owner-check"></script>
 <link rel="stylesheet" href="./trackside-place-search.css?v=20261210-demo">
 <script src="./trackside-place-search-core.js?v=20261210-demo"></script>

@@ -5,6 +5,7 @@ const vm = require('node:vm');
 const path = require('node:path');
 const { harness } = require('./helpers/bus-dom.cjs');
 const { monitoringFindings } = require('../scripts/infrastructure-review-import.cjs');
+const dates = require('../trackside-infrastructure-dates.js');
 
 const checkedAt = '2026-11-24T18:00:00.000Z';
 const changes = [{
@@ -47,47 +48,189 @@ test('Repeat Atlanta GIS findings keep the same ID and stale GIS reports are ign
   assert.equal(monitoringFindings(nextReport, { ...gis, checkedAt: later })[0].id, finding.id);
 });
 
-test('The review card renders evidence and can focus the matching existing map geometry', async () => {
-  const { context } = harness();
-  const original = { id:'dk-splost:d7', geometry:{type:'Point',coordinates:[-84.3,33.8]} };
-  let focused, modalClosed;
-  context.document.createTextNode = text => ({textContent:text});
-  context.closeAuthModal = () => { modalClosed = true; };
+
+function startQueue({rows,save,publish,dateContext,sync,onMap}) {
+  const {context} = harness();
+  const create = context.document.createElement;
+  context.document.createElement = tag => {
+    const element = create(tag);
+    element.classList.toggle = () => {};
+    return element;
+  };
+  context.document.createTextNode = text => ({textContent:text,className:'',children:[]});
+  context.TracksideInfrastructureDates = dates;
   context.TracksideLand = {
-    async loadInfrastructure() {}, infrastructureRows:[original], focusInfrastructure(row) { focused = row; }
+    infrastructureSources:[{id:'atl-capital',url:'https://example.gov/gis/0'}],
+    infrastructureDateContext:dateContext,
+    syncInfrastructureDates:sync
   };
-  let received;
   context.tracksideSupabase = {
-    async listInfrastructureSourceFindings() { return [{
-      id:'finding-1', infrastructure_id:original.id, checked_at:checkedAt, source_name:'Agency',
-      source_url:'https://example.com/roads', project_name:'Example Road', kind:'changed', priority:2,
-      reason:'Schedule changed.', decision:'pending', review_version:0, previous_label:'Reviewed GIS snapshot',
-      incoming_label:'Published source', comparisons:[{label:'Construction start',before:['2026-11-09'],after:['2027-07-19']}]
-    }]; },
-    async saveInfrastructureSourceReview(...args) {
-      received = args;
-      return { decision:'agency_confirmation',review_version:1 };
-    }
+    listInfrastructureSourceFindings:async () => rows().map(row=>({...row})),
+    saveInfrastructureSourceReview:save,
+    publishInfrastructureSourceDates:publish
   };
-  const localOutput = path.join(__dirname,'../outputs/trackside-infrastructure-queue.js');
-  const script = fs.existsSync(localOutput) ? localOutput : path.join(__dirname,'../trackside-infrastructure-queue.js');
-  vm.runInContext(fs.readFileSync(script,'utf8'),context);
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../trackside-infrastructure-queue.js'),'utf8'),context);
   const host = context.document.createElement('div');
-  const queue = context.TracksideInfrastructureQueue.mount(host);
+  const queue = context.TracksideInfrastructureQueue.mount(host,onMap);
+  return {queue,host,context};
+}
+
+function fixture(id, fields={}) {
+  return {
+    id, project_name:'Example '+id, infrastructure_id:'atl-capital:'+id,
+    checked_at:checkedAt, source_name:'Atlanta DOT project pages', source_url:'https://example.gov/projects/'+id+'/',
+    kind:'discrepancy', reason:'Verify phase and dates.', decision:'pending', review_version:0,
+    previous_label:'Published GIS', incoming_label:'Agency project page', comparisons:[],
+    ...fields
+  };
+}
+
+test('Review actions advance to the next pending finding and preserve deferred and reviewed views', async () => {
+  const rows = [fixture('100'),fixture('200')];
+  let received;
+  const {host,queue} = startQueue({
+    rows:()=>rows,
+    async save(id, version, decision, note) {
+      received = [id,version,decision,note];
+      const row = rows.find(item=>item.id === id);
+      Object.assign(row,{decision,review_note:note,review_version:version+1});
+      return {...row};
+    }
+  });
   await new Promise(setImmediate);
-  assert.match(host.textContent,/Reviewed GIS snapshot.*2026-11-09.*Published source.*2027-07-19/);
-  const card = host.children[3].children[0];
-  const form = card.children.find(child=>child.tagName === 'FORM');
-  form.children[0].children[0].value = 'agency_confirmation';
-  form.children[1].children[0].value = 'Ask the project manager.';
-  await form.handlers.submit[0]({preventDefault() {}});
-  assert.deepEqual(received,['finding-1',0,'agency_confirmation','Ask the project manager.']);
-  assert.match(card.textContent,/Review decision saved/);
-  const buttons = card.querySelector('.data-health-actions');
-  await buttons.children.find(child=>child.tagName === 'BUTTON').click();
-  await new Promise(setImmediate);
-  assert.equal(modalClosed,true);
-  assert.equal(focused,original);
+  const list=host.children[3];
+  const first=list.children[0];
+  assert.equal(first.open,true);
+  const form=first.querySelector('.infra-review-form');
+  form.children[0].children[0].value='Ask Atlanta DOT.';
+  await form.querySelector('.infra-review-form-actions').children[0].click();
+  assert.deepEqual(received,['100',0,'agency_confirmation','Ask Atlanta DOT.']);
+  assert.equal(list.children.length,1);
+  assert.match(list.children[0].textContent,/Example 200/);
+  assert.equal(list.children[0].open,true);
+  assert.match(host.children[1].textContent,/1 to review · 1 awaiting agency confirmation/);
+  await list.children[0].querySelector('.infra-review-form-actions').children[1].click();
+  assert.match(list.textContent,/No findings match this view/);
+  const filter=host.children[2].children[1];
+  filter.value='agency_confirmation';
+  await filter.fire('change');
+  assert.match(list.textContent,/Example 100/);
+  assert.equal(list.children[0].querySelector('.infra-review-form').children[0].children[0].value,'Ask Atlanta DOT.');
+  filter.value='reviewed';
+  await filter.fire('change');
+  assert.match(list.textContent,/Example 200/);
+  rows.push(fixture('300'));
+  filter.value='pending';
+  await filter.fire('change');
+  await queue.refresh();
+  assert.match(list.textContent,/Example 300/);
   queue.destroy();
   assert.equal(host.children.length,0);
+});
+
+test('Disputed dates can be published from the queue with their own provenance after deliberate field decisions', async () => {
+  const row=fixture('4114',{comparisons:[
+    {field:'RATL_STATUS',label:'Published phase',before:['Construction'],after:['Planning/Scoping']},
+    {field:'CONSTRUCTION_START_DATE',label:'Construction start',before:['2026-06-12'],after:['2027-07-19']},
+    {field:'CONSTRUCTION_COMPLETION_DATE',label:'Construction finish',before:['2029-06-21'],after:['2029-11-11']}
+  ]});
+  const agency={id:row.infrastructure_id,sourceId:row.id,name:row.project_name,start:'2026-06-12',finish:'2029-06-21',source:{kind:'atlanta'}};
+  const saved={infrastructure_id:agency.id, construction_start:'2026-06-14',start_certainty:'confirmed',
+    source_url:'https://example.gov/verified-start',updated_at:checkedAt};
+  const alternative='https://example.gov/verified-finish';
+  let profile=dates.apply(agency,saved);
+  let writeCount=0;
+  let mapArgs;
+  const {host,queue,context}=startQueue({
+    rows:()=>[row,fixture('4200')],
+    onMap:(...args)=>{mapArgs=args;},
+    async dateContext(id) { assert.equal(id,agency.id); return {agency,profile}; },
+    async publish(id,version,note,schedule,baseline) {
+      writeCount++;
+      assert.equal(id,row.id);
+      assert.equal(version,0);
+      assert.equal(baseline,saved);
+      assert.equal(schedule.construction_start,'2026-06-14');
+      assert.equal(schedule.construction_finish,'2029-10-15');
+      assert.equal(schedule.finish_certainty,'confirmed');
+      assert.equal(schedule.finish_source_url,alternative);
+      return {
+        finding:{...row,decision:'verified_update',review_version:1,review_note:note},
+        schedule:{...schedule,source_url:row.source_url}
+      };
+    },
+    sync(stored){ profile=dates.apply(agency,stored); }
+  });
+  await new Promise(setImmediate);
+  const card=host.children[3].children[0];
+  assert.match(card.textContent,/Evidence confidence 35\/100/);
+  assert.match(card.textContent,/Current Tracker date.*Jun 14, 2026.*Published GIS.*2026-06-12/);
+  const actions=card.querySelector('.data-health-actions');
+  const gis=actions.children.find(link=>link.textContent.includes('GIS record'));
+  assert.equal(new URL(gis.href).searchParams.get('where'),"PROJECT_NUMBER = '4114'");
+  const comparison=card.querySelector('.infra-review-schedule');
+  const [start,finish]=comparison.children.slice(-2);
+  const startChoice=start.querySelector('.infra-review-date-decision');
+  const finishChoice=finish.querySelector('.infra-review-date-decision');
+  assert.equal(finishChoice.options.some(option => option._optionValue === 'source'),false);
+  startChoice.value='keep';
+  await startChoice.fire('change');
+  finishChoice.value='manual';
+  await finishChoice.fire('change');
+  const manual=finish.querySelector('.infra-review-edit-endpoint');
+  const [date,certainty,source]=manual.children.map(label=>label.children[0]);
+  const form=card.querySelector('.infra-review-form');
+  const publish=form.querySelector('.proposal-primary');
+  assert.equal(publish.disabled,true);
+  date.value='2029-10-15';
+  certainty.value='confirmed';
+  source.value=alternative;
+  await source.fire('input');
+  assert.equal(publish.disabled,true);
+  form.children[1].children[0].checked=true;
+  await form.children[1].children[0].fire('change');
+  assert.equal(publish.disabled,false);
+  // Map review uses the same decisions and source, without dropping the queue draft.
+  await actions.children.find(link=>link.tagName==='BUTTON').click();
+  assert.equal(mapArgs[0].length,2);
+  assert.equal(mapArgs[1].id,row.id);
+  const panel=context.document.createElement('section');
+  const mapCard=queue.mapCard(mapArgs[1],{panel});
+  await new Promise(setImmediate);
+  assert.match(mapCard.querySelector('.proposal-primary').textContent,/Publish 1 accepted date/);
+  await form.handlers.submit[0]({preventDefault() {}});
+  assert.equal(writeCount,1);
+  assert.match(host.children[1].textContent,/accepted dates published/);
+  assert.match(host.children[3].children[0].textContent,/Example 4200/);
+  assert.deepEqual(dates.projectDateSources(profile),[
+    {label:'Start source',url:saved.source_url},{label:'Finish source',url:alternative}
+  ]);
+  queue.destroy();
+});
+
+test('A stale review stays visible and cannot be repeated until the latest decision is loaded', async () => {
+  let row=fixture('500');
+  let writes=0;
+  const {host,queue}=startQueue({
+    rows:()=>[row],
+    async save() {
+      writes++;
+      row={...row,decision:'keep_current',review_version:1};
+      throw Object.assign(Error('This finding changed. Refresh findings.'),{status:409});
+    }
+  });
+  await new Promise(setImmediate);
+  const list=host.children[3];
+  const card=list.children[0];
+  const keep=card.querySelector('.infra-review-form-actions').children[1];
+  await keep.click();
+  await keep.click();
+  assert.equal(writes,1);
+  assert.equal(keep.disabled,true);
+  assert.match(card.textContent,/This finding changed/);
+  await card.querySelector('.infra-review-result').children[0].click();
+  await new Promise(setImmediate);
+  assert.match(list.textContent,/No findings match this view/);
+  assert.match(host.children[1].textContent,/1 reviewed/);
+  queue.destroy();
 });

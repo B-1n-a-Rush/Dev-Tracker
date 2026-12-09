@@ -292,14 +292,25 @@
   function notifyInfrastructureLoaded(){
     window.dispatchEvent(new CustomEvent('trackside:infrastructure-loaded'));
   }
-  function refreshAfterDateEdit(row){
+  function refreshAfterDateEdit(row,reviewPanel){
     applyManualDates();
     screenInfrastructure();
     if(selectedInfrastructureId===row.id&&!infraPanel.hidden){
       const updated=infrastructureRows.find(project=>project.id===row.id);
-      if(updated)focusInfrastructure(updated,{fit:false});
+      if(updated)focusInfrastructure(updated,{fit:false,reviewPanel});
     }
     notifyInfrastructureLoaded();
+  }
+  async function infrastructureDateContext(id){
+    const [,saved]=await Promise.all([loadInfrastructure(),api.getInfrastructureDates(id)]);
+    const agency=baseInfrastructureRows.find(project=>project.id===id);
+    if(!agency||!D.eligible(agency))throw Error('The matching project profile is unavailable.');
+    return {agency,profile:D.apply(agency,saved)};
+  }
+  function syncInfrastructureDates(stored,reviewPanel){
+    manualDates.set(stored.infrastructure_id,stored);
+    manualDateVersion++;
+    refreshAfterDateEdit({id:stored.infrastructure_id},reviewPanel?.isConnected ? reviewPanel : null);
   }
   function renderDateHistory(editor,row){
     const history=node('details','land-raw'),summary=node('summary','','Construction date history');
@@ -397,10 +408,9 @@
           if(!currentAgency)throw Error('The source project is unavailable. Refresh sources before saving.');
           const record=D.validate(Object.fromEntries(new FormData(form)),currentAgency);
           const stored=await api.saveInfrastructureDates(record,saved);
-          manualDates.set(row.id,stored);
+          syncInfrastructureDates(stored);
         }
-        manualDateVersion++;
-        refreshAfterDateEdit(row);
+        if(removing){manualDateVersion++;refreshAfterDateEdit(row);}
         if(selectedInfrastructureId===row.id&&!infraPanel.hidden){
           const updatedEditor=detail.querySelector('.infrastructure-date-editor');
           if(updatedEditor&&!updatedEditor.hidden){
@@ -583,7 +593,7 @@
       detail.append(block);
     }
   }
-  function focusInfrastructure(row,{fit=true}={}){selectedInfrastructureId=row.id;
+  function focusInfrastructure(row,{fit=true,reviewPanel}={}){selectedInfrastructureId=row.id;
     openProfile(infraPanel);infraHighlight.clearLayers();
     if(row.geometry){
       const layer=L.geoJSON({type:'Feature',geometry:row.geometry,properties:{}},{style:{color:'#172e26',weight:7,opacity:.65,interactive:false},pointToLayer:(_,p)=>L.circleMarker(p,{radius:10,color:'#172e26',interactive:false})}).addTo(infraHighlight);
@@ -592,6 +602,7 @@
     let detail=$('infraSelectedProject');if(!detail){detail=node('section','land-selected');detail.id='infraSelectedProject';$('infrastructureList').before(detail);}
     const cost=C.numeric(row.cost);
     detail.replaceChildren(node('h3','',row.name),note(row.agency),facts([['Source project / inventory ID',row.sourceId],['Municipality',row.municipality],['Published phase',row.sourceStatus||'Not published'],['Published status',row.raw.Status&&row.raw.Status!==row.sourceStatus?row.raw.Status:null],['Type',row.kind],['Program / funding',row.program],['Geometry basis',row.geometry?row.geometryBasis:'Unmapped / not spatially screened'],['Anticipated duration',row.duration],['Published activity',row.activity],['Location / limits',row.limits||row.municipality],['Contractor',row.contractor],['Published cost / budget',cost===null?C.text(row.cost):money(cost)],['Project record updated',C.dateLabel(row.updated)],['Location record / dataset updated',row.geometryUpdated?C.dateLabel(row.geometryUpdated):'']]));
+    if(reviewPanel)detail.children[1].after(reviewPanel);
     detail.append(node('h4','','Dates used in screening'),facts([
       ['Schedule basis',row.scheduleType],
       ['Start',D.endpointLabel(row,'start')],
@@ -605,7 +616,7 @@
     for(const message of warnings(row))detail.append(node('p','land-banner',message));
     detail.append(link('Official project map / inventory ↗',row.source.viewer),link('Published source record ↗',recordUrl(row)));
     if(row.projectUrl&&row.source.kind!=='arc')detail.append(link('Agency project website ↗',row.projectUrl));
-    detail.append(rawDetails(row.raw),button('Close project detail',clearInfrastructureDetail));detail.scrollIntoView({block:'nearest',behavior:'smooth'});
+    detail.append(rawDetails(row.raw),button('Close project detail',clearInfrastructureDetail));detail.scrollIntoView({block:reviewPanel?'start':'nearest',behavior:'smooth'});
   }
   function exportInfrastructure(mode='mapped'){
     const unmapped=mode==='unmapped',duplicates=mode==='duplicates';
@@ -650,6 +661,6 @@
   $('infraExportDuplicates').addEventListener('click',()=>exportInfrastructure('duplicates'));
   function refreshCityView(){if(loadedAt){clearInfrastructureDetail();screenInfrastructure();}}
   // Public diagnostics support end-to-end verification without changing source records.
-  window.TracksideLand={refreshCityView,get mapLayerStatus(){return {loading:!!infrastructureLoad,available:!!loadedAt,count:lastScreened.length,partial:sourceResults.some(r=>!r.ok||r.truncated)};},get manualDateError(){return manualDateError;},get shareFilters(){return {search:infrastructureSearch.value.trim(),dates:scheduleFilter.value};},get legendState(){return {enabled:layerInput.checked,categories:[...new Set(lastScreened.map(r=>r.category))]};},async applyMapView(view){infrastructureSearch.value=view.filters?.search||'';scheduleFilter.value=view.filters?.dates||'';setInfrastructureVisible(!!view.enabled);if(view.enabled||view.load){await loadInfrastructure();screenInfrastructure();if(!loadedAt||!sourceResults.some(r=>r.ok))throw Error('Public infrastructure feeds could not load.');if(sourceResults.some(r=>!r.ok||r.truncated))throw Error('Public infrastructure coverage is partial; some feeds are unavailable or capped.');}},get selectedInfrastructureId(){return selectedInfrastructureId;},version:'20261024-here',recordUrl,openContextProfile(panel){profileGeneration++;parcelHighlight.clearLayers();infraHighlight.clearLayers();openProfile(panel);},focusInfrastructure,get parcelFeatures(){return parcelExportFeatures;},get loadedAt(){return loadedAt;},showInfrastructure,showParcel,parcelConfig,atlantaParcels,infrastructureSources,queryFeatures,readInfrastructureSource,loadInfrastructure,get infrastructureRows(){return infrastructureRows;},get sourceResults(){return sourceResults;},get screenedRows(){return lastScreened;},get unlocatedRows(){return lastUnlocated;},get possibleRows(){return lastPotential;},get excludedRapidTransitRows(){return reconciliation.excludedRapidTransitRows||[];},get reconciliation(){return {matchedArcCount:reconciliation.matchedArcCount,possibleArcCount:reconciliation.possibleArcCount,newArcCount:reconciliation.newArcCount};}};
+  window.TracksideLand={refreshCityView,infrastructureDateContext,syncInfrastructureDates,get mapLayerStatus(){return {loading:!!infrastructureLoad,available:!!loadedAt,count:lastScreened.length,partial:sourceResults.some(r=>!r.ok||r.truncated)};},get manualDateError(){return manualDateError;},get shareFilters(){return {search:infrastructureSearch.value.trim(),dates:scheduleFilter.value};},get legendState(){return {enabled:layerInput.checked,categories:[...new Set(lastScreened.map(r=>r.category))]};},async applyMapView(view){infrastructureSearch.value=view.filters?.search||'';scheduleFilter.value=view.filters?.dates||'';setInfrastructureVisible(!!view.enabled);if(view.enabled||view.load){await loadInfrastructure();screenInfrastructure();if(!loadedAt||!sourceResults.some(r=>r.ok))throw Error('Public infrastructure feeds could not load.');if(sourceResults.some(r=>!r.ok||r.truncated))throw Error('Public infrastructure coverage is partial; some feeds are unavailable or capped.');}},get selectedInfrastructureId(){return selectedInfrastructureId;},version:'20261024-here',recordUrl,openContextProfile(panel){profileGeneration++;parcelHighlight.clearLayers();infraHighlight.clearLayers();openProfile(panel);},focusInfrastructure,get parcelFeatures(){return parcelExportFeatures;},get loadedAt(){return loadedAt;},showInfrastructure,showParcel,parcelConfig,atlantaParcels,infrastructureSources,queryFeatures,readInfrastructureSource,loadInfrastructure,get infrastructureRows(){return infrastructureRows;},get sourceResults(){return sourceResults;},get screenedRows(){return lastScreened;},get unlocatedRows(){return lastUnlocated;},get possibleRows(){return lastPotential;},get excludedRapidTransitRows(){return reconciliation.excludedRapidTransitRows||[];},get reconciliation(){return {matchedArcCount:reconciliation.matchedArcCount,possibleArcCount:reconciliation.possibleArcCount,newArcCount:reconciliation.newArcCount};}};
   if(parcelsEnabled)loadParcels();
 })();

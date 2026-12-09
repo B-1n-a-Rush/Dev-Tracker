@@ -462,6 +462,15 @@
     return rows[0];
   }
 
+  async function publishInfrastructureSourceDates(id, version, note, schedule, baseline) {
+    return dataRequest('rpc/publish_infrastructure_source_dates',{
+      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
+        p_id:id, p_version:version, p_note:note, p_schedule:schedule,
+        p_updated_at:baseline?.updated_at ?? null
+      })
+    },true);
+  }
+
   async function listInfrastructureDates() {
     const rows = [];
     for (let offset = 0; ; offset += 500) {
@@ -472,8 +481,18 @@
     }
   }
 
+  async function getInfrastructureDates(id) {
+    const rows = await dataRequest('infrastructure_construction_dates?select=*&infrastructure_id=eq.'+encodeURIComponent(id));
+    if (!Array.isArray(rows) || rows.length > 1) throw Error('Invalid infrastructure date response.');
+    return rows[0] || null;
+  }
+
   async function saveInfrastructureDates(record, baseline) {
-    return saveCoordinationRecord('infrastructure_construction_dates',record,baseline,['infrastructure_id']);
+    return saveCoordinationRecord('infrastructure_construction_dates',{
+      ...record,
+      start_source_url:record.source_url === baseline?.source_url && record.construction_start === baseline.construction_start ? baseline.start_source_url ?? null : null,
+      finish_source_url:record.source_url === baseline?.source_url && record.construction_finish === baseline.construction_finish ? baseline.finish_source_url ?? null : null
+    },baseline,['infrastructure_id']);
   }
 
   async function listInfrastructureDateHistory(id, offset = 0) {
@@ -1114,7 +1133,9 @@
     listRouteSchedules,
     listInfrastructureSourceFindings,
     saveInfrastructureSourceReview,
+    publishInfrastructureSourceDates,
     listInfrastructureDates,
+    getInfrastructureDates,
     listInfrastructureDateHistory,
     saveInfrastructureDates,
     removeInfrastructureDates,

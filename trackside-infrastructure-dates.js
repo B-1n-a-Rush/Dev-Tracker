@@ -9,6 +9,10 @@
 
   const certainty = {estimated: 'Estimated', confirmed: 'Confirmed'};
   const endpoints = ['start', 'finish'];
+  const findingDateFields = {
+    start: ['construction_start_date', 'construction start', 'anticipated construction start'],
+    finish: ['construction_completion_date', 'construction finish', 'anticipated construction finish']
+  };
   const manualRange = value => /^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(value) &&
     Number(value.slice(0, 4)) >= 1900 && Number(value.slice(0, 4)) <= 2200 ? land.dateRange(value) : null;
   const clean = value => String(value ?? '').trim();
@@ -81,7 +85,9 @@
   function projectDateSources(row, agencyUrl) {
     return endpointSources(endpoints.map(endpoint => {
       if (!land.dateRange(land.constructionDates(row)[endpoint])) return null;
-      return row.manualSchedule?.['construction_' + endpoint] != null ? row.manualSchedule.source_url : row.agencyDateSources?.[endpoint] || agencyUrl;
+      return row.manualSchedule?.['construction_' + endpoint] != null
+        ? row.manualSchedule[endpoint + '_source_url'] || row.manualSchedule.source_url
+        : row.agencyDateSources?.[endpoint] || agencyUrl;
     }));
   }
 
@@ -207,5 +213,30 @@
     return record;
   }
 
-  return {eligible, apply, endpointLabel, routeEndpointLabel, routeConstructionLabel, projectDateSources, routeDateSources, agencyChanged, reviewSnapshot, reviewNeeded, coverage, atlantaDay, constructionOutlook, matchesFilter, matchesSearch, validate, certainty};
+  function findingSchedule(finding) {
+    return endpoints.flatMap(endpoint => {
+      const evidence = (finding.comparisons || []).filter(comparison =>
+        findingDateFields[endpoint].includes(clean(comparison.field || comparison.label).toLowerCase()));
+      if (evidence.length !== 1) return [];
+      const {before, after} = evidence[0];
+      const date = after?.length === 1 && manualRange(clean(after[0])) ? clean(after[0]) : null;
+      return [{endpoint, evidence: evidence[0], before, after, date}];
+    });
+  }
+
+  function verifiedSchedule(agency, saved, sourceUrl, selection, confidence = {}) {
+    const values = {...saved, source_url: sourceUrl};
+    for (const [endpoint, date] of Object.entries(selection)) {
+      values['construction_' + endpoint] = date;
+      values[endpoint + '_certainty'] = confidence[endpoint] || 'estimated';
+    }
+    const record = validate(values, agency);
+    for (const endpoint of endpoints) {
+      record[endpoint + '_source_url'] = !record['construction_' + endpoint] || selection[endpoint]
+        ? null : saved?.[endpoint + '_source_url'] || saved?.source_url || null;
+    }
+    return record;
+  }
+
+  return {eligible, apply, endpointLabel, routeEndpointLabel, routeConstructionLabel, projectDateSources, routeDateSources, agencyChanged, reviewSnapshot, reviewNeeded, coverage, atlantaDay, constructionOutlook, matchesFilter, matchesSearch, validate, findingSchedule, verifiedSchedule, certainty};
 });
