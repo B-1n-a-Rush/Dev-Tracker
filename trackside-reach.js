@@ -389,12 +389,7 @@
     const actions=window.TracksideOverviewActions;
     actions.add(main,'brief',button('Open brief',()=>printBrief(model)));
     follow.setAttribute('aria-label','Follow this Reach zone');
-    const followHelp=element('p','overview-actions-note','Development, zone boundary and transfers');
-    followHelp.id='reachWatchCoverage';
-    follow.setAttribute('aria-describedby',followHelp.id);
-    const followOption=element('div');
-    followOption.append(followHelp,band);
-    actions.add(main,'follow',follow,followOption);
+    actions.add(main,'follow',follow,band);
     actions.add(main,'show-zone',button('Show zone on map',()=>{
       if(!toggle.checked)showLayer(true);
       focusZone(zone,true);

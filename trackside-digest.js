@@ -26,26 +26,14 @@ function context(id,text,target,configurable=false){
  button.classList.add('digest-context-button');
  const host=$(id);
  if(!host)return button;
- const description=N('p','overview-actions-note',watchCoverage({projectsOnly:configurable}));
- description.id=id+'FollowHelp';
- button.setAttribute('aria-describedby',description.id);
- window.TracksideOverviewActions.add(host,'follow',button,description);
- if(configurable){
-  const describe=()=>{
-   try{description.textContent=watchCoverage(selectedAreaWatch(target())?.scope||target());}catch{}
-  };
-  window.addEventListener('trackside:watches-updated',describe);
-  new MutationObserver(describe).observe(host.querySelector('h2'),{childList:true,characterData:true,subtree:true});
- }
+ window.TracksideOverviewActions.add(host,'follow',button);
  return button;
 }
 context('stationDetail','Follow this area',()=>{const s=selectedStation();if(!s)throw Error('Select a station first.');return{type:'station',projectsOnly:true,name:s[0]+' Station',geometry:{type:'Point',coordinates:[s[2],s[1]]},radius:stationBufferRadiusMeters};},true);
 context('corridorDetail','Follow this area',()=>{const c=selectedCorridor();if(!c)throw Error('Select a route first.');return{type:'route',projectsOnly:true,key:window.TracksideCoordinationCore.routeKey({...c.route,kind:c.kind}),name:c.name,radius:corridorBufferRadiusMeters};},true);
 context('studyAreaDetail','Watch this study area',()=>{if(!studyAreaGeometry)throw Error('Draw a study buffer or polygon first.');const s=studyAreaGeometry;if(s.type==='buffer')return{type:'area',name:'My study buffer',geometry:{type:'Point',coordinates:[s.center[1],s.center[0]]},radius:s.radiusMeters};const ring=s.points.map(p=>[p.lng,p.lat]);ring.push([...ring[0]]);return{type:'area',name:'My study area',geometry:{type:'Polygon',coordinates:[ring]},radius:0};});
-const busWatch=B('Watch this bus route',()=>{const line=$('busRoute')?.value;if(!line)return;const close=$('closeLocalBusWorkspace');close?.click();if($('localBusWorkspace')?.open)return;open({type:'bus',key:'bus:'+line,name:window.TracksideLocalBus?.network?.data.routes.find(r=>r.line_id===line)?.line_name,radius:804.672});});const busWatchNote=N('span','land-note',watchCoverage({type:'bus'}));
-busWatchNote.id='busImpactWatchCoverage';
-busWatch.setAttribute('aria-describedby',busWatchNote.id);
-$('busFit')?.after(busWatch,busWatchNote);
+const busWatch=B('Watch this bus route',()=>{const line=$('busRoute')?.value;if(!line)return;const close=$('closeLocalBusWorkspace');close?.click();if($('localBusWorkspace')?.open)return;open({type:'bus',key:'bus:'+line,name:window.TracksideLocalBus?.network?.data.routes.find(r=>r.line_id===line)?.line_name,radius:804.672});});
+$('busFit')?.after(busWatch);
 function savedIds(){return (typeof projects!=='undefined'?projects:[]).filter(p=>p.saved).map(p=>p.id);}
 function say(text,error=false){$('digestMessage').textContent=text;$('digestMessage').dataset.error=String(error);}
 function read(){try{watches=C.read(localStorage);storageError='';}catch(e){storageError=e.message;watches=[];return;}clearRemovedWatchOutline();}
