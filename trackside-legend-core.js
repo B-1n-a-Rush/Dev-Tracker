@@ -13,6 +13,7 @@ const keySymbols={
  bus:row('Local bus','line','#486b91'),
  corridor:row('Planned transit corridor','dash','#174a83')
 };
+const surroundingProjects=row('Surrounding projects','dot',statusColors.Planning,'',{faded:true});
 const unique=items=>[...new Set(items||[])];
 const routes=items=>(items||[]).map(r=>row(r.name||r.line_name,r.dashed?'dash':'line',r.color||r.line_color,r.mode||'',{
  ...(r.sharedColors?{colors:r.sharedColors.map(c=>color(c))}:{}),
@@ -23,7 +24,9 @@ function main(s={}){
  const groups=[];
  const contextAreas=[s.cityContext&&'the city boundary',s.stationContext&&'the selected station buffer',s.routeContext&&'the selected route area',s.reachContext&&'the selected Reach zone',s.studyContext&&'the study boundary'].filter(Boolean);
  const contextBoundary=contextAreas.length>1?'one or more selected areas':contextAreas[0];
- if(s.projects){const rows=unique(s.projectStatuses||['Construction','Planning','Complete']).filter(k=>statusColors[k]).map(k=>row(k,'dot',statusColors[k]));if(s.clustered&&!s.projectEmpty)rows.push({...keySymbols.cluster,label:'Grouped projects',note:'Number shows project count. Darker blue means more projects.'});groups.push(group('projects','Development',rows,s.projectEmpty?'Enabled; no filtered project pins are currently shown.':contextBoundary?'Faded projects are outside '+contextBoundary+'.':''));}
+ if(s.projects){const rows=unique(s.projectStatuses||['Construction','Planning','Complete']).filter(k=>statusColors[k]).map(k=>row(k,'dot',statusColors[k]));if(s.clustered&&!s.projectEmpty)rows.push({...keySymbols.cluster,label:'Grouped projects',note:'Number shows project count. Darker blue means more projects.'});if(contextBoundary)rows.push(surroundingProjects);
+ groups.push(group('projects','Development',rows,s.projectEmpty?'Enabled; no filtered project pins are currently shown.':
+  contextBoundary?'Solid pins match this view. Surrounding projects are faded outside '+contextBoundary+'.':''));}
  if(s.rail)groups.push(group('rail','MARTA rail lines',routes(s.railRoutes),'Paired colors identify shared rail segments.',true));
  if(s.stations)groups.push(group('stations','Rail stations',[keySymbols.station]));
  if(s.reach?.enabled){

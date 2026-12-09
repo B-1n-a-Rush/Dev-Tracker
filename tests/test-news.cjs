@@ -14,6 +14,30 @@ test('Unsafe links are excluded; duplicate URLs are deduplicated within each pro
  const a=article(),b={...a,id:'2'},c={...a,id:'3',project_id:'b'};
  assert.equal(N.sorted([a,b,c,{...a,id:'4',url:'javascript:alert(1)'}]).length,2);
 });
+test('Adding and removing infrastructure coverage preserves unread development changes for the same area',async()=>{
+ const geometry={type:'Point',coordinates:[-84.4,33.75]};
+ const w={...watch(),scope:{type:'station',geometry,radius:804.672,projectsOnly:true}};
+ const comparison=(watch,changed)=>C.snapshot(watch,{at:now,groups:{
+  projects:{ok:true,items:[changed?C.project({id:'a',name:'Project a',longitude:-84.4,latitude:33.75,status:'Construction'}):project('a')]},
+  'infra:example':{ok:true,items:[]}
+ }});
+ const reviewed=C.reviewed(w,await comparison(w,false));
+ const broader={...reviewed,scope:C.scope({...w.scope,projectsOnly:false})};
+ const current=await comparison(broader,true),updated=C.preserveSourceBaselines(broader,current);
+ const delta=C.changes(updated,current);
+ assert.equal(updated.reviewedAt,reviewed.reviewedAt);
+ assert.deepEqual(updated.baseline.projects,reviewed.baseline.projects);
+ assert.ok(updated.baseline['infra:example']);
+ assert.equal(delta.coverageChanged,false);
+ assert.equal(delta.items.length,1);
+ assert.deepEqual(delta.items[0].fields.map(f=>f.key),['status']);
+ const narrower={...updated,scope:w.scope};
+ const narrow=await comparison(narrower,true);
+ assert.equal(C.changes(C.preserveSourceBaselines(narrower,narrow),narrow).items.length,1);
+ const moved={...broader,scope:{...broader.scope,radius:1609.344}};
+ const movedSnapshot=await comparison(moved,true);
+ assert.equal(C.changes(C.preserveSourceBaselines(moved,movedSnapshot),movedSnapshot).coverageChanged,true);
+});
 test('Project watch includes only articles for its saved project',async()=>{const s=await snap(watch(),[article(),article('2','b')]);assert.equal(s.groups.news.items.length,1);assert.equal(s.groups.news.items[0].values.projectId,'a');});
 test('Spatial watch joins news to project location, retaining only nearby coverage',async()=>{const w=watch();w.scope={type:'station',geometry:{type:'Point',coordinates:[-84.4,33.75]},radius:804.672};const s=await C.snapshot(w,{at:now,groups:{news:{ok:true,items:[C.news(article(),project('a')),C.news(article('2','b'),project('b',-85))]}}});assert.equal(s.groups.news.items.length,1);});
 test('Existing watches migrate without declaring their entire article history newly discovered',async()=>{const w=watch(),s=await snap(w,[article()]),delta=C.changes(w,s);assert.equal(delta.items.length,0);assert.ok(delta.initial.includes('news'));const base=C.reviewed(w,s);assert.equal(C.changes(base,s).items.length,0);assert.equal(C.parse(JSON.stringify({version:1,watches:[base]}))[0].baseline.news.items.length,1);});

@@ -32,7 +32,7 @@ for(const [category,entries] of [
  ['Project details', [['projectStatusFilter','Project status'],['developmentTypeOptions','Development type'],['residentialUnitsFilter','Residential units'],['driOnlyFilter','DRI projects only']]],
  ['Transit access', [['station','Rail station'],['stationRadiusFilter','Station radius'],['corridorFilter','Transit corridor'],['localBusProjectFilter','Local bus route',['openBusFilterOverview']],['secondLocalBusProjectFilter','Compare with a second local route']]],
  ['Location', [['cityFilter','City'],['countyFilter','County']]],
- ['Dates and news', [['recentlyUpdated','Updated in past 30 days'],['verifiedDateFilter','Recorded project date'],['recentNewsFilter','Recent news',['recentNewsStatus','retryRecentNews']]]]
+ ['Dates and news', [['recentlyUpdated','Updated in past 30 days'],['verifiedDateFilter','Last verified'],['recentNewsFilter','Recent news',['recentNewsStatus','retryRecentNews']]]]
 ]){
  const group=make('optgroup');
  group.label=category;

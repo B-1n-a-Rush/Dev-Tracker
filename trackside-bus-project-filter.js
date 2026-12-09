@@ -39,7 +39,12 @@
   followButton.type = 'button';
   followButton.id = 'busRouteFollow';
   followButton.textContent = 'Follow this route';
-  actions.add(profile, 'follow', followButton);
+  const watchCoverage = document.createElement('p');
+  watchCoverage.id = 'busRouteWatchCoverage';
+  watchCoverage.className = 'overview-actions-note';
+  watchCoverage.textContent = 'Development and infrastructure';
+  followButton.setAttribute('aria-describedby', watchCoverage.id);
+  actions.add(profile, 'follow', followButton, watchCoverage);
 
   const impactsButton = document.createElement('button');
   impactsButton.type = 'button';

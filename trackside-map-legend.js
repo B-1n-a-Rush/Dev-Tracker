@@ -5,7 +5,7 @@ const C=window.TracksideLegendCore;if(!C||typeof map==='undefined')return;
 const $=id=>document.getElementById(id),N=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e;},panels=new Map();
 let scheduled=false,printing=false;
 function swatch(row){
- const e=N('span','ts-key-swatch ts-key-'+row.kind);
+ const e=N('span','ts-key-swatch ts-key-'+row.kind+(row.faded?' ts-key-faded':''));
  e.setAttribute('aria-hidden','true');
  if(row.kind==='cluster'){e.textContent='3';return e;}
  if(row.kind==='status-palette'){

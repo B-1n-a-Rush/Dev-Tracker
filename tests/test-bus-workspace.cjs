@@ -56,6 +56,16 @@ test('90-day starts use Atlanta dates and stay synchronized across results, map,
  assert.equal(snap(h).controls.busSchedule.value,'');
  assert.equal(snap(h).rows.length,screened);
 });
+test('Construction endpoint labels appear beside the dates in the list and timeline',async()=>{
+ const h=fixture({admin:false});
+ const [row]=h.rows;
+ Object.assign(row,{source:{...row.source,kind:'atlanta'},start:'2026-12-20',finish:'2027-02-01',scheduleType:'Construction',
+  manualSchedule:{construction_start:'2026-12-20',start_certainty:'confirmed',construction_finish:'2027-02-01',finish_certainty:'estimated'}});
+ await h.ctx.TracksideLocalBus.open();
+ const pattern=/Dec 20, 2026 \(Confirmed\) → Feb 1, 2027 \(Estimated\)/;
+ assert.match(snap(h).rows.find(f=>f.id===row.id).timing,pattern);
+ assert.match(snap(h).timeline.rows.find(f=>f.id===row.id).label,pattern);
+});
 test('Project type narrows results, timeline, overlap windows and CSV with other filters',async()=>{
  const h=fixture({admin:false});
  const [road,utility]=h.rows;

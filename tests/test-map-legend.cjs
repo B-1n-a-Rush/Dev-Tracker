@@ -46,6 +46,22 @@ function uiHarness(){
 }
 test('UI observers initialize and repeated updates coalesce into one frame',()=>{const h=uiHarness();assert.equal(h.observed.length,1);for(let i=0;i<100;i++)h.context.window.TracksideMapLegend.refresh();assert.equal(h.frames.length,1);h.flush();assert.equal(h.area.children.length,1);});
 test('Main legend connects compact symbols to grouped marker and route examples',()=>{const h=uiHarness(),box=h.area.children[0],chips=box.querySelectorAll('.ts-map-mini-item');assert.equal(chips.length,6);assert.deepEqual(chips[0].querySelectorAll('.ts-key-status-dot').map(dot=>dot.style['--key-color']),['#7b61c7','#f4a261','#3d9bd1']);assert.match(chips[3].textContent,/Existing transit/);assert.equal(chips[4].hidden,true);assert.match(chips[5].textContent,/Planned transit corridor/);const sections=box.querySelectorAll('.ts-key-section');assert.deepEqual(sections.map(section=>section.children[0].textContent),['Map markers','Transit lines']);assert.equal(sections[0].querySelector('.ts-key-ring').style['--key-color'],'#14251e');const route=sections[1].querySelectorAll('.ts-key-row').find(row=>row.textContent.includes('Example BRT'));assert.equal(route.querySelector('.ts-key-dash').style['--key-color'],'#563d8f');assert.equal(route.querySelector('.ts-key-dash').style['--key-dash-repeat'],(800/18)+'%');});
+test('Surrounding pins are explained only in the expanded legend while context is visible',()=>{
+ const h=uiHarness(),key=h.area.children[0],refresh=()=>{h.context.window.TracksideMapLegend.refresh();h.flush();};
+ const compact=key.querySelector('.ts-map-mini'),body=()=>key.querySelector('.ts-key-body');
+ h.context.focusedStationName='North Avenue';
+ h.context.contextProjects=[{status:'Complete'}];
+ refresh();
+ assert.match(compact.textContent,/Development/);
+ assert.doesNotMatch(compact.textContent,/Surrounding projects/);
+ assert.match(body().textContent,/Solid pins match this view/);
+ assert.match(body().textContent,/outside the selected station buffer/);
+ assert.ok(body().querySelector('.ts-key-faded'));
+ h.context.contextProjects=[];
+ refresh();
+ assert.doesNotMatch(body().textContent,/Surrounding projects/);
+ assert.equal(body().querySelector('.ts-key-faded'),null);
+});
 test('Compact legend follows the displayed local bus route layer',()=>{
  const h=uiHarness(),chip=h.area.children[0].querySelector('.ts-map-mini-bus');
  const bus={enabled:true,loaded:false,routes:[]};

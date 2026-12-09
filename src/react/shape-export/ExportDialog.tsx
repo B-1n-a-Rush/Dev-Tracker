@@ -51,11 +51,14 @@ export function ExportDialog({ bridge }: { bridge: ExportBridge }) {
             </select>
             {state.scope === 'view' && <small>Enabled layers and active filters. Intersecting features are kept whole.</small>}
             {showFadedOption && (
-              <label className="shape-faded-option">
-                <input type="checkbox" checked={state.includeFadedProjects} disabled={state.busy}
-                  onChange={event => actions.setIncludeFadedProjects(event.currentTarget.checked)} />
-                Include faded project pins
-              </label>
+              <>
+                <label className="shape-faded-option">
+                  <input type="checkbox" checked={state.includeFadedProjects} disabled={state.busy}
+                    onChange={event => actions.setIncludeFadedProjects(event.currentTarget.checked)} />
+                  Include surrounding projects
+                </label>
+                <small>Solid pins match this view. Faded pins are surrounding projects.</small>
+              </>
             )}
           </div>
         )}
