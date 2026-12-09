@@ -325,24 +325,180 @@ if(walking&&$('walkLegend')){const key=make('details','ws-walk-map-key');key.app
 
 // The coordination watchlist keeps its original standalone modal, timeline and close guards.
 
-// Keep administrator modules in the real sign-in/control-center dialog.
-const auth=$('authModal'),adminModules=[['qualityWorkspace','Data quality'],['adminInfrastructureReview','Infrastructure Review'],['adminReports','Public reports'],['adminNewsReview','News review'],['adminProposals','Suggested changes'],['adminRouteManager','Route files'],['adminSR2T','SR2T sites'],['adminHistory','History'],['adminExports','Exports'],['adminTeamAccess','Team access'],['adminOwnerTools','Owner Tools']];
-const adminTabs=make('nav','ws-admin-tabs');adminTabs.setAttribute('aria-label','Administrator tools');adminTabs.hidden=true;$('authStatus').after(adminTabs);let activeAdminModule='qualityWorkspace';
-function selectAdminModule(id){
-  if(!$(id)||$(id).hidden)return;
-  activeAdminModule=id;
-  syncAdmin();
+// Keep the existing administrator tools organized inside the control center.
+const auth=$('authModal');
+const adminGroups=[
+  ['Review',[
+    ['adminProposals','Suggested changes','chart-bar',true],
+    ['adminInfrastructureReview','Infrastructure Review','path',true],
+    ['adminReports','Public reports','bookmark-simple',true],
+    ['adminNewsReview','News review','newspaper',true]
+  ]],
+  ['Data & map',[
+    ['qualityWorkspace','Data quality','chart-bar'],
+    ['adminRouteManager','Route files','path'],
+    ['adminSR2T','SR2T sites','map-trifold']
+  ]],
+  ['Administration',[
+    ['adminHistory','History','bookmark-simple'],
+    ['adminExports','Exports','stack'],
+    ['adminTeamAccess','Team access','gear-six'],
+    ['adminOwnerTools','Owner Tools','gear-six']
+  ]]
+];
+const adminLayout=make('div','ws-admin-layout');
+const adminTabs=make('nav','ws-admin-sidebar');
+adminTabs.id='workspaceAdminTools';
+adminTabs.setAttribute('aria-label','Administrator tools');
+const adminContent=make('div','ws-admin-content');
+const adminToggle=make('button','ws-admin-toggle','Admin tools');
+adminToggle.type='button';
+adminToggle.setAttribute('aria-controls',adminTabs.id);
+const adminButtons=new Map();
+const reviewBadges=new Map();
+const countRequests=new Map();
+let activeAdminModule='adminProposals',adminOpen=false,adminMenuOpen=false,lastCountRefresh=0;
+adminLayout.hidden=true;
+adminLayout.append(adminToggle,adminTabs,adminContent);
+$('authForm').after(adminLayout);
+
+for(const [group,items] of adminGroups){
+  const navGroup=make('section','ws-admin-group');
+  navGroup.append(make('h3','ws-admin-group-heading',group));
+  for(const [id,label,image,hasCount] of items){
+    const section=$(id);
+    if(!section)continue;
+    section.dataset.wsAdminSection=id;
+    adminContent.append(section);
+    const button=make('button','ws-admin-tool');
+    button.type='button';
+    button.dataset.wsAdmin=id;
+    button.setAttribute('aria-controls',id);
+    button.append(icon(image),make('span','ws-admin-tool-label',label));
+    if(hasCount){
+      const badge=make('span','ws-admin-count');
+      badge.hidden=true;
+      badge.setAttribute('aria-hidden','true');
+      button.append(badge);
+      reviewBadges.set(id,{button,badge,label});
+    }
+    button.addEventListener('click',()=>selectAdminModule(id));
+    navGroup.append(button);
+    adminButtons.set(id,button);
+  }
+  adminTabs.append(navGroup);
 }
-for(const[id,label]of adminModules){const section=$(id);if(!section)continue;section.dataset.wsAdminSection=id;const b=make('button','',label);b.type='button';b.dataset.wsAdmin=id;b.addEventListener('click',()=>selectAdminModule(id));adminTabs.append(b);}
+
+function setAdminCount(id,count){
+  const {button,badge,label}=reviewBadges.get(id);
+  badge.hidden=!Number.isSafeInteger(count)||count<=0;
+  badge.textContent=badge.hidden?'':count.toLocaleString();
+  if(badge.hidden)button.removeAttribute('aria-label');
+  else button.setAttribute('aria-label',label+', '+count+' pending');
+}
+async function refreshAdminCount(id){
+  if(!adminOpen||!reviewBadges.has(id)||!window.tracksideSupabase?.countAdminReviewQueue)return;
+  const request=Symbol();
+  countRequests.set(id,request);
+  let count=null;
+  try{count=await window.tracksideSupabase.countAdminReviewQueue(id);}
+  catch{/* An unavailable count must not look like an empty queue. */}
+  if(adminOpen&&countRequests.get(id)===request)setAdminCount(id,count);
+}
+function refreshAdminCounts(){
+  lastCountRefresh=Date.now();
+  for(const id of reviewBadges.keys())void refreshAdminCount(id);
+}
+function syncAdminMenu(){
+  adminTabs.hidden=phoneQuery.matches&&!adminMenuOpen;
+  const current=adminButtons.get(activeAdminModule)?.querySelector('.ws-admin-tool-label')?.textContent;
+  adminToggle.textContent=current?'Tools · '+current:'Admin tools';
+  adminToggle.setAttribute('aria-label',current?'Admin tools · '+current:'Admin tools');
+  adminToggle.setAttribute('aria-expanded',String(adminMenuOpen));
+}
+adminToggle.addEventListener('click',()=>{
+  adminMenuOpen=!adminMenuOpen;
+  syncAdminMenu();
+  if(adminMenuOpen)adminButtons.get(activeAdminModule)?.focus({preventScroll:true});
+});
+adminTabs.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&phoneQuery.matches&&adminMenuOpen){
+    event.preventDefault();
+    event.stopPropagation();
+    adminMenuOpen=false;
+    syncAdminMenu();
+    adminToggle.focus();
+  }
+});
+phoneQuery.addEventListener('change',()=>{
+  adminMenuOpen=false;
+  syncAdminMenu();
+});
+function selectAdminModule(id){
+  if(!adminButtons.has(id)||$(id).hidden)return;
+  activeAdminModule=id;
+  adminMenuOpen=false;
+  syncAdmin();
+  auth.querySelector('.auth-card').scrollTop=0;
+  if(phoneQuery.matches)adminToggle.focus({preventScroll:true});
+}
 $('adminOwnerTools')?.addEventListener('click',event=>{
   const id=event.target.closest('[data-owner-admin-section]')?.dataset.ownerAdminSection;
   if(!id)return;
   selectAdminModule(id);
   if(id==='qualityWorkspace')setQualityTab('monitoring');
-  adminTabs.querySelector('[data-ws-admin="'+id+'"]')?.focus();
+  if(!phoneQuery.matches)adminButtons.get(id)?.focus();
 });
-function syncAdmin(){const source=$('adminButton'),active=source.classList.contains('is-authenticated'),label=active?'Admin':source.textContent.trim()||'Login';adminLabel.textContent=label;adminNav.setAttribute('aria-label',active?'Admin control center':label);adminNav.title=active?'Admin control center':label;adminTabs.hidden=!active;if($(activeAdminModule)?.hidden)activeAdminModule='qualityWorkspace';for(const[id]of adminModules){const section=$(id),b=adminTabs.querySelector('[data-ws-admin="'+id+'"]');if(!section||!b)continue;b.hidden=section.hidden;const selected=id===activeAdminModule;section.classList.toggle('ws-admin-inactive',active&&!selected);b.classList.toggle('active',selected);b.setAttribute('aria-pressed',String(selected));}if(!active)auth.removeAttribute('data-workspace-admin');else auth.dataset.workspaceAdmin=activeAdminModule;window.TracksideInfrastructureReview?.select(active&&auth.classList.contains('open')&&activeAdminModule==='adminInfrastructureReview');window.TracksideOwnerTools?.select(active&&auth.classList.contains('open')&&activeAdminModule==='adminOwnerTools');}
-new MutationObserver(syncAdmin).observe(auth,{attributes:true,attributeFilter:['class']});new MutationObserver(syncAdmin).observe($('adminButton'),{attributes:true,childList:true,subtree:true});new MutationObserver(syncAdmin).observe($('adminTeamAccess'),{attributes:true,attributeFilter:['hidden']});new MutationObserver(syncAdmin).observe($('adminOwnerTools'),{attributes:true,attributeFilter:['hidden']});syncAdmin();
+adminContent.addEventListener('click',event=>{
+  const section=event.target.closest('[data-ws-admin-section]');
+  if(section&&(event.target.closest('.history-refresh')?.textContent.trim()==='Refresh'
+    ||event.target.closest('#refreshAdminProposals,#refreshAdminReports,#refreshAdminNewsReview'))){
+    void refreshAdminCount(section.id);
+  }
+});
+window.addEventListener('trackside:admin-review-changed',event=>void refreshAdminCount(event.detail?.section));
+window.addEventListener('focus',()=>{
+  if(adminOpen&&Date.now()-lastCountRefresh>=30000)refreshAdminCounts();
+});
+function syncAdmin(){
+  const source=$('adminButton');
+  const active=source.classList.contains('is-authenticated');
+  const open=active&&auth.classList.contains('open');
+  adminLabel.textContent=active?'Admin':source.textContent.trim()||'Login';
+  adminNav.title=active?'Admin control center':adminLabel.textContent;
+  adminNav.setAttribute('aria-label',adminNav.title);
+  adminLayout.hidden=!active;
+  if($(activeAdminModule)?.hidden)activeAdminModule=[...adminButtons.keys()].find(id=>!$(id).hidden)||'adminProposals';
+
+  for(const [id,button] of adminButtons){
+    const section=$(id);
+    const selected=id===activeAdminModule;
+    button.hidden=section.hidden;
+    button.classList.toggle('active',selected);
+    section.classList.toggle('ws-admin-inactive',!selected);
+    if(selected)button.setAttribute('aria-current','true');
+    else button.removeAttribute('aria-current');
+  }
+  if(active)auth.dataset.workspaceAdmin=activeAdminModule;
+  else auth.removeAttribute('data-workspace-admin');
+
+  if(adminOpen!==open){
+    adminOpen=open;
+    adminMenuOpen=false;
+    if(open)refreshAdminCounts();
+    else countRequests.clear();
+  }
+  if(!active)for(const id of reviewBadges.keys())setAdminCount(id,null);
+  syncAdminMenu();
+  window.TracksideInfrastructureReview?.select(open&&activeAdminModule==='adminInfrastructureReview');
+  window.TracksideOwnerTools?.select(open&&activeAdminModule==='adminOwnerTools');
+}
+const adminObserver=new MutationObserver(syncAdmin);
+adminObserver.observe(auth,{attributes:true,attributeFilter:['class']});
+adminObserver.observe($('adminButton'),{attributes:true,childList:true,subtree:true});
+for(const id of adminButtons.keys())adminObserver.observe($(id),{attributes:true,attributeFilter:['hidden']});
+window.TracksideAdminNavigation={select:selectAdminModule};
+syncAdmin();
 document.addEventListener('keydown',e=>{if(e.key!=='Escape'||document.querySelector('.modal.open,dialog[open]:modal'))return;if(mode==='review'){e.preventDefault();activate('explore');navButtons.get('explore')?.focus({preventScroll:true});return;}if(!currentDock)return;e.preventDefault();currentDock.close();});
 if($('routeUploadFile')){$('routeUploadFile').style.display='block';$('routeUploadFile').style.position='static';$('routeUploadFile').style.opacity='1';$('routeUploadFile').style.width='100%';$('routeUploadFile').style.height='auto';}
 setSidebarCollapsed(false,false);setCurrentNavigation();

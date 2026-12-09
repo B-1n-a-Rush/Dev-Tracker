@@ -123,7 +123,7 @@
       error.code = body?.code || null;
       throw error;
     }
-    return body;
+    return options.method === 'HEAD' ? response.headers : body;
   }
 
   async function refreshSession(session) {
@@ -290,6 +290,31 @@
       sessionError.code = 'admin_session_inactive';
       throw sessionError;
     }
+  }
+
+
+  const adminReviewQueues = {
+    adminProposals:'project_change_proposals?select=id&status=eq.pending',
+    adminInfrastructureReview:'infrastructure_source_findings?select=id&decision=eq.pending',
+    adminReports:'project_information_reports?select=id&status=eq.pending',
+    adminNewsReview:'project_news_articles?select=id&review_status=eq.pending'
+  };
+
+  async function countAdminReviewQueue(section) {
+    if (!Object.hasOwn(adminReviewQueues, section)) throw Error('Unknown review queue.');
+    const headers = await dataRequest(adminReviewQueues[section] + '&limit=1', {
+      method: 'HEAD', headers: {Prefer: 'count=exact'}, cache: 'no-store'
+    }, true);
+    const total = headers.get('content-range')?.match(/\/(\d+)$/)?.[1];
+    const count = total === undefined ? null : Number(total);
+    return Number.isSafeInteger(count) ? count : null;
+  }
+
+  function announceReviewChange(section, result) {
+    if (typeof window.dispatchEvent === 'function' && typeof window.CustomEvent === 'function') {
+      window.dispatchEvent(new window.CustomEvent('trackside:admin-review-changed', {detail:{section}}));
+    }
+    return result;
   }
 
   async function getAdminMembership() {
@@ -459,16 +484,17 @@
       body:JSON.stringify({decision,review_note})
     }, true);
     if (rows?.length !== 1) throw Error('Another administrator changed this finding. Refresh findings and verify the latest decision.');
-    return rows[0];
+    return announceReviewChange('adminInfrastructureReview',rows[0]);
   }
 
   async function publishInfrastructureSourceDates(id, version, note, schedule, baseline) {
-    return dataRequest('rpc/publish_infrastructure_source_dates',{
+    const result = await dataRequest('rpc/publish_infrastructure_source_dates',{
       method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({
         p_id:id, p_version:version, p_note:note, p_schedule:schedule,
         p_updated_at:baseline?.updated_at ?? null
       })
     },true);
+    return announceReviewChange('adminInfrastructureReview',result);
   }
 
   async function listInfrastructureDates() {
@@ -803,7 +829,7 @@
   }
 
   async function reviewChangeProposal(proposalId, decision, note = '') {
-    return dataRequest('rpc/review_project_change_proposal', {
+    const result = await dataRequest('rpc/review_project_change_proposal', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -814,10 +840,11 @@
         p_note: note || null
       })
     }, true);
+    return announceReviewChange('adminProposals',result);
   }
 
   async function reviewChangeProposalFields(proposalId, approvedFields, rejectedFields, note = '') {
-    return dataRequest('rpc/review_project_change_proposal_fields', {
+    const result = await dataRequest('rpc/review_project_change_proposal_fields', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -829,10 +856,11 @@
         p_note: note || null
       })
     }, true);
+    return announceReviewChange('adminProposals',result);
   }
 
   async function reviewChangeProposalsBulk(proposalIds, note = '') {
-    return dataRequest('rpc/review_project_change_proposals_bulk', {
+    const result = await dataRequest('rpc/review_project_change_proposals_bulk', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -842,6 +870,7 @@
         p_note: note || null
       })
     }, true);
+    return announceReviewChange('adminProposals',result);
   }
 
   async function submitProjectInformationReport(projectId, category, details, sourceUrl = '') {
@@ -911,7 +940,7 @@
       body: JSON.stringify({p_report_id: report.id, p_baseline: report.status_updated_at, p_project: toRow(project, sortOrder)})
     }, true);
     if (!row?.id) throw new Error('The published project could not be found.');
-    return fromRow(row);
+    return announceReviewChange('adminReports',fromRow(row));
   }
 
   async function listAutomationReviewProjects() {
@@ -919,7 +948,7 @@
   }
 
   async function reviewProjectSubmission(reportId, status, resolutionNote = '') {
-    return dataRequest('rpc/admin_review_project_submission', {
+    const result = await dataRequest('rpc/admin_review_project_submission', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -930,6 +959,7 @@
         p_resolution_note: resolutionNote || null
       })
     }, true);
+    return announceReviewChange('adminReports',result);
   }
 
   async function listProjectNews(projectId, limit = 5) {
@@ -981,7 +1011,7 @@
   }
 
   async function reviewProjectNewsArticle(articleId, decision, note = '') {
-    return dataRequest('rpc/review_project_news_article', {
+    const result = await dataRequest('rpc/review_project_news_article', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -992,6 +1022,7 @@
         p_note: note || null
       })
     }, true);
+    return announceReviewChange('adminNewsReview',result);
   }
 
   async function listSR2TSites(includeDrafts = false, includeRemoved = false) {
@@ -1131,6 +1162,7 @@
     listOwnerAutomationStatus,
     changeOwnerRoute,
     listRouteSchedules,
+    countAdminReviewQueue,
     listInfrastructureSourceFindings,
     saveInfrastructureSourceReview,
     publishInfrastructureSourceDates,
