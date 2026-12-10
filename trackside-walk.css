@@ -18,10 +18,11 @@
 .walk-stop-options .walk-button[aria-current]::after{content:' · Selected'}
 .walk-legend-title{font-size:11px;font-weight:600;margin-top:12px;color:var(--brand-blue,#174a83)}.walk-legend{gap:9px 14px}.walk-legend span{white-space:nowrap}
 .walk-path-tooltip{
- max-width:min(260px,calc(100vw - 40px));border:1px solid var(--brand-blue-line,#c7d8ed);border-radius:8px;
+ width:max-content;max-width:min(260px,calc(100vw - 40px));border:1px solid var(--brand-blue-line,#c7d8ed);border-radius:8px;
  background:#fffefa;color:var(--brand-blue,#174a83);box-shadow:0 3px 12px #174a8322;line-height:1.5;font-size:11px;padding:9px 11px
 }
-.walk-path-info{white-space:normal;overflow-wrap:anywhere}
+.walk-path-info{white-space:normal;overflow-wrap:break-word}
+.leaflet-popup .walk-path-info{width:max-content;max-width:min(236px,calc(100vw - 72px))}
 .walk-path-info strong{display:block;margin-bottom:3px}
 .walk-origin-summary{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:6px 12px}
 #walkOriginNote{min-width:0;flex:1 1 160px}
