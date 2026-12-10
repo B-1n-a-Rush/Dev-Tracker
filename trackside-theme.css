@@ -185,7 +185,7 @@
     color: var(--brand-orange-ink);
   }
 
-  body :is(.map-share-copy, .map-share-preview, .shape-primary, .walk-button.primary,
+  body :is(.shape-primary, .walk-button.primary,
     .following-tabs [aria-selected=true], .guide-topic[aria-pressed=true]) {
     background: var(--brand-blue);
     border-color: var(--brand-blue);

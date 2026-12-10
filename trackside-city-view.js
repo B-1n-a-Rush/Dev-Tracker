@@ -45,13 +45,15 @@ optionsDialog.addEventListener('close',()=>{
 heading.append(title,optionsButton);
 const report=create('p','','land-message');
 title.tabIndex=-1;
-const overviewPicker=create('div','','city-overview-picker');
+const overviewPicker=create('div','','land-field map-layer-picker city-overview-picker');
 const overviewCity=create('select'),openCity=create('button','Open','land-button');
-overviewCity.setAttribute('aria-label','City overview');
+const overviewCityLabel=create('label','City overview');
+overviewCity.id='cityOverviewPicker';
+overviewCityLabel.htmlFor=overviewCity.id;
 overviewCity.add(new Option('Choose a city overview',''));
 openCity.type='button';
 openCity.disabled=true;
-overviewPicker.append(overviewCity,openCity);
+overviewPicker.append(overviewCityLabel,overviewCity,openCity);
 $('layerCityLimits').closest('label').after(overviewPicker);
 caption.setAttribute('data-overview-subtitle','');
 const layers=create('fieldset','','city-view-layers'),legend=create('legend','Layers in this view');

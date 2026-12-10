@@ -53,5 +53,3 @@
 .reach-section > .area-view-button { margin-top: 7px; }
 .reach-lookup { padding: .58rem 0; }
 .reach-lookup p, .reach-lookup-row { margin: .25rem 0; }
-.reach-picker { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .35rem; margin: .3rem 0; }
-.reach-picker select { min-width: 0; width: 100%; font: inherit; font-size: .84rem; color: #172944; }

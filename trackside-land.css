@@ -93,3 +93,5 @@
 .infra-review-item > .infra-review-form{grid-template-columns:minmax(0,1fr)}
 .infra-review-form-actions{flex-wrap:wrap}
 .infra-review-result:empty,.infra-review-item > .land-message:empty{display:none}
+.map-layer-picker { grid-template-columns: minmax(0, 1fr) auto; margin: .3rem 0; }
+.map-layer-picker label { grid-column: 1 / -1; }
