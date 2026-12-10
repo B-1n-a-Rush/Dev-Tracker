@@ -1,10 +1,43 @@
 const runtimeFile = require('./helpers/runtime-file.cjs');
 const assert = require('node:assert/strict');
 const {test} = require('node:test');
+const {gzipSync} = require('node:zlib');
 const dates = require(runtimeFile('trackside-infrastructure-dates.js'));
 const coord = require(runtimeFile('trackside-coordination-core.js'));
 const here = require(runtimeFile('trackside-here-core.js'));
 const view = require(runtimeFile('trackside-map-view-core.js'));
+
+test('Short links restore the public view and older uncompressed links still open',async()=>{
+  const base='https://example.test/tracker/';
+  const state={
+    v:1,map:[33.75918453,-84.39150831,12],workspace:'layers',cluster:false,
+    filters:{q:'Peachtree Café',status:'Planning,Construction',localBusRoute:'78',studyContext:true},
+    layers:{stations:false,stops:true,infrastructure:true},bus:{routeId:'78',network:'demo-feed'},
+    infrastructure:{dates:'starts-next-90'},selection:{type:'study'},
+    study:{type:'polygon',points:Array.from({length:120},(_,i)=>({
+      lat:33.76+0.01*Math.sin(i*Math.PI/60),lng:-84.39+0.02*Math.cos(i*Math.PI/60)
+    }))},
+    privateNotes:'ignore this field'
+  };
+  for(const settings of [{v:1,map:state.map},state]){
+    const expected=view.normalize(settings);
+    const legacyPayload=Buffer.from(JSON.stringify(expected)).toString('base64url');
+    const legacy=base+'?view='+legacyPayload;
+    const short=await view.buildUrl(base+'?project=stale#anchor',settings);
+    assert.ok(short.length<legacy.length/2,'the new link should be less than half as long');
+    assert.deepEqual(await view.readUrl(short),expected);
+    assert.deepEqual(await view.readUrl(legacy),expected);
+    assert.deepEqual([...new URL(short).searchParams.keys()],['view']);
+    assert.equal(new URL(short).hash,'');
+  }
+});
+
+test('Short links reject invalid compression and excessive expanded data',async()=>{
+  const base='https://example.test/tracker/?view=z1.';
+  const oversized=gzipSync(Buffer.from(' '.repeat(8501))).toString('base64url');
+  await assert.rejects(view.readUrl(base+'invalid'),/could not be read/i);
+  await assert.rejects(view.readUrl(base+oversized),/too large/i);
+});
 
 test('Shared project statuses preserve multiple choices and older single-stage links',()=>{
   const state={v:1,map:[33.76,-84.39,12]};
@@ -15,19 +48,19 @@ test('Shared project statuses preserve multiple choices and older single-stage l
   assert.throws(()=>restore('Planning,Unknown'),/unsupported option/);
 });
 
-test('Shared map links preserve multiple development types and earlier single-type selections',()=>{
+test('Shared map links preserve multiple development types and earlier single-type selections',async()=>{
   const state={v:1,map:[33.76,-84.39,12]};
-  const restore=type=>view.readUrl(view.buildUrl('https://example.test/tracker/',{...state,filters:{type}})).filters.type;
-  assert.equal(restore(undefined),'all');
-  assert.equal(restore('Retail'),'Retail');
-  assert.equal(restore('Residential,Mixed-use'),'Residential,Mixed-use');
+  const restore=async type=>(await view.readUrl(await view.buildUrl('https://example.test/tracker/',{...state,filters:{type}}))).filters.type;
+  assert.equal(await restore(undefined),'all');
+  assert.equal(await restore('Retail'),'Retail');
+  assert.equal(await restore('Residential,Mixed-use'),'Residential,Mixed-use');
 });
 
 test('Shared route comparisons preserve the choice and legacy overlap links',()=>{
   const base={v:1,map:[33.76,-84.39,12]};
   const corridor={kind:'rapid',route:{name:'Northside Drive BRT'}};
   const pair={corridor,localBusRoute:'51'};
-  const restore=filters=>view.readUrl(view.buildUrl('https://example.test/tracker/',{...base,filters})).filters;
+  const restore=filters=>view.decode(view.encode({...base,filters})).filters;
   assert.equal(restore(pair).routeMatchMode,'both');
   assert.equal(restore({...pair,routeMatchMode:'either'}).routeMatchMode,'either');
   assert.equal(restore({...pair,routeMatchMode:'both'}).routeMatchMode,'both');
@@ -129,11 +162,11 @@ test('nearby SR2T results use the nearest public stop and omit drafts and remove
   assert.ok(result.sr2t[0].distance<15);
 });
 
-test('share links round-trip the construction outlook and corridor identity', () => {
+test('share links round-trip the construction outlook and corridor identity', async () => {
   const route={kind:'rapid',route:{id:'26',name:'Clifton BRT'}};
   const state={v:1,map:[33.75,-84.39,12],layers:{infrastructure:true,routes:[route.route]},
     filters:{corridor:route},infrastructure:{dates:'starts-next-90'},selection:{type:'route',...route}};
-  const restored=view.readUrl(view.buildUrl('https://example.test/trackside/',state));
+  const restored=await view.readUrl(await view.buildUrl('https://example.test/trackside/',state));
   assert.equal(restored.infrastructure.dates,'starts-next-90');
   assert.deepEqual(restored.selection,state.selection);
 });

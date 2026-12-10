@@ -29,10 +29,11 @@ test('Infrastructure screening finds sparse crossings and respects holes',()=>{
  assert.equal(intersects({type:'LineString',coordinates:[[.6,.8],[1.4,.8]]}),false);
  assert.equal(intersects(null),false);
 });
-test('City and county survive a shared link and old links still open',()=>{
+test('City and county survive a shared link and old links still open',async()=>{
  const map={v:1,map:[33.75,-84.39,12],filters:{city:id('Atlanta'),county:'DeKalb County'}};
- assert.equal(share.readUrl(share.buildUrl('https://example.test/',map)).filters.city,id('Atlanta'));
- assert.equal(share.readUrl(share.buildUrl('https://example.test/',map)).filters.county,'DeKalb County');
+ const restored=await share.readUrl(await share.buildUrl('https://example.test/',map));
+ assert.equal(restored.filters.city,id('Atlanta'));
+ assert.equal(restored.filters.county,'DeKalb County');
  assert.equal(share.normalize({...map,filters:{}}).filters.city,'all');
  assert.equal(share.normalize({...map,filters:{city:'<malformed>'}}).filters.city,'all');
 });

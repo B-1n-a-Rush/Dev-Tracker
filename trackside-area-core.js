@@ -6,6 +6,7 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
 'use strict';
 const stages=['Planning','Construction','Complete'];
+const activeStageOrder=new Map([['Construction',0],['Planning',1],['Complete',2]]);
 const scopes={
  'centennial-yards':{kind:'master-plan',program:'Centennial Yards'},
  'regional-19':{kind:'master-plan',program:'Centennial Yards'},
@@ -87,11 +88,16 @@ function projectScale(project){
  }
  return '';
 }
-function orderedProjects(projects,order,{updated=()=>0,distance=()=>Infinity}={}){
- if(!['updated','distance','homes'].includes(order))return projects;
- const compare=order==='updated'?(a,b)=>(updated(b)||0)-(updated(a)||0):
+function orderedProjects(projects,order,{updated=()=>0,distance=()=>Infinity,status=project=>project.status}={}){
+ if(!['active','name','updated','distance','homes'].includes(order))return projects;
+ const byName=(a,b)=>String(a.name).localeCompare(String(b.name));
+ if(order==='name')return projects.slice().sort(byName);
+ const byUpdated=(a,b)=>(updated(b)||0)-(updated(a)||0);
+ const stageRank=project=>activeStageOrder.get(status(project))??activeStageOrder.size;
+ const compare=order==='active'?(a,b)=>stageRank(a)-stageRank(b)||byUpdated(a,b):
+  order==='updated'?byUpdated:
   order==='distance'?(a,b)=>distance(a)-distance(b):(a,b)=>(housing(b)??-1)-(housing(a)??-1);
- return projects.slice().sort((a,b)=>compare(a,b)||String(a.name).localeCompare(String(b.name)));
+ return projects.slice().sort((a,b)=>compare(a,b)||byName(a,b));
 }
 function projectAreaLabel(project,{stations,stationRadiusMeters,distance,nearestCorridor}){
  const fallback='MARTA service area';

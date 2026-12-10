@@ -372,10 +372,11 @@
       const point = routePointParts(linkedRoute)[0]?.[0] || [33.75, -84.39];
       const route = linkedRoute.remoteId ? {id: String(linkedRoute.remoteId), name: linkedRoute.name} : {name: linkedRoute.name};
       const reference = {kind: isExistingTransitRoute(linkedRoute) ? 'service' : 'rapid', route};
-      link = window.TracksideMapViewCore.buildUrl(location.href, {
+      link = await window.TracksideMapViewCore.buildUrl(location.href, {
         v: 1, map: [...point, 12], filters: {corridor: reference},
         layers: {routes: [route]}, selection: {type: 'route', ...reference}
       });
+      if (stopped) return;
       publicLink.hidden = !expected;
       if (expected) publicLink.href = link;
       const url = new URL(link);

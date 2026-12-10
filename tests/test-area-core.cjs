@@ -52,7 +52,24 @@ test('Explore sorting is stable, retains all matches and leaves canonical orderi
  const list=[{name:'B',residentialUnits:0},{name:'A',residentialUnits:32},{name:'C',residentialUnits:80}];
  assert.deepEqual(C.orderedProjects(list,'homes').map(p=>p.name),['C','A','B']);
  assert.deepEqual(C.orderedProjects(list,'distance',{distance:p=>p.name==='B'?42:Infinity}).map(p=>p.name),['B','A','C']);
+ assert.deepEqual(C.orderedProjects(list,'name').map(p=>p.name),['A','B','C']);
+ assert.equal(C.orderedProjects(list,'default'),list);
  assert.deepEqual(list.map(p=>p.name),['B','A','C']);
+});
+test('Active project sorting groups displayed stages and sorts each stage by recent changes',()=>{
+ const list=[
+  {name:'Complete project',stage:'Complete',updated:20},
+  {name:'Planning project',stage:'Planning',updated:30},
+  {name:'Older construction',stage:'Construction',updated:10},
+  {name:'Bright construction',stage:'Construction',updated:15},
+  {name:'Ash construction',stage:'Construction',updated:15},
+  {name:'Status missing',updated:40}
+ ];
+ const options={status:project=>project.stage,updated:project=>project.updated};
+ assert.deepEqual(C.orderedProjects(list,'active',options).map(project=>project.name),[
+  'Ash construction','Bright construction','Older construction',
+  'Planning project','Complete project','Status missing'
+ ]);
 });
 test('A project heading uses a mapped station only when its point is in the station buffer',()=>{
  const rules={stations:[['Nearer',100,0],['Recorded',150,0],['Outside',801,0]],stationRadiusMeters:800,

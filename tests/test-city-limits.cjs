@@ -51,9 +51,9 @@ test('SR2T lists the geography of each linked stop and searches city and county'
  assert.deepEqual(sr2t.filter([{...site,is_published:false}],{search:'decatur'},false,false,()=>location.summary),[]);
 });
 
-test('Map sharing remembers City limits independently from the service-area outlines',()=>{
+test('Map sharing remembers City limits independently from the service-area outlines',async()=>{
  const state={v:1,map:[33.75,-84.39,12],layers:{boundaries:false,cities:true}};
- const restored=view.readUrl(view.buildUrl('https://example.test/tracker/',state));
+ const restored=await view.readUrl(await view.buildUrl('https://example.test/tracker/',state));
  assert.equal(restored.layers.cities,true);
  assert.equal(restored.layers.boundaries,false);
  assert.equal(view.normalize({...state,layers:{}}).layers.cities,false);

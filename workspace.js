@@ -168,8 +168,11 @@ updateResultCount();
 const viewSwitch=toolbar.querySelector('.view-switch');sidebar.querySelector('.section-head').after(viewSwitch);toolbar.hidden=true;
 const activeFilters=$('activeFiltersBar');
 function placeActiveFilters(){
+ const listView=shell.classList.contains('list-mode');
+ if(listView&&filters.parentElement!==panelHead)collapse.before(filters);
+ else if(!listView&&filters.parentElement!==main)main.append(filters);
  if(filters.open){if(activeFilters.parentElement!==filterContent)filterHead.after(activeFilters);}
- else if(shell.classList.contains('list-mode')){if(activeFilters.parentElement!==sidebar)resultToolbar.before(activeFilters);}
+ else if(listView){if(activeFilters.parentElement!==sidebar)resultToolbar.before(activeFilters);}
  else if(activeFilters.parentElement!==mapArea)mapArea.append(activeFilters);
 }
 L.DomEvent.disableClickPropagation(activeFilters);L.DomEvent.disableScrollPropagation(activeFilters);

@@ -1,6 +1,6 @@
 /* Portable public map settings only. No records, notes, credentials or storage snapshots. */
 (function(root,factory){if(typeof module==='object'&&module.exports)module.exports=factory();else root.TracksideMapViewCore=factory();})(typeof globalThis!=='undefined'?globalThis:this,function(){
-'use strict';const parameter='view',maxLength=12000;
+'use strict';const parameter='view',maxLength=12000,maxPayloadBytes=8500,compressedPrefix='z1.';
 function object(v){if(!v||typeof v!=='object'||Array.isArray(v))throw Error('This map view is invalid.');return v;}
 function text(v,max=120,fallback=''){if(v===undefined)return fallback;if(typeof v!=='string'||v.length>max||/[\u0000-\u001f\u007f]/.test(v))throw Error('A map-view value is invalid or too long.');return v;}
 function choice(v,values,fallback){const s=v===undefined?fallback:v;if(!values.includes(s))throw Error('This map view contains an unsupported option.');return s;}
@@ -75,9 +75,91 @@ function normalize(value){const v=object(value);if(v.v!==1)throw Error('This map
  if(out.layers.stops)out.layers.bus=true;
  return out;
 }
-function encode(value){const json=JSON.stringify(normalize(value)),bytes=new TextEncoder().encode(json);if(bytes.length>8500)throw Error('This view is too large for a portable link. Use fewer study-area points.');let binary='';for(const b of bytes)binary+=String.fromCharCode(b);return btoa(binary).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');}
-function decode(value){if(typeof value!=='string'||!value.length||value.length>maxLength||!/^[A-Za-z0-9_-]+$/.test(value))throw Error('This shared map link is invalid or too large.');try{const bytes=Uint8Array.from(atob(value.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));return normalize(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes)));}catch(e){if(/map|view|route|Share|Choose/i.test(e.message))throw e;throw Error('This shared map link could not be read.');}}
-function buildUrl(base,value){const u=new URL(base);if(!['http:','https:','file:'].includes(u.protocol))throw Error('Unsupported tracker address.');u.search='';u.hash='';u.searchParams.set(parameter,encode(value));return u.href;}
-function readUrl(value){const u=new URL(value),values=u.searchParams.getAll(parameter);if(!values.length)return null;if(values.length!==1)throw Error('This link contains conflicting map views.');return decode(values[0]);}
+const defaultView=normalize({v:1,map:[0,0,0]});
+
+function compactView(state){
+ const {filters,layers,bus,sr2t,...view}=state;
+ if(view.workspace===defaultView.workspace)delete view.workspace;
+ if(view.cluster===defaultView.cluster)delete view.cluster;
+ if(view.study===null)delete view.study;
+ if(view.selection===null)delete view.selection;
+ for(const [key,section] of Object.entries({filters,layers,bus,sr2t})){
+  const changes=Object.entries(section).filter(([name,value])=>
+   value!==defaultView[key][name]&&(name!=='routes'||value.length>0));
+  if(changes.length)view[key]=Object.fromEntries(changes);
+ }
+ return view;
+}
+
+function serialize(view){
+ const bytes=new TextEncoder().encode(JSON.stringify(view));
+ if(bytes.length>maxPayloadBytes)throw Error('This view is too large for a portable link. Use fewer study-area points.');
+ return bytes;
+}
+function encodeBytes(bytes){
+ let binary='';
+ for(const byte of bytes)binary+=String.fromCharCode(byte);
+ return btoa(binary).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
+}
+function decodeBytes(value){
+ if(!value||value.length>maxLength||!/^[A-Za-z0-9_-]+$/.test(value))throw Error('This shared map link is invalid or too large.');
+ try{return Uint8Array.from(atob(value.replaceAll('-','+').replaceAll('_','/')),c=>c.charCodeAt(0));}
+ catch{throw Error('This shared map link could not be read.');}
+}
+function deserialize(bytes){
+ let view;
+ try{view=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));}
+ catch{throw Error('This shared map link could not be read.');}
+ return normalize(view);
+}
+function encode(value){return encodeBytes(serialize(normalize(value)));}
+function decode(value){
+ if(typeof value!=='string')throw Error('This shared map link is invalid.');
+ return deserialize(decodeBytes(value));
+}
+
+async function decompress(value){
+ const bytes=decodeBytes(value);
+ if(typeof DecompressionStream!=='function')throw Error('This browser cannot open compressed map links.');
+ const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip')).getReader();
+ const unpacked=new Uint8Array(maxPayloadBytes);
+ let length=0;
+ try{
+  for(;;){
+   const chunk=await reader.read();
+   if(chunk.done)break;
+   if(length+chunk.value.length>unpacked.length)throw Error('This shared map link is too large.');
+   unpacked.set(chunk.value,length);
+   length+=chunk.value.length;
+  }
+ }catch(error){
+  void reader.cancel().catch(()=>{});
+  if(error.message==='This shared map link is too large.')throw error;
+  throw Error('This shared map link could not be read.');
+ }
+ return deserialize(unpacked.subarray(0,length));
+}
+async function buildUrl(base,value){
+ const u=new URL(base);
+ if(!['http:','https:','file:'].includes(u.protocol))throw Error('Unsupported tracker address.');
+ u.search='';
+ u.hash='';
+ let encoded;
+ if(typeof CompressionStream==='function'&&typeof DecompressionStream==='function'){
+  const bytes=serialize(compactView(normalize(value)));
+  const stream=new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'));
+  encoded=compressedPrefix+encodeBytes(new Uint8Array(await new Response(stream).arrayBuffer()));
+ }else encoded=encode(value);
+ u.searchParams.set(parameter,encoded);
+ return u.href;
+}
+async function readUrl(value){
+ const values=new URL(value).searchParams.getAll(parameter);
+ if(!values.length)return null;
+ if(values.length!==1)throw Error('This link contains conflicting map views.');
+ const [encoded]=values;
+ if(encoded.length>maxLength)throw Error('This shared map link is too large.');
+ return encoded.startsWith(compressedPrefix)?decompress(encoded.slice(compressedPrefix.length)):decode(encoded);
+}
 return Object.freeze({normalize,encode,decode,buildUrl,readUrl,refKey,parameter,maxLength});
 });

@@ -324,14 +324,15 @@ async function brief(current){
  const stopLinks=sites?.reduce((sum,site)=>sum+site.profile.stops.length,0);
  const unavailable=!land.loadedAt;
  const partial=land.sourceResults.some(source=>!source.ok||source.truncated);
- const routes=brtArtRoutes.filter(route=>isHighCapacityProjectRoute(route)&&current.intersects({
+ const routes=await Promise.all(brtArtRoutes.filter(route=>isHighCapacityProjectRoute(route)&&current.intersects({
   type:'MultiLineString',coordinates:routePointParts(route).map(line=>line.map(([lat,lng])=>[lng,lat]))
- })).sort((a,b)=>transitDisplayMode(a).localeCompare(transitDisplayMode(b))||a.name.localeCompare(b.name)).map(route=>{
+ })).sort((a,b)=>transitDisplayMode(a).localeCompare(transitDisplayMode(b))||a.name.localeCompare(b.name)).map(async route=>{
   const schedule=coordination?.scheduleFor(route);
   const source=TracksideAreaCore.http(schedule?.source_url);
   return {name:route.name,detail:transitDisplayMode(route)+' · '+(source&&schedule.phase?schedule.phase:'Phase not published'),
-   profile:window.TracksideMapView.corridorLink(route),source};
- });
+   profile:await window.TracksideMapView.corridorLink(route),source};
+ }));
+ requireCurrent(current);
  const context=[
   {title:'Infrastructure under construction',lines:unavailable?['Infrastructure feeds unavailable.']:lines(active,'No active construction in the available mapped records.')},
   {title:'Expected starts in the next 90 days',lines:unavailable?['Infrastructure feeds unavailable.']:lines(next,'No upcoming starts with a published date in the available mapped records.')},
