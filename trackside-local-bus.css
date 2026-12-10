@@ -35,7 +35,46 @@
   color: var(--ink, #152c43);
 }
 .bus-stop-popup strong { font-size: 14px; }
+.bus-stop-footer {
+  display: grid;
+  gap: 4px;
+  justify-items: end;
+}
 .bus-stop-popup .bus-stop-impact { color: #93451c; }
+.bus-stop-popup .land-button { justify-self: start; text-align: left; overflow-wrap: anywhere; }
+.bus-stop-popup .bus-stop-copy-button {
+  justify-self: end;
+  min-height: 32px;
+  min-width: 32px;
+  padding: 3px 4px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  box-shadow: none;
+  color: #496078;
+  font-size: 12px;
+  font-weight: 500;
+}
+.bus-stop-popup .bus-stop-copy-button:hover,
+.bus-stop-popup .bus-stop-copy-button:focus-visible {
+  color: var(--brand-blue, #174a83);
+  background: transparent;
+  text-decoration: underline;
+}
+.bus-stop-popup .bus-stop-copy-button:focus-visible {
+  outline: 2px solid var(--brand-blue, #174a83);
+  outline-offset: 1px;
+}
+.bus-stop-copy-field {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 5px;
+  font: inherit;
+  color: inherit;
+  resize: vertical;
+}
+.bus-stop-copy-status { font-size: .85em; }
 .bus-stop-popup .land-link {
   justify-self: start;
   padding-block: 5px;

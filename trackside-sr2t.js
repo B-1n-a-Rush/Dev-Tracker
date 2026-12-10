@@ -288,6 +288,12 @@ async function publicLocations(force=false){
   })().finally(()=>{locationsPending=null;});
   return locationsPending;
 }
+async function sitesForStop(stopId,fingerprint){
+ if(!stopId||!fingerprint)return[];
+ const rows=await publicLocations();
+ if(locationsCache?.network?.fingerprint!==fingerprint)return[];
+ return C.publicSitesForStop(rows,stopId,fingerprint).map(site=>({id:site.site_id,name:site.profile.name}));
+}
 async function citySites(contains){
  const rows=await publicLocations();
  const network=locationsCache.network;
@@ -298,7 +304,7 @@ async function citySites(contains){
  return {sites,network};
 }
 function refreshCityView(){if(dialog.open)render();else if(mainToggle.checked)drawMain();}
-window.TracksideSR2T={publicLocations,citySites,refreshCityView,get mapLayerStatus(){return {loading,available:loaded&&!failed,count:mainEntries.size};},get legendState(){return {enabled:mainToggle.checked,statuses:[...new Set([...mainEntries.values()].map(e=>e.site.profile.status))],count:mainEntries.size};},open,applyMapView,get mapView(){return {search:filters.search,status:filters.status,jurisdiction:filters.jurisdiction,selected:filtered().some(s=>s.site_id===activeSite&&s.is_published&&!s.removed_at)?activeSite:''};},refresh:()=>load(true),get sites(){return sites.slice();},get mapExportKeys(){return new Set(mainEntries.keys());}};
+window.TracksideSR2T={publicLocations,sitesForStop,citySites,refreshCityView,get mapLayerStatus(){return {loading,available:loaded&&!failed,count:mainEntries.size};},get legendState(){return {enabled:mainToggle.checked,statuses:[...new Set([...mainEntries.values()].map(e=>e.site.profile.status))],count:mainEntries.size};},open,applyMapView,get mapView(){return {search:filters.search,status:filters.status,jurisdiction:filters.jurisdiction,selected:filtered().some(s=>s.site_id===activeSite&&s.is_published&&!s.removed_at)?activeSite:''};},refresh:()=>load(true),get sites(){return sites.slice();},get mapExportKeys(){return new Set(mainEntries.keys());}};
 const sharedId=new URL(location.href).searchParams.get('sr2t');if(sharedId)(window.tracksideAppReady||Promise.resolve()).then(()=>open(false,sharedId));
 })();
 

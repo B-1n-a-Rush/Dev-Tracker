@@ -27,4 +27,14 @@ test('Street View uses each current matched stop’s own coordinates',()=>{
  assert(urls.every(url=>url.origin==='https://www.google.com'&&url.searchParams.get('map_action')==='pano'));
  assert.deepEqual(urls.map(url=>url.searchParams.get('viewpoint')),['33.76,-84.39','33.761,-84.391']);
 });
+test('Bus stop links include only published sites with confirmed matches in the active network',()=>{
+ const confirmed={number:'0012',stop_id:'exact',match_status:'matched',network_fingerprint:'current',coordinates:[-84.39,33.76]};
+ const linked=(id,stop,changes={})=>site(id,{profile:{...a.profile,stops:[stop]},...changes});
+ const sites=[linked('First',confirmed),linked('Second',confirmed),linked('Other stop',{...confirmed,stop_id:'other'}),
+  linked('Old network',{...confirmed,network_fingerprint:'old'}),linked('Unconfirmed',{...confirmed,match_status:'needs_review'}),
+  linked('Draft',confirmed,{is_published:false}),linked('Removed',confirmed,{removed_at:'2026-12-01T00:00:00Z'})];
+ assert.deepEqual(C.publicSitesForStop(sites,'exact','current').map(row=>row.site_id),['First','Second']);
+ assert.deepEqual(C.publicSitesForStop(sites,'0012','current'),[]);
+ assert.deepEqual(C.publicSitesForStop(sites,'exact',''),[]);
+});
 console.log(count+' SR2T workspace checks passed');

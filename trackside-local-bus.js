@@ -253,26 +253,81 @@ function paintMain(){window.TracksideMapLegend?.refresh();
   paintMainStops();
 }
 function stopIdsFor(directions){return new Set(stopsForDirections(directions).map(s=>s.stop_id));}
-function stopPopup(stop,hit){
+function addCopyStopAction(card,details,refit){
+  const footer=N('div','bus-stop-footer');
+  const status=N('span','bus-stop-copy-status');
+  status.setAttribute('role','status');
+  status.hidden=true;
+  const manual=N('textarea','bus-stop-copy-field');
+  manual.value=details;
+  manual.readOnly=true;
+  manual.hidden=true;
+  manual.rows=4;
+  manual.setAttribute('aria-label','Stop details to copy');
+  const copy=B('Copy',async()=>{
+    status.hidden=false;
+    try{
+      await copyText(details);
+      manual.hidden=true;
+      status.textContent='Stop details copied.';
+      const focused=document.activeElement===copy;
+      refit();
+      if(focused)copy.focus({preventScroll:true});
+    }catch{
+      status.textContent='Use the text below to copy the stop details.';
+      manual.hidden=false;
+      refit();
+      manual.focus({preventScroll:true});
+      manual.select();
+    }
+  });
+  copy.classList.add('bus-stop-copy-button');
+  copy.setAttribute('aria-label','Copy stop details');
+  footer.append(copy,status,manual);
+  card.append(footer);
+  return footer;
+}
+async function addStopSites(footer,stopId,fingerprint,refit){
+  const sr2t=window.TracksideSR2T;
+  if(!sr2t?.sitesForStop||!fingerprint)return;
+  let sites;
+  try{sites=await sr2t.sitesForStop(stopId,fingerprint);}catch{return;}
+  if(!footer.isConnected||network?.fingerprint!==fingerprint)return;
+  for(const site of sites){
+    footer.before(B('SR2T site · '+site.name,()=>sr2t.open(false,site.id)));
+  }
+  if(sites.length)refit();
+}
+function stopPopup(stop,hit,refit){
   const card=N('div','bus-stop-popup');
-  card.append(N('strong','',stop.stop_name||'Local bus stop'),N('span','','Stop ID '+stop.stop_id));
+  const name=stop.stop_name||'Local bus stop',stopId='Stop ID '+stop.stop_id;
+  const details=[name,stopId];
+  card.append(N('strong','',name),N('span','',stopId));
   const routeIds=routeIdsByStop.get(stop.stop_id);
-  const routes=routeRows.filter(route=>route.mode==='local_bus'&&routeIds?.has(route.line_id))
-    .map(route=>route.number).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+  const routes=[...new Set(routeRows.filter(route=>route.mode==='local_bus'&&routeIds?.has(route.line_id))
+    .map(route=>route.number))].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
   if(routes.length){
     const label=routes.length===1?'Route served: ':'Routes served: ';
-    card.append(N('span','',label+routes.join(', ')));
+    const served=label+routes.join(', ');
+    card.append(N('span','',served));
+    details.push(served);
   }
   if(hit)card.append(N('span','bus-stop-impact','Potential construction impact'));
   const [lng,lat]=stop.geometry.coordinates;
   if(Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180){
+    const coordinates=lat+','+lng;
     const streetView=new URL('https://www.google.com/maps/@');
-    streetView.search=new URLSearchParams({api:'1',map_action:'pano',viewpoint:lat+','+lng}).toString();
-    card.append(link('Open Street View',streetView.href));
+    streetView.search=new URLSearchParams({api:'1',map_action:'pano',viewpoint:coordinates}).toString();
+    const stopMap=new URL('https://www.google.com/maps/search/');
+    stopMap.search=new URLSearchParams({api:'1',query:coordinates}).toString();
+    card.append(link('Open Street View',streetView.href),link('Open stop in Google Maps',stopMap.href));
+    details.push('Map: '+stopMap.href);
   }
+  const footer=addCopyStopAction(card,details.join('\n'),refit);
+  void addStopSites(footer,stop.stop_id,network?.fingerprint,refit);
   return card;
 }
-function updateStopMarkers(layer,markers,stops,bounds,appearance){
+function updateStopMarkers(layer,markers,stops,bounds,appearance,stopMap=map){
   const kept=new Set();
   for(const stop of stops){
     const [lng,lat]=stop.geometry.coordinates,latLng=[lat,lng];
@@ -293,7 +348,17 @@ function updateStopMarkers(layer,markers,stops,bounds,appearance){
     if(entry)layer.removeLayer(entry.dot);
     const dot=L.circleMarker(latLng,{...options,bubblingMouseEvents:false});
     dot.bindTooltip(N('span','',(stop.stop_name||'Local bus stop')+' · '+stop.stop_id+(hit?' · Potential impact—review needed':'')));
-    dot.bindPopup(()=>stopPopup(stop,hit),{className:'bus-stop-card',maxWidth:300});
+    let card;
+    const refit=()=>{
+      const popup=dot.getPopup?.();
+      if(card?.isConnected&&popup?.isOpen())popup.update();
+    };
+    dot.bindPopup(()=>card??=stopPopup(stop,hit,refit),{
+      className:'bus-stop-card',maxWidth:300,
+      maxHeight:Math.max(100,Math.min(300,(stopMap.getSize?.().y??420)-118)),
+      autoPanPaddingTopLeft:[12,70],autoPanPaddingBottomRight:[12,12]
+    });
+    dot.on('popupclose',()=>{card=null;});
     layer.addLayer(dot);
     markers.set(stop.stop_id,{stop,hit,dot,radius:options.radius,weight:options.weight});
   }
@@ -381,7 +446,7 @@ function paintDetailStops(){window.TracksideMapLegend?.refresh();
     if(!hit&&!showAll)return null;
     return {hit,radius:hit?Math.max(3,Math.min(5,zoom-10)):4,color:hit?'#bd6b2f':'#526c5a',
       weight:hit&&zoom>=14?2:1,fillColor:'#fffdf7',fillOpacity:1,renderer:detailStopRenderer};
-  });
+  },busMap);
   $('busMapMessage').textContent=count+' visible route stops. '+(showAll?'':'All-stop display starts at zoom 14. ')+'Full-resolution screening is unchanged by zoom.';
 }
 async function loadReviews(){reviews.clear();reviewReady=false;reviewError='';if(!admin()||!network||!routeChoice.value)return;const line=routeChoice.value,version=network.fingerprint;try{const rows=await api.listCoordinationReviews(C.routeKey(network.network_key,line));if(!admin()||routeChoice.value!==line||network.fingerprint!==version)return;for(const r of rows)reviews.set(r.infrastructure_id+'|'+line,r);reviewReady=true;}catch(e){if(admin()&&routeChoice.value===line&&network.fingerprint===version)reviewError=e.message;}}

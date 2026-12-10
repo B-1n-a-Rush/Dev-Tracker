@@ -152,7 +152,7 @@ test('Under construction now uses the infrastructure outlook throughout local bu
  assert.equal(snap(h).controls.busSchedule.value,'');
  assert.equal(snap(h).rows.length,screened);
 });
-test('Stop cards use unique local routes, correct Street View coordinates and persist while the map pans',async()=>{
+test('Stop cards use unique local routes, keep both map links on the same stop and persist while panning',async()=>{
  const h=fixture({admin:false});
  const [direction]=h.net.data.directions;
  h.net.data.routes.push({line_id:'r7',line_name:'7 Second Route',line_color:'#854421'});
@@ -174,6 +174,19 @@ test('Stop cards use unique local routes, correct Street View coordinates and pe
   assert.equal(url.origin,'https://www.google.com');
   assert.equal(url.searchParams.get('map_action'),'pano');
   assert.equal(url.searchParams.get('viewpoint'),'33.75,-84.44');
+  const fallback=card.children.find(e=>e.tagName==='A'&&e.textContent==='Open stop in Google Maps');
+  assert.equal(fallback.target,'_blank');
+  assert.equal(fallback.rel,'noopener noreferrer');
+  const stopMap=new URL(fallback.href);
+  assert.equal(stopMap.origin,'https://www.google.com');
+  assert.equal(stopMap.pathname,'/maps/search/');
+  assert.equal(stopMap.searchParams.get('api'),'1');
+  assert.equal(stopMap.searchParams.get('query'),url.searchParams.get('viewpoint'));
+  let copied;
+  h.ctx.copyText=async text=>{copied=text;};
+  await card.querySelector('.bus-stop-footer').children.find(e=>e.textContent==='Copy').click();
+  assert.equal(copied,['Example stop','Stop ID s1','Routes served: 7, 14','Map: '+stopMap.href].join('\n'));
+  assert.equal(card.querySelector('.bus-stop-copy-status').textContent,'Stop details copied.');
  }
  h.view.bbox='after-pan';
  await h.fireMap('moveend');
