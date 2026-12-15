@@ -56,7 +56,7 @@
   viewButton.hidden = true;
   select.parentElement.after(viewButton);
 
-  let networkKey = '', checkedAt = 0, loading, selectedRoute, secondRoute;
+  let networkKey = '', networkDetail = '', checkedAt = 0, loading, selectedRoute, secondRoute;
   let routes = new Map();
 
   function hideOverview() {
@@ -136,6 +136,8 @@
         if (previous && !primary && !other) clear();
         else useRoutes(primary || other,primary ? other : null);
         networkKey = key;
+        networkDetail = [active.local_preview ? 'Local preview' : 'Local bus', active.map_name,
+          'Service effective date: ' + (active.effective_date || 'Not provided')].filter(Boolean).join(' · ');
         if (previous) render();
       }
       select.disabled = false;
@@ -185,7 +187,7 @@
     document.getElementById('busRouteDetailName').textContent = selectedRoute.name;
     for (const node of profile.querySelectorAll('.corridor-route-mark,.corridor-buffer-note')) node.style.setProperty('--corridor-color', color);
     renderAreaOverview('busRoute', 'busRouteDetailSummary', nearby, filtered, defaultNote, {
-      kind: 'bus route', name: selectedRoute.name, localBus: { color, geometry: routeGeometry(selectedRoute) },
+      kind: 'bus route', name: selectedRoute.name, localBus: { color, geometry: routeGeometry(selectedRoute), networkDetail },
       note: 'Distances are measured from project pins to mapped stops served by this route.'
     });
   }

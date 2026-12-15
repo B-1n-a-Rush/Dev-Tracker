@@ -627,7 +627,7 @@
 <script src="./trackside-field-core.js?v=20261101-1"></script>
 <script src="./trackside-geometry-cache.js?v=20261101-1"></script>
 <script src="./trackside-data-status-core.js?v=20261103-1"></script>
-<script src="./supabase-data.js?v=20261209-phase-review"></script>
+<script src="./supabase-data.js?v=20261215-network"></script>
 <script src="./trackside-data-status.js?v=20261103-1"></script>
 <script src="./trackside-area-core.js?v=20261210-explore-sorting"></script>
 <script src="./route-file-parser.js?v=20261006-route-uploads"></script>
@@ -1547,6 +1547,7 @@ async function openAreaBrief(model){
   if(!foundRoutes.has(name))foundRoutes.set(name,{route,name,mode,existing:isExistingTransitRoute(route)});
  }
  const routes=[...foundRoutes.values()].slice(0,4).map(({route,name,mode,existing})=>{
+  if(mode==='Local bus'&&brief.localBus?.networkDetail)return {name,detail:brief.localBus.networkDetail};
   const schedule=route?window.TracksideCoordination?.scheduleFor(route):null,source=TracksideAreaCore.http(schedule?.source_url);
   const known=window.TracksideProjectProfileState.routeAccessDetail({mode,distanceMeters:Infinity},source?schedule.phase:'',existing);
   return {name,detail:source&&schedule.phase?known.service+' · '+schedule.phase:known.service,source};
@@ -2407,7 +2408,7 @@ document.getElementById('search').addEventListener('input',render);stationSelect
 <script src="./trackside-bus-view-state.js?v=20261101-1"></script>
 <script src="./trackside-local-bus.js?v=20261209-stop-popup-fit"></script>
 <script src="./trackside-bus-proximity.js?v=20261206"></script>
-<script src="./trackside-bus-project-filter.js?v=20261209-watch-controls"></script>
+<script src="./trackside-bus-project-filter.js?v=20261215-network"></script>
 <link rel="stylesheet" href="./trackside-walk.css?v=20261210-tooltip-sizing">
 <script src="./trackside-walk-core.js?v=20261207-planned-stops"></script>
 <script src="./trackside-rapid-a-stops.js?v=20261207-walking-route-map"></script>
@@ -2418,7 +2419,7 @@ document.getElementById('search').addEventListener('input',render);stationSelect
 <script src="./trackside-walk-compare.js?v=20261207-frontage"></script>
 <style>.leaflet-tooltip.city-limit-name{color:#433258;background:#fffefa;border-color:#d8cce4;font-size:11px;font-weight:600;pointer-events:none}.leaflet-tooltip.city-limit-name::before{display:none}</style>
 <link rel="stylesheet" href="./trackside-sr2t.css?v=20261210-demo">
-<script src="./trackside-sr2t-core.js?v=20261209-stop-tools"></script>
+<script src="./trackside-sr2t-core.js?v=20261215-network"></script>
 <link rel="stylesheet" href="./trackside-field-visits.css?v=20261117-coordination-theme">
 <script src="./trackside-editor-react.js?v=20261209-export-context"></script>
 <script src="./trackside-infrastructure-queue.js?v=20261209-phase-review"></script>
@@ -2429,7 +2430,7 @@ document.getElementById('search').addEventListener('input',render);stationSelect
 <script src="./trackside-field-visits.js?v=20261101-react-1"></script>
 <script src="./trackside-city-limits.js?v=20261210-demo"></script>
 <script src="./trackside-sr2t-state.js?v=20261124-city-limits"></script>
-<script src="./trackside-sr2t.js?v=20261210-layer-order"></script>
+<script src="./trackside-sr2t.js?v=20261215-network"></script>
 <link rel="stylesheet" href="./trackside-digest.css?v=20261209-watch-checkbox">
 <script src="./trackside-digest-core.js?v=20261209-watch-scope"></script>
 <link rel="stylesheet" href="./trackside-news.css?v=20261118-interface-palette">

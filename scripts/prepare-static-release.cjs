@@ -5,6 +5,7 @@ function add(source,destination){const full=path.resolve(root,source);if(!full.s
 function walk(dir,prefix,allowed){for(const item of fs.readdirSync(dir,{withFileTypes:true})){if(item.isSymbolicLink())throw Error('Unexpected symlink in '+dir);const next=path.join(dir,item.name),dest=prefix?prefix+'/'+item.name:item.name;if(item.isDirectory())walk(next,dest,allowed);else if(allowed.has(path.extname(item.name)))add(path.relative(root,next),dest);}}
 for(const item of fs.readdirSync(runtime,{withFileTypes:true})){if(item.isDirectory()){if(runtimeDirs.has(item.name))walk(path.join(runtime,item.name),item.name,runtimeExtensions);}else if(runtimeExtensions.has(path.extname(item.name)))add(path.relative(root,path.join(runtime,item.name)),item.name);}
 for(const name of ['package.json','pnpm-lock.yaml','tsconfig.react.json','vite.react.config.mts','.gitignore'])add(name,name);
+add('scripts/local-bus-preview.js','scripts/local-bus-preview.js');
 for(const folder of ['src/react','scripts','tests'])if(fs.existsSync(path.join(root,folder)))walk(path.join(root,folder),folder,new Set(['.ts','.tsx','.mts','.cjs','.md']));
 for(const item of fs.readdirSync(root))if(item.endsWith('.md'))add(item,item);
 for(const folder of ['supabase/migrations','supabase/functions'])if(fs.existsSync(path.join(root,folder)))walk(path.join(root,folder),folder,new Set(['.sql','.ts','.json']));

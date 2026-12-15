@@ -2,6 +2,21 @@
 
 Implemented October 26, 2026 in the existing Trackside ATL map, infrastructure feeds, construction timeline and Supabase admin workflow. No paid service or new package is required.
 
+## Preview a replacement network locally
+
+Run these commands from the Tracker checkout with the Remix ZIP and a verified JSON copy of the active network bundle.
+
+```sh
+node scripts/prepare-local-bus.cjs "<route_geometry.zip>" "<previous-network.json>"
+node scripts/preview-local-bus.cjs
+```
+
+Open [the local bus preview](http://127.0.0.1:4217/) signed out. The server reads the ignored `work/local-bus-preview/network.json` at startup. Restart it after staging a different file. Other published datasets still load from the usual sources. Browser watches on this port are separate from the public site.
+
+Staging verifies both fingerprints and requires an exact one-to-one match of local route names. It preserves Tracker IDs for shared links and watches, retains the new source IDs, and uses the replacement geometry, stops and direction relationships. A watch with changed geometry prompts for coverage review. The preview and published Tracker carry forward SR2T matches by previous fingerprint, stop ID and exact name. Both flag changed names and missing stops for review. They resolve links when reading the inventory so replacing a network leaves site history and draft status intact.
+
+These scripts do not publish a network. Publish the prepared network with its stable route IDs and previous fingerprint preserved. A raw ZIP import alone would bypass the ID mapping.
+
 ## Open the feature
 
 Open **Map layers → Local Bus Routes** to display the network. Search the layer by route number or name. **Local bus stops** displays related stops in the viewport at zoom 14 and above. The full network and every related stop are always used for screening.
@@ -20,7 +35,13 @@ The map keeps the original route color. White-edged dashed portions identify sou
 4. Review its validated counts and mode audit, then choose **Import as unverified network**. The upload shows progress and activates only after complete server validation.
 5. Enter an effective date only if supplied by an authoritative source. Confirm intended operational use only with an explanatory verification note. The provided “Test local routes” version remains **unverified**, with no effective date.
 
-The supplied ZIP has already been imported into Supabase project `jhscjyxufwvoslzxrwwq`:
+## December 2026 network
+
+The December 15 Remix export contains 80 local bus routes, 193 alignments, 6,884 stops and 9,913 direction-to-stop records including 10 repeated visits. It has no service effective date. The prepared version is `e054342d149fa8f39f9be4ec2613dcb44187bb92eb2335e025dbfd6c3dffa6fe`. The references for rail, streetcar and rapid transit remain separate.
+
+## Original October import
+
+The following counts describe the original mixed-mode upload.
 
 | Contents | Preserved count |
 |---|---:|

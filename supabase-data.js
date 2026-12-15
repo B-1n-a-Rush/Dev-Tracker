@@ -1041,7 +1041,17 @@
       const page=await dataRequest('sr2t_sites?select=site_id,profile,is_published,version,updated_at,removed_at'+(includeDrafts?'':'&is_published=eq.true')+(includeRemoved?'':'&removed_at=is.null')+'&order=site_id&limit=500&offset='+offset,{},includeDrafts);
       rows.push(...(page||[]));
       if(rows.length>5000)throw new Error('SR2T inventory exceeds this workspace limit. Narrow the server query before continuing.');
-      if(!page||page.length<500)return rows;
+      if(!page||page.length<500){
+        const service = window.tracksideSupabase;
+        if (!rows.length) return rows;
+        const active = (await service.listLocalBusNetworks()).find(version => version.is_active);
+        if (!active) throw new Error('Active stop inventory is unavailable.');
+        const needsCheck = rows.some(row => !row.removed_at && row.profile.stops.some(stop =>
+          stop.match_status === 'matched' && stop.network_fingerprint !== active.fingerprint));
+        if (!needsCheck) return rows;
+        const network = await service.getLocalBusNetwork(active.fingerprint);
+        return window.TracksideSR2TCore.sitesForNetwork(rows, network);
+      }
     }
     throw new Error('SR2T inventory is too large to display completely.');
   }

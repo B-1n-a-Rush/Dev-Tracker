@@ -53,5 +53,28 @@ function streetViewUrl(stop){
 function summary(sites){sites=sites.filter(s=>!s.removed_at);const stops=new Set();for(const s of sites)for(const p of s.profile.stops)if(p.match_status==='matched')stops.add((p.network_key||p.network_fingerprint)+'|'+p.stop_id);return{sites:sites.length,stops:stops.size,unmapped:sites.filter(s=>!positions(s).length).length};}
 const csvCell=v=>{let s=String(v??'');if(/^[\s]*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"';};
 function exportCSV(sites){return [['site_id','name','stop_numbers','status','phase','jurisdiction','location','improvements','source_url','source_title','start_date','finish_date','date_certainty','verified_date','public_notes'].map(csvCell).join(','),...sites.map(s=>[s.site_id,s.profile.name,s.profile.stops.map(s=>s.number).join(';'),s.profile.status,s.profile.phase,s.profile.jurisdiction,s.profile.location,s.profile.improvements.map(i=>i.type).join(';'),s.profile.source_url,s.profile.source_title,s.profile.start_date,s.profile.finish_date,s.profile.date_certainty,s.profile.verified_date,s.profile.public_notes].map(csvCell).join(','))].join('\r\n');}
-return{colors,types,states,code,numbers,http,date,normalize,parseCSV,parseImport,index,match,resolved,positions,summary,exportCSV,planMaxBytes,planPath,validatePlan,documentRecord,searchStops,selectedStop,prepareStopLinks,mappedStops,publicSitesForStop,streetViewUrl};
+// Resolve published inventory links on read. A network refresh must not publish drafts
+// or manufacture a site edit, field verification or review-history entry.
+function sitesForNetwork(rows, network) {
+  if (!network?.data?.previous_fingerprint) return rows;
+  const stops = new Map(network.data.stops.map(s => [s.stop_id, s]));
+  function link(stop) {
+    if (stop.match_status !== 'matched' ||
+        stop.network_fingerprint !== network.data.previous_fingerprint) return stop;
+    const target = stops.get(stop.stop_id);
+    // Keep the link to the exact same named bus stop. The marker represents
+    // the current inventory stop, never a relocated construction footprint.
+    if (!target || !stop.stop_name || target.stop_name !== stop.stop_name) {
+      const { coordinates, ...unresolved } = stop;
+      return { ...unresolved, match_status: 'needs_review', match_reason: target
+        ? 'Stop name changed in the active network. Check the location.'
+        : 'This stop ID is absent from the active network.' };
+    }
+    return { ...stop, network_key: network.network_key, network_fingerprint: network.fingerprint,
+      coordinates: [...target.geometry.coordinates] };
+  }
+  return rows.map(site => site.removed_at ? site : { ...site,
+    profile: { ...site.profile, stops: site.profile.stops.map(link) } });
+}
+return{sitesForNetwork,colors,types,states,code,numbers,http,date,normalize,parseCSV,parseImport,index,match,resolved,positions,summary,exportCSV,planMaxBytes,planPath,validatePlan,documentRecord,searchStops,selectedStop,prepareStopLinks,mappedStops,publicSitesForStop,streetViewUrl};
 });

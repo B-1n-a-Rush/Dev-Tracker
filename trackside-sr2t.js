@@ -70,6 +70,13 @@ async function open(staff=false,id=''){
  if(staff&&!admin()){say('Sign in with a tracker administrator account to edit sites.',true);return;}
  void loadGeography().catch(()=>{});
  requestedSite=id;if(id)currentTab='overview';await load();requestAnimationFrame(()=>miniMap?.invalidateSize());
+ // Public stop profiles also need route associations, even before an editor has opened.
+ if(!idx&&networkMeta&&dialog.open){
+  const expected=networkMeta.fingerprint;
+  api.getLocalBusNetwork(expected).then(network=>{
+   if(!idx&&networkMeta?.fingerprint===expected&&dialog.open&&!edit){idx=C.index(network);render();}
+  }).catch(()=>{if(dialog.open&&!edit)say('Route associations could not load. Reopen the site to retry.',true);});
+ }
 }
 function render(){
  if(requestedSite&&loaded&&!loading){
@@ -108,7 +115,7 @@ const workspaceActions={
  map(host,site){const points=visiblePositions(site);if(!points.length){host.classList.add('sr2t-map-empty');host.textContent=site.removed_at?'Stop links are retained. Restore this site as a draft before editing them.':'Select a stop from the current inventory in Edit site, then Save to show its mapped location here.';return()=>{host.replaceChildren();};}host.classList.remove('sr2t-map-empty');const local=L.map(host,{scrollWheelZoom:false});miniMap=local;miniEntries=[];L.tileLayer(cartoBasemapUrl,{maxZoom:20,attribution:'© OpenStreetMap contributors, © CARTO'}).addTo(local);for(const stop of C.mappedStops(site,networkMeta?.fingerprint)){const entry=stopMarker(site,stop,'mini');miniEntries.push(entry);entry.marker.addTo(local);}local.fitBounds(L.latLngBounds(points).pad(.6),{maxZoom:17});const frame=requestAnimationFrame(()=>{if(host.isConnected)local.invalidateSize();});return()=>{cancelAnimationFrame(frame);local.remove();if(miniMap===local){miniMap=null;miniEntries=[];}};},
  field(host,site){window.TracksideSR2TField?.mount(host,site);return()=>host.replaceChildren();},
  async staff(site){const token=roleGeneration;const [notes,history]=await Promise.all([api.getSR2TNotes(site.site_id),api.listSR2THistory(site.site_id)]);if(!admin()||token!==roleGeneration)throw Error('Staff session changed');return{notes,history};},
- location:siteLocation,routes(stop){return idx&&stop.stop_id?[...new Set([...(idx.routeByStop.get(stop.stop_id)||new Map()).values()].map(r=>r.name))]:[];},http:url=>C.http(url)
+ location:siteLocation,routes(stop){return idx&&stop.match_status==='matched'&&stop.network_fingerprint===idx.network.fingerprint&&stop.stop_id?[...new Set([...(idx.routeByStop.get(stop.stop_id)||new Map()).values()].map(r=>r.name))]:[];},http:url=>C.http(url)
 };
 function confirmRemoval(site,box){if(!admin()||saving)return;box.querySelector('.sr2t-remove-confirm')?.remove();const panel=N('section','sr2t-remove-confirm');panel.setAttribute('aria-label','Confirm SR2T site removal');panel.append(N('h4','','Remove '+site.profile.name+' from SR2T?'),P('This removes the whole site from the active SR2T list and map. Stops '+(site.profile.stops.map(s=>s.number).join(', ')||'(none linked)')+' remain in the normal stop network. Plans, notes and history are kept; Removed sites lets you restore it as a staff draft.'));const status=P('');status.id='sr2tRemoveStatus';status.setAttribute('role','status');const remove=B('Remove site — keep local stops',()=>changeRemoved(site,true));remove.classList.add('sr2t-remove-button');panel.append(status,remove,B('Keep site',()=>panel.remove()));box.append(panel);panel.scrollIntoView({block:'nearest'});}
 async function changeRemoved(site,removed){if(!admin()||saving||!mayLeave())return;discardEditor();saving=true;const token=roleGeneration,controls=[...dialog.querySelectorAll('button,input,select,textarea')].map(el=>[el,el.disabled]);controls.forEach(([el])=>el.disabled=true);const message=removed?'Removing SR2T designation…':'Restoring site as a staff draft…';say(message);if($('sr2tRemoveStatus'))$('sr2tRemoveStatus').textContent=message;

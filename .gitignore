@@ -11,3 +11,4 @@ work/pnpm-store/
 # Local infrastructure source reports and review backups
 /work/infrastructure-refresh/
 /work/before-infrastructure-review-*/
+/work/local-bus-preview/
