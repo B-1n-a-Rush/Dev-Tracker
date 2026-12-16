@@ -6,6 +6,16 @@
 })(typeof globalThis!=='undefined'?globalThis:this,function(){
 'use strict';
 const stages=['Planning','Construction','Complete'];
+function inactive(status){return status==='Canceled'||status==='Postponed';}
+function developmentStatus(project){
+ const source=project.source_status||project.sourceStatus;
+ const value=String(project.status||source).trim().toLowerCase();
+ if(/^cancell?ed$/.test(value))return 'Canceled';
+ if(value==='postponed')return 'Postponed';
+ if(value.includes('construct')||value==='active')return 'Construction';
+ if(value.includes('complete')||value==='open'||value==='built')return 'Complete';
+ return 'Planning';
+}
 const activeStageOrder=new Map([['Construction',0],['Planning',1],['Complete',2]]);
 const scopes={
  'centennial-yards':{kind:'master-plan',program:'Centennial Yards'},
@@ -58,9 +68,10 @@ function summarize(input,getStatus=project=>project.status){
   const {kind,program,source}=scope(project);
   return {project,status:getStatus(project),units:housing(project),relevant:housingRelevant(project),kind,program,source};
  });
- const totals={units:0,known:0,unknown:0,nonHousing:0,hotel:0,retail:0,commercial:0,medical:0,masterPlans:[],rows,stages:{}};
+ const totals={units:0,known:0,unknown:0,nonHousing:0,hotel:0,retail:0,commercial:0,medical:0,inactive:[],masterPlans:[],rows,stages:{}};
  for(const status of stages)totals.stages[status]={rows:[],units:0,known:0,unknown:0};
  for(const row of rows){
+  if(inactive(row.status)){totals.inactive.push(row);continue;}
   if(row.kind==='master-plan'){totals.masterPlans.push(row);continue;}
   const stage=totals.stages[row.status];
   if(stage)stage.rows.push(row);
@@ -121,5 +132,5 @@ function matchesRouteSelection(corridor,bus,mode){
  if(bus===null)return corridor;
  return mode==='both' ? corridor&&bus : corridor||bus;
 }
-return {stages,count,http,housing,affordability,scope,summarize,projectScale,orderedProjects,projectAreaLabel,matchesRouteSelection};
+return {stages,developmentStatus,inactive,count,http,housing,affordability,scope,summarize,projectScale,orderedProjects,projectAreaLabel,matchesRouteSelection};
 });

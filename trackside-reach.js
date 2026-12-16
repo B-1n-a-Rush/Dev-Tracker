@@ -197,7 +197,7 @@
         ||a.distance-b.distance||a.project.name.localeCompare(b.project.name));
     }
     const totals=window.TracksideAreaCore.summarize(groups.inside.map(i=>i.project),displayStatus);
-    const affordability=totals.rows.filter(row=>row.kind!=='master-plan').map(row=>window.TracksideAreaCore.affordability(row.project)).filter(Boolean);
+    const affordability=totals.rows.filter(row=>!window.TracksideAreaCore.inactive(row.status)&&row.kind!=='master-plan').map(row=>window.TracksideAreaCore.affordability(row.project)).filter(Boolean);
     const reported=affordability.filter(value=>value.units!==null);
     return {zone,groups,totals,reported,affordability,sr2t:null,sr2tError:false,coordination:null};
   }

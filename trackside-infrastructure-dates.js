@@ -151,26 +151,59 @@
     return Date.UTC(part('year'), part('month')-1, part('day'));
   }
 
-  function constructionOutlook(row, today) {
-    if (row.complete || row.longRange || /\b(?:on[ -]hold|suspended|deferred|cancelled|canceled|complete|completed)\b/i.test(row.sourceStatus || '')) return null;
+  const outlookLabels = Object.freeze({
+    current: 'Current work · confirmed and estimated',
+    'under-construction': 'Under construction now',
+    'estimated-current': 'Within estimated work window',
+    'starts-next-90': 'Starting in the next 90 days',
+    upcoming: 'Starting later',
+    'timing-unknown': 'Timing unknown or incomplete',
+    'timing-review': 'Timing needs review',
+    inactive: 'On hold or canceled',
+    completed: 'Completed'
+  });
+  const impactFilters=Object.entries(outlookLabels).filter(([key])=>!['completed','inactive'].includes(key));
+  // Work status and certainty of individual dates are independent. A reported
+  // construction phase can have estimated endpoints. Calendar overlap alone
+  // never confirms work, completion or a service disruption.
+  function constructionOutlook(row, today = atlantaDay()) {
+    const result = (group,reason) => ({group,label:outlookLabels[group],reason});
     const phase = clean(row.sourceStatus);
-    const reportedActive = /^(?:construction(?: in progress| underway| ongoing| phase)?|under construction|in construction|active construction|construction started|construction phase underway)$/i.test(phase);
+    if (/\b(?:on[ -]hold|suspended|deferred|cancelled|canceled|postponed)\b/i.test(phase))
+      return result('inactive','The published phase indicates work is on hold or canceled.');
+    if (row.complete || /^(?:complete|completed|closeout|closed)$/i.test(phase))
+      return result('completed','The source reports completion.');
+    if (row.longRange) return result('timing-unknown','Long-range programming does not establish a construction window.');
+    const reported = /^(?:construction(?: in progress| underway| ongoing| phase)?|under construction|in construction|active construction|construction started|construction phase underway)$/i.test(phase);
     const start = land.dateRange(row.manualSchedule?.construction_start ?? agencyConstructionDate(row,'start'));
     const finish = land.dateRange(row.manualSchedule?.construction_finish ?? agencyConstructionDate(row,'finish'));
-    if (reportedActive) return {group:'under-construction', reason:'Agency reports active construction'};
-    if (coverage(row).invalid) return null;
-    if (row.manualSchedule?.start_certainty === 'confirmed' && start?.last < today + 86400000 && finish?.last >= today) {
-      return {group:'under-construction', reason:'Confirmed start and a finish window that has not passed'};
+    if (coverage(row).invalid) return result('timing-review','Invalid or reversed dates. Verify the source schedule.');
+    if (finish?.last < today) return result('timing-review','The finish date has passed. Verify completion or a revised schedule.');
+    if (reported && start?.first > today)
+      return result('timing-review','The source reports construction but the start date is in the future. Verify the phase and dates.');
+    if (reported) return result('under-construction',row.reviewedInfrastructure?.reviewed_phase
+      ? 'The reviewed phase indicates construction. Check date certainty separately.'
+      : 'The agency reports construction. Check date certainty separately.');
+    const day = 86400000;
+    if (start?.last < today + day && finish?.first >= today) {
+      if (row.manualSchedule?.start_certainty === 'confirmed' || row.date_certainty === 'confirmed')
+        return result('under-construction','The start is confirmed and the finish window has not passed.');
+      return result('estimated-current','Today falls within the published dates. The start of work is unconfirmed.');
     }
-    if (start?.first > today && start.last < today + 91*86400000) {
-      return {group:'starts-next-90', reason:'Published start falls within the next 90 days'};
+    if (start?.first > today) {
+      if (start.last < today + 91*day) return result('starts-next-90','The start falls within the next 90 days.');
+      if (start.first >= today + 91*day) return result('upcoming','The start is more than 90 days away.');
     }
-    return null;
+    return result('timing-unknown','Available construction dates do not establish whether work is current.');
+  }
+
+  function matchesOutlook({group}, filter) {
+    return filter==='current' ? group==='under-construction'||group==='estimated-current' : group===filter;
   }
 
   function matchesFilter(row, filter, today) {
     if (!filter) return true;
-    if (filter === 'under-construction' || filter === 'starts-next-90') return constructionOutlook(row,today??atlantaDay())?.group===filter;
+    if (Object.hasOwn(outlookLabels,filter)) return matchesOutlook(constructionOutlook(row,today??atlantaDay()),filter);
     if (filter === 'manual') return Boolean(row.manualSchedule);
     if (filter === 'changed') return agencyChanged(row);
     const dates = coverage(row);
@@ -271,5 +304,5 @@
     return record;
   }
 
-  return {eligible, apply, verifiedReview, endpointLabel, routeEndpointLabel, routeConstructionLabel, projectDateSources, routeDateSources, agencyChanged, reviewSnapshot, reviewNeeded, coverage, atlantaDay, constructionOutlook, matchesFilter, matchesSearch, validate, findingSchedule, verifiedSchedule, certainty};
+  return {eligible, apply, verifiedReview, endpointLabel, routeEndpointLabel, routeConstructionLabel, projectDateSources, routeDateSources, agencyChanged, reviewSnapshot, reviewNeeded, coverage, atlantaDay, outlookLabels, impactFilters, constructionOutlook, matchesOutlook, matchesFilter, matchesSearch, validate, findingSchedule, verifiedSchedule, certainty};
 });

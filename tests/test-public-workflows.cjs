@@ -131,7 +131,8 @@ test('outlook uses Atlanta day, appropriate date evidence, and a bounded 90-day 
   assert.equal(dates.matchesFilter({...planned,source:{kind:'arc'}},'starts-next-90',today),false);
   assert.equal(dates.matchesFilter({...planned,source:{kind:'fulton'}},'starts-next-90',today),false);
   assert.equal(dates.matchesFilter({...planned,sourceStatus:'Preconstruction'},'under-construction',today),false);
-  assert.equal(dates.matchesFilter({...planned,sourceStatus:'Under construction'},'under-construction',today),true);
+  assert.equal(dates.matchesFilter({...planned,sourceStatus:'Under construction'},'timing-review',today),true);
+  assert.equal(dates.matchesFilter({...planned,start:'2026-10-10',sourceStatus:'Under construction'},'under-construction',today),true);
   assert.equal(dates.matchesFilter({...planned,sourceStatus:'On hold'},'starts-next-90',today),false);
   const active = dates.apply({...planned,id:'work',name:'Work',sourceId:'source'}, {
     construction_start:'2026-11-21',start_certainty:'confirmed',construction_finish:'2027-01-15',finish_certainty:'estimated'

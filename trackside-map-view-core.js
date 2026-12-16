@@ -29,7 +29,7 @@ function place(value){
  return out;
 }
 function statusFilter(value){
- const stages=['Planning','Construction','Complete'];
+ const stages=['Planning','Construction','Complete','Postponed','Canceled'];
  const selected=value===undefined||value==='all'?[]:text(value,32).split(',');
  if(selected.some(stage=>!stages.includes(stage)))throw Error('This map view contains an unsupported option.');
  return stages.filter(stage=>selected.includes(stage)).join(',')||'all';
@@ -64,7 +64,7 @@ function normalize(value){const v=object(value);if(v.v!==1)throw Error('This map
  }
  if(out.study&&bool(f.studyContext))out.filters.studyContext=true;
  const i=object(v.infrastructure||{});
- const q=text(i.search,160),dates=choice(i.dates,['','missing','start','finish','both','invalid','manual','changed','under-construction','starts-next-90'],'');
+ const q=text(i.search,160),dates=choice(i.dates,['','missing','start','finish','both','invalid','manual','changed','current','under-construction','estimated-current','starts-next-90','upcoming','timing-unknown','timing-review','inactive','completed'],'');
  if(q||dates)out.infrastructure={search:q,dates};
  if((out.filters.station!=='all'&&(stationFocus||out.filters.corridor))||(stationFocus&&out.filters.corridor))throw Error('Choose a station or corridor, rather than conflicting geographic filters.');
  if(v.selection){const q=object(v.selection),type=choice(q.type,['project','station','route','sr2t','infrastructure','study','local-bus','reach'],'project');out.selection=type==='route'?{type,kind:choice(q.kind,['rail','rapid','service'],'rapid'),route:ref(q.route)}:type==='study'?{type}:{type,id:text(q.id,200)};if(type!=='route'&&type!=='study'&&!out.selection.id)throw Error('The selected item is missing.');}

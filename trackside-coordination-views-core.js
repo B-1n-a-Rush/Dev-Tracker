@@ -11,7 +11,7 @@ function normalize(input){
  if(!input||typeof input!=='object'||Array.isArray(input)||input.v!==1)throw Error('This coordination view uses an unsupported format.');
  const route=text(input.route,140);if(!/^(?:rapid|rail):[a-z0-9]+(?:-[a-z0-9]+)*$/.test(route))throw Error('This view has an invalid route.');
  const distance=choice(String(input.distance??'76.2'),['30.48','76.2','152.4','402.336','804.672','1609.344'],'76.2');
- const out={v:1,route,distance,jurisdiction:choice(input.jurisdiction,['','Atlanta','Fulton','DeKalb','Clayton'],''),category:text(input.category??'',100),screen:choice(input.screen,['','overlap','unknown','outside'],''),view:choice(input.view,['timeline','list'],'timeline'),scale:choice(input.scale,['years','quarters','months'],'years'),fit:choice(input.fit,['route','all'],'route')};
+ const out={v:1,route,distance,jurisdiction:choice(input.jurisdiction,['','Atlanta','Fulton','DeKalb','Clayton'],''),category:text(input.category??'',100),screen:choice(input.screen,['','overlap','unknown','outside','current','under-construction','estimated-current','starts-next-90','upcoming','timing-unknown','timing-review'],''),view:choice(input.view,['timeline','list'],'timeline'),scale:choice(input.scale,['years','quarters','months'],'years'),fit:choice(input.fit,['route','all'],'route')};
  for(const key of booleans){if(input[key]!==undefined&&typeof input[key]!=='boolean')throw Error('A saved-view switch is invalid.');out[key]=input[key]===true;}
  out.start=out.study?text(input.start??'',10):'';out.finish=out.study?text(input.finish??'',10):'';
  for(const value of [out.start,out.finish])if(value&&(!/^\d{4}(?:-\d{2}(?:-\d{2})?)?$/.test(value)||!L.dateRange(value)))throw Error('Use valid study dates in YYYY, YYYY-MM or YYYY-MM-DD format.');

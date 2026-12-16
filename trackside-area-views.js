@@ -44,7 +44,7 @@ function heading(node,title,print){
  return bar;
 }
 function stageLabel(status){
- return status==='Construction'?'Under construction':status==='Complete'?'Completed':'Planning';
+ return status==='Construction'?'Under construction':status==='Complete'?'Completed':status;
 }
 function showMatches(label,rows,openProject){
  heading(matchesDialog,label);
@@ -63,6 +63,7 @@ function coverage(totals){
   ? number(totals.units)+' known homes across '+number(totals.known)+' of '+number(totals.known+totals.unknown)+' tracked housing projects.'
   : 'No housing counts are recorded for the matching housing projects.';
  if(!totals.known&&!totals.unknown)text='No matching housing projects.';
+ if(totals.inactive.length)text+=' Excludes '+number(totals.inactive.length)+' canceled or postponed proposal'+(totals.inactive.length===1?'.':'s.');
  if(totals.unknown)text+=' '+number(totals.unknown)+' housing project'+(totals.unknown===1?' has':'s have')+' an unknown count.';
  return text;
 }
@@ -83,6 +84,7 @@ function renderStatus(prefix,totals,openProject){
 }
 function renderCoverage(summary,totals,openProject){
  summary.replaceChildren(element('span',coverage(totals)));
+ if(totals.inactive.length)summary.append(button('View inactive proposals',()=>showMatches('Canceled and postponed proposals',totals.inactive,openProject)));
  if(totals.masterPlans.length){
   const plans=button('View '+number(totals.masterPlans.length)+' master plan'+(totals.masterPlans.length===1?'':'s'),
     ()=>showMatches('District-wide master plans',totals.masterPlans,openProject));

@@ -19,6 +19,7 @@ $('coordClose').before(headerActions);
 const launch=B('Capital construction impacts',()=>open());launch.id='openCoordinationWatchlist';launch.classList.add('land-wide');$('browseInfrastructure').after(launch);
 const corridorEntry=B('Capital construction impacts',()=>open(selectedCorridor()));corridorEntry.id='corridorCoordinationButton';window.TracksideOverviewActions.add($('corridorDetail'),'coordination',corridorEntry);
 const adminEntry=B('Open capital construction impacts',()=>{$('closeAuthModal').click();open();});adminEntry.id='adminCoordinationEntry';adminEntry.hidden=true;$('adminRouteManager').before(adminEntry);
+for(const [value,label] of D.impactFilters)$('coordFilter').add(new Option(label,value));
 for(const [value,label]of Object.entries(C.statuses))$('coordReviewFilter').add(new Option(label,value));
 $('coordReviewFilter').add(new Option('Schedule or alignment needs review','needs-recheck'));
 function needsScheduleRecheck(review){return !existingService(currentRoute)&&!!currentRoute?.remoteId&&!!window.TracksideScheduleCoverageCore?.needsRecheck(review,scheduleFor());}
@@ -152,7 +153,10 @@ function screen(){
  catch(error){status(error.message);return;}
  const service=existingService(currentRoute)&&!studyActive();for(const option of $('coordFilter').options)option.disabled=service&&['overlap','outside'].includes(option.value);if(service&&['overlap','outside'].includes($('coordFilter').value))$('coordFilter').value='';
   const privateAccess=admin();$('coordReviewFilterLabel').hidden=$('coordPrivateExportLabel').hidden=!privateAccess;if(!privateAccess){reviews.clear();$('coordPrivateExport').checked=false;$('coordReviewFilter').value='';}
- filtered=result.rows.filter(r=>(!$('coordFilter').value||($('coordFilter').value==='unknown'?['unknown','reference-needed','invalid'].includes(r.state):r.state===$('coordFilter').value))&&(!$('coordReviewFilter').value||($('coordReviewFilter').value==='needs-recheck'?needsRecheck(reviews.get(r.row.id),r.row):(reviews.get(r.row.id)?.status||'unreviewed')===$('coordReviewFilter').value)));
+ const filter=$('coordFilter').value,today=D.atlantaDay();
+ const matches=item=>Object.hasOwn(D.outlookLabels,filter)?D.matchesFilter(item.row,filter,today):
+  !filter||(filter==='unknown'?['unknown','reference-needed','invalid'].includes(item.state):item.state===filter);
+ filtered=result.rows.filter(r=>matches(r)&&(!$('coordReviewFilter').value||($('coordReviewFilter').value==='needs-recheck'?needsRecheck(reviews.get(r.row.id),r.row):(reviews.get(r.row.id)?.status||'unreviewed')===$('coordReviewFilter').value)));
  const failed=A.sourceResults.filter(s=>!s.ok).length,successful=A.sourceResults.filter(s=>s.ok).length,capped=A.sourceResults.some(s=>s.truncated);
  let message=busy?'Loading sources…':!successful?'Infrastructure unavailable — no proximity conclusion can be drawn.':result.rows.length+' nearby infrastructure projects · '+filtered.length+' match the current filters.';
  if(failed)message+=' '+failed+' source(s) unavailable; coverage incomplete.';if(capped)message+=' Source retrieval capped; coverage incomplete.';
@@ -170,7 +174,7 @@ function screen(){
 }
 function renderList(){
  const root=$('coordList');root.replaceChildren();const slice=filtered.slice(page*20,(page+1)*20);
- for(const item of slice){const r=item.row,card=B('',()=>selectCoordinationItem(r.id),'coord-row'+(selection===r.id?' selected':''));card.append(N('strong','',r.name),N('small','',[r.jurisdiction,r.category,r.agency].filter(Boolean).join(' · ')),N('span','land-badge '+item.state,C.matchSummary(item)),N('small','',D.endpointLabel(r,'start')+' → '+D.endpointLabel(r,'finish')));if(item.overlap)card.append(N('small','','Potential shared window · '+C.overlapLabel(item.overlap)));if(admin()){card.append(N('span','coord-review-state',C.statuses[reviews.get(r.id)?.status||'unreviewed']));const changed=alignmentChanges.get(r.id);if(changed)card.append(N('small','coord-recheck-warning',alignmentReason(changed)));if(needsScheduleRecheck(reviews.get(r.id))||D.reviewNeeded(reviews.get(r.id),r))card.append(N('small','coord-recheck-warning','Schedule changed / review checkpoint missing'));}root.append(card);}
+ for(const item of slice){const r=item.row,card=B('',()=>selectCoordinationItem(r.id),'coord-row'+(selection===r.id?' selected':''));card.append(N('strong','',r.name),N('small','',[r.jurisdiction,r.category,r.agency].filter(Boolean).join(' · ')),N('span','land-badge '+item.state,C.matchSummary(item)),N('strong','',D.constructionOutlook(r).label),N('small','',D.endpointLabel(r,'start')+' → '+D.endpointLabel(r,'finish')));if(item.overlap)card.append(N('small','','Potential shared window · '+C.overlapLabel(item.overlap)));if(admin()){card.append(N('span','coord-review-state',C.statuses[reviews.get(r.id)?.status||'unreviewed']));const changed=alignmentChanges.get(r.id);if(changed)card.append(N('small','coord-recheck-warning',alignmentReason(changed)));if(needsScheduleRecheck(reviews.get(r.id))||D.reviewNeeded(reviews.get(r.id),r))card.append(N('small','coord-recheck-warning','Schedule changed / review checkpoint missing'));}root.append(card);}
  if(!slice.length)root.append(P('No mapped projects match these filters. See Sources & method for coverage.'));
  const pager=$('coordPagination');pager.replaceChildren();const previous=B('← Previous',()=>{page--;renderList();renderTimeline();}),next=B('Next →',()=>{page++;renderList();renderTimeline();});previous.disabled=page===0;next.disabled=(page+1)*20>=filtered.length;pager.append(previous,P(filtered.length?'Showing '+(page*20+1)+'–'+Math.min((page+1)*20,filtered.length)+' of '+filtered.length:'0 matching results'),next);
  const extras=[...reviews.values()].filter(r=>!result.rows.some(item=>item.row.id===r.infrastructure_id));
@@ -221,7 +225,7 @@ function renderDetail(savedOnly){
  const root=$('coordDetail');root.replaceChildren();const item=result.rows.find(r=>r.row.id===selection),saved=reviews.get(selection)||savedOnly;
  const row=item?.row;if(!row&&!saved){root.append(N('h3','','Select nearby work'),P('Choose a project to inspect its source, schedule and coordination notes.'));return;}
  root.append(N('h3','',row?.name||saved.project_name));
- if(row){root.append(P(row.agency),N('span','land-badge '+item.state,C.timingLabel(item)),P('Published phase: '+(row.sourceStatus||'Not published')),screeningEvidence(item));
+ if(row){const timing=D.constructionOutlook(row);root.append(P(row.agency),N('strong','',timing.label),P(timing.reason),N('span','land-badge '+item.state,C.timingLabel(item)),P('Published phase: '+(row.sourceStatus||'Not published')),screeningEvidence(item));
   for(const message of item.warnings)root.append(N('p','land-banner',message));
   if(row.description)root.append(P(row.description));root.append(link('Published source record ↗',sourceRecord(row)),B('View this project on the map',()=>{if(!allowNavigation())return;notesDirty=false;scheduleDirty=false;dialog.close();A.focusInfrastructure(row);}));
  }else{root.append(P('Saved coordination item outside the currently loaded/filtered results. Its absence is not evidence that work is complete.'),link('Saved source record ↗',saved.source_url));}

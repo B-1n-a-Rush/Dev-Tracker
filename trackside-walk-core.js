@@ -31,9 +31,9 @@ function reach(graph,start,budget){
 const mix=(a,b,t)=>[a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])];
 function costAt(result,e,t){let value=Infinity;if(e.forward)value=Math.min(value,(result.dist.get(e.a)??Infinity)+t*e.meters);if(e.backward)value=Math.min(value,(result.dist.get(e.b)??Infinity)+(1-t)*e.meters);if(result.rootHit?.edge===e){const d=t-result.rootHit.t;if((d>=0&&e.forward)||(d<=0&&e.backward))value=Math.min(value,Math.abs(d)*e.meters);}return value;}
 const timeBands=Object.freeze([
- Object.freeze({min_minutes:0,max_minutes:5,label:'0–5 min',color:'#124c37'}),
- Object.freeze({min_minutes:5,max_minutes:10,label:'5–10 min',color:'#318963'}),
- Object.freeze({min_minutes:10,max_minutes:15,label:'10–15 min',color:'#79a954'})
+ Object.freeze({min_minutes:0,max_minutes:5,label:'0–5 min',color:'#174a83'}),
+ Object.freeze({min_minutes:5,max_minutes:10,label:'5–10 min',color:'#267bba'}),
+ Object.freeze({min_minutes:10,max_minutes:15,label:'10–15 min',color:'#53a9dc'})
 ]);
 function bandedFeatureCollection(result,{speed=1.2}={}){
  if(!Number.isFinite(speed)||speed<=0)throw Error('Invalid walking speed.');

@@ -152,7 +152,7 @@ class AddTrackerLayers:
                 active_map.moveLayer(first, layer, "BEFORE")
             messages.addMessage("Styled " + layer.name)
 `;
-const statusColors={Planning:'#7b61c7',Construction:'#f4a261',Complete:'#3d9bd1'};
+const statusColors={Planning:'#7b61c7',Construction:'#f4a261',Complete:'#3d9bd1',Postponed:'#a77515',Canceled:'#687481'};
 const hexColor=value=>/^#?[a-f0-9]{6}$/i.test(value||'')?'#'+value.replace(/^#/,'').toLowerCase():null;
 function classify(name,rows,mapping){
  const development=name==='development_projects';

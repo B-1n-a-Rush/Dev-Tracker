@@ -274,6 +274,7 @@ async function load(selected,{refresh=false,fromMap=false}={}){
  inventoryToken++;
  bundle=null;graph=null;anchor=null;
  walkMap?.closePopup();
+ dialog.querySelector(".walk-side").scrollTop=0;
  clearResults();
  origin=selected||null;
  proxyStart=null;
@@ -377,7 +378,7 @@ function addProjectEstimate(list,match,speed){
 function draw(){legend();if(!graph||!origin)return;if(origin.route)anchor=proxyStart;displayBase();$('walkMetrics').replaceChildren();$('walkProjects').replaceChildren();$('walkExport').disabled=$('walkExportShapefile').disabled=clearWalkResults.disabled=true;result=null;if(!anchor){message(origin.route?'The saved network has no eligible path within '+proxyDistanceLimit+' meters of this stop area.':'Choose a mapped entrance or select a walking start on the map.');return;}try{result=C.reach(graph,anchor,budget());}catch(e){message(e.message,true);return;}L.geoJSON(C.bandedFeatureCollection(result,{speed:Number($('walkSpeed').value)}),{style:feature=>({color:feature.properties.band_color,weight:4,opacity:.62}),onEachFeature:pathTooltip}).addTo(layers);L.circleMarker([result.startPoint[1],result.startPoint[0]],{radius:6,color:'#fff',weight:2,fillColor:'#174a83',fillOpacity:1}).bindTooltip(origin.route?'Nearest mapped path used for the estimate':anchor.manual?'Selected pedestrian path start':'Mapped entrance used for analysis').addTo(layers);
  // Center the comparison circle on the actual walking start, not the station centroid.
  circle.setLatLng([result.startPoint[1],result.startPoint[0]]);
- const all=typeof projects==='undefined'?[]:projects,speed=Number($('walkSpeed').value);accessRows=C.projectAccess(result,all,{speed});const matches=accessRows.filter(r=>r.kind==='near_reachable_path').sort((a,b)=>a.minutes-b.minutes),radial=all.filter(p=>C.distance(result.startPoint,[p.lng,p.lat])<=budget()),units=matches.reduce((n,r)=>n+(typeof residentialUnitsFor==='function'?residentialUnitsFor(r.project):Number(r.project.residentialUnits)||0),0),unresolved=radial.length-matches.filter(r=>C.distance(result.startPoint,[r.project.lng,r.project.lat])<=budget()).length;
+ const all=typeof projects==='undefined'?[]:projects,speed=Number($('walkSpeed').value);accessRows=C.projectAccess(result,all,{speed});const matches=accessRows.filter(r=>r.kind==='near_reachable_path').sort((a,b)=>a.minutes-b.minutes),radial=all.filter(p=>C.distance(result.startPoint,[p.lng,p.lat])<=budget()),units=matches.filter(r=>!TracksideAreaCore.inactive(r.project.status)).reduce((n,r)=>n+(typeof residentialUnitsFor==='function'?residentialUnitsFor(r.project):Number(r.project.residentialUnits)||0),0),unresolved=radial.length-matches.filter(r=>C.distance(result.startPoint,[r.project.lng,r.project.lat])<=budget()).length;
  $('walkMetrics').append(metric('project pins near reachable paths · entrance review needed',matches.length),metric('residential units in those candidates',units),metric('project pins within straight-line comparison circle',radial.length),metric('circle candidates with access unresolved',Math.max(0,unresolved)));
  const root=$('walkProjects');
  root.append(E('h3','','Projects to review'));

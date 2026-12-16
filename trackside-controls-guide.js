@@ -49,7 +49,7 @@ const topics={
  ['Find recent coverage','Explore → Filters → Recent news narrows both projects and map by article publication date (30 or 90 days). Following combines approved coverage with changes for saved projects and watched areas. Open a project for its full approved article history.'],
  ['About this data','Open Layers → About this data for dataset coverage, source links, browser-specific successful fetch times and known gaps. Publisher update dates and per-project verification dates are distinct. Failed attempts do not advance successful-fetch dates.'],
  ['Source checked versus project verified','A news-source check records that monitoring was attempted. It does not approve an article or change a project’s public facts. Project profiles label a saved-update fallback as Record last updated; only a recorded source-verification date is labeled Last verified.'],
- ['Published versus draft','Published records are available on the public map. Staff drafts remain in the admin workspace for review. A Planning, Construction or Complete status describes a project’s stage, independently of publication and evidence confidence.']]},
+ ['Published versus draft','Published records are available on the public map. Staff drafts remain in the admin workspace for review. Canceled and postponed proposals remain searchable. Their original units are excluded from development totals.']]},
 };
 const launchers={
  studyAreaButton:['Study area','Draw a polygon or choose a radius to total development in an area.'],

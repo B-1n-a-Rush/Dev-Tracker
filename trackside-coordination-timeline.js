@@ -58,12 +58,14 @@ function render(root,opts){
  }
  const startLabel=opts.study?L.dateLabel(opts.start):opts.routeStartLabel||L.dateLabel(opts.start),finishLabel=opts.study?L.dateLabel(opts.finish):opts.routeFinishLabel||L.dateLabel(opts.finish);
  if(!opts.existingService)canvas.append(row({name:opts.route.name,start:startLabel,finish:finishLabel,window:model.route,route:true,subtitle:opts.study?'Temporary study window':'MARTA construction schedule'}));
- for(const entry of model.items.slice(first,last)){const item=entry.item,r=item.row;canvas.append(row({name:r.name,start:D.endpointLabel(r,'start'),finish:D.endpointLabel(r,'finish'),window:entry.window,state:item.state,timingLabel:C.timingLabel(item),id:r.id,subtitle:r.manualSchedule?'Sourced construction dates':'Agency construction dates',sharedWindow:item.overlap?'Potential shared window · '+C.overlapLabel(item.overlap):''}));}
+ for(const entry of model.items.slice(first,last)){const item=entry.item,r=item.row;canvas.append(row({name:r.name,start:D.endpointLabel(r,'start'),finish:D.endpointLabel(r,'finish'),window:entry.window,state:item.state,timingLabel:D.constructionOutlook(r).label+' · '+C.timingLabel(item),id:r.id,subtitle:r.manualSchedule?'Sourced construction dates':'Agency construction dates',sharedWindow:item.overlap?'Potential shared window · '+C.overlapLabel(item.overlap):''}));}
  if(!count)canvas.append(N('p','land-note coord-time-no-results','No loaded, mapped projects match these filters. This is not evidence that no nearby work exists.'));
  scroll.append(canvas);root.append(scroll);
  const legend=N('div','coord-time-legend');for(const [cls,text]of [['route','MARTA route'],['overlap','Potential overlap'],['other','Other recorded window'],['endpoint','Known endpoint only'],['hatch','Month/year uncertainty'],['today','Today']]){if(opts.existingService&&cls==='route')continue;const item=N('span'),swatch=N('i',cls);if(cls==='route'&&/^#[0-9a-f]{6}$/i.test(opts.route.color))swatch.style.backgroundColor=opts.route.color;item.append(swatch,N('span','',text));legend.append(item);}root.append(legend);
  root.append(N('p','land-note','Bars span the earliest recorded start to the latest recorded finish. Hatched ends preserve month/year uncertainty; endpoint-only marks are not durations. Target dates remain estimates. Only dates identified as construction are used for overlaps.'));
- scroll.scrollLeft=position.left;scroll.scrollTop=position.top;
+ const centerToday=!old&&hasToday&&!opts.print;
+ scroll.scrollLeft=centerToday?axisTrack.offsetWidth*todayPosition/100-(scroll.clientWidth-axisLabel.offsetWidth)/2:position.left;
+ scroll.scrollTop=position.top;
 }
 window.TracksideCoordinationTimeline={render};
 })();

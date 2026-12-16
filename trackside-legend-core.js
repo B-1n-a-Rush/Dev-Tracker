@@ -1,7 +1,7 @@
 /* Shared, geometry-free descriptions for on-screen and printed map keys. */
 (function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.TracksideLegendCore=api;})(typeof globalThis!=='undefined'?globalThis:this,function(){
 'use strict';
-const statusColors={Planning:'#7b61c7',Construction:'#f4a261',Complete:'#3d9bd1',Unknown:'#737c79'};
+const statusColors={Planning:'#7b61c7',Construction:'#f4a261',Complete:'#3d9bd1',Postponed:'#a77515',Canceled:'#687481',Unknown:'#737c79'};
 const infraColors={'Utilities':'#2670ad','Trails & paths':'#44803e','Sidewalks':'#c45b91','Bikeways':'#168e93','Streetscape':'#9162b4','Signals & safety':'#b77a14','Roads & bridges':'#b85d35','Transit':'#3853a4','Other':'#6a7570'};
 const color=(v,fallback='#136647')=>/^#[0-9a-f]{6}$/i.test(String(v||''))?v:fallback;
 const row=(label,kind,paint,note='',extra={})=>({label:String(label||''),kind,color:color(paint),note,...extra});
@@ -40,7 +40,7 @@ function main(s={}){
  if(rapid.length)groups.push(group('rapid','Planned transit corridors · BRT / ART / LRT',routes(rapid),'Dashed alignment = high-capacity transit project; the line does not indicate a construction date.',true));
  if(s.bus?.enabled){groups.push(group('bus','Local bus routes',routes(s.bus.routes),s.bus.loaded?'':'Enabled; waiting for route data.',true));if(s.bus.stops)groups.push(group('busStops','Local bus stops',[row('Stop location','ring','#305b4a')],s.bus.zoom<14?'Stops appear at zoom 14 or closer.':'Stops follow the route filter and map view.'));}
  if(s.sr2t?.enabled)groups.push(group('sr2t','Safe Routes to Transit',unique(s.sr2t.statuses).map(k=>row(k,'walk',statusColors[k]||statusColors.Unknown)),s.sr2t.count?'One walking figure at each linked stop. Hover or select to highlight its site group.':'Enabled; no linked published stop markers are shown.'));
- if(s.infrastructure?.enabled){const cats=unique(s.infrastructure.categories);const rows=cats.map(k=>row(k,'line',infraColors[k]||infraColors.Other));if(cats.length)rows.push(row('Construction phase','line','#6a7570'),row('Other phases','dash','#6a7570'),row('Long-range plan','dots','#6a7570'),row('Point or area geometry','area','#6a7570','Published location; may not be a work footprint.'));groups.push(group('infrastructure','Public infrastructure',rows,cats.length?'Color = project type. Solid / dashed styling applies to lines and polygon outlines.':'Enabled; no mapped projects loaded for the current filters.',true));}
+ if(s.infrastructure?.enabled){const cats=unique(s.infrastructure.categories);const rows=cats.map(k=>row(k,'line',infraColors[k]||infraColors.Other));if(cats.length)rows.push(row('Under construction now','line','#6a7570'),row('Estimated current window','dash','#6a7570','Long dashes or hollow points.'),row('Other phases','dash','#6a7570','Short dashes.'),row('Long-range plan','dots','#6a7570'),row('Point or area geometry','area','#6a7570','Published location; may not be a work footprint.'));groups.push(group('infrastructure','Public infrastructure',rows,cats.length?'Color = project type. Solid / dashed styling applies to lines and polygon outlines.':'Enabled; no mapped projects loaded for the current filters.',true));}
  if(s.parcels)groups.push(group('parcels','Tax parcels',[row('Parcel boundary','area','#49665a')],s.zoom<16?'Parcel display starts at zoom 16.':'Tax boundaries are not surveyed work limits.'));
  if(s.boundaries)groups.push(group('boundaries','Service-area boundaries',[row('County','dash','#136647'),row('City of Atlanta','dash','#365d8d')]));
  if(s.cities)groups.push(group('cities','Municipal boundaries',[row('City limits','dash','#66517d')]));
@@ -51,7 +51,13 @@ function main(s={}){
 }
 function bus(s={}){
  const groups=[group('busRoute','Selected local bus route',routes(s.route?[s.route]:[]),s.loaded?'':'Choose a loaded route.')];
- if(s.potential)groups.push(group('impacts','Potential impact — review needed',[row('Screened route segment','impact',s.route?.color||s.route?.line_color),row('Nearby / intersecting stop','ring','#bd6b2f'),row('Project location','dot','#c56b2d'),row('Point fallback','dot','#8063a1','Lower-confidence project location.')],'Proximity may reflect a crossing, bridge or unrelated work; it does not establish a closure, delay or detour.'));
+ const markers={
+  'under-construction':row('Under construction now','dot','#126652'),
+  'estimated-current':row('Estimated current window','dot','#ae6300','Dashed work area. Verify activity with the agency.'),
+  other:row('Other project location','dot','#c56b2d'),
+  fallback:row('Point fallback','dot','#8063a1','Lower-confidence project location.')
+ };
+ if(s.potential)groups.push(group('impacts','Potential impact — review needed',[row('Screened route segment','impact',s.route?.color||s.route?.line_color),row('Nearby / intersecting stop','ring','#bd6b2f'),...(s.markerKinds||['other','fallback']).map(k=>markers[k]).filter(Boolean)],'Proximity may reflect a crossing, bridge or unrelated work; it does not establish a closure, delay or detour.'));
  if(s.stops)groups.push(group('stops','Other route stops',[row('Stop location','ring','#526c5a')],'All-stop display starts at zoom 14.'));
  return {title:'Map key',context:'Selected route, directions, patterns and project filters.',groups};
 }

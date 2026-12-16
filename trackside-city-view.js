@@ -307,6 +307,7 @@ async function brief(current){
  const visible=land.infrastructureRows.filter(row=>!row.possibleMatches?.length&&current.intersects(row.geometry));
  const today=dates.atlantaDay();
  const active=visible.filter(row=>dates.matchesFilter(row,'under-construction',today));
+ const estimated=visible.filter(row=>dates.matchesFilter(row,'estimated-current',today));
  const next=visible.filter(row=>dates.matchesFilter(row,'starts-next-90',today));
  const count=(total,label)=>total+' '+label+(total===1?'':'s');
  const lines=(rows,empty)=>{
@@ -334,7 +335,8 @@ async function brief(current){
  }));
  requireCurrent(current);
  const context=[
-  {title:'Infrastructure under construction',lines:unavailable?['Infrastructure feeds unavailable.']:lines(active,'No active construction in the available mapped records.')},
+  {title:'Infrastructure under construction',lines:unavailable?['Infrastructure feeds unavailable.']:lines(active,'No reported active construction in the available mapped records.')},
+  {title:'Estimated work windows covering today',lines:unavailable?['Infrastructure feeds unavailable.']:lines(estimated,'No matching estimated dates in the available mapped records.')},
   {title:'Expected starts in the next 90 days',lines:unavailable?['Infrastructure feeds unavailable.']:lines(next,'No upcoming starts with a published date in the available mapped records.')},
   {title:'Safe Routes to Transit',lines:sites?[count(sites.length,'published site')+' · '+count(stopLinks,'mapped site–stop link')]:['SR2T locations could not be loaded.']},
  ];

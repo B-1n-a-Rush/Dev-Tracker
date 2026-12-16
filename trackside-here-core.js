@@ -33,6 +33,10 @@
     const totals={residential:0,hotel:0,retail:0,commercial:0,medical:0,reportedResidential:0,statuses:{Planning:0,Construction:0,Complete:0,Unknown:0}};
     const fields={residential:'residentialUnits',hotel:'hotelUnits',retail:'retailSpaceSqFt',commercial:'commercialSpaceSqFt',medical:'medicalSpaceSqFt'},types=new Map();
     for(const {record}of nearbyProjects){
+      if(['Canceled','Postponed'].includes(record.status)){
+        totals.statuses[record.status]=(totals.statuses[record.status]||0)+1;
+        continue;
+      }
       for(const [key,field]of Object.entries(fields)){const q=quantity(record[field]);if(q!==null)totals[key]+=q;if(key==='residential'&&q>0)totals.reportedResidential++;}
       totals.statuses[status(record.status)]++;
       const type=C.text(record.projectType)||'Type not recorded';types.set(type,(types.get(type)||0)+1);

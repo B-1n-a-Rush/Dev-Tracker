@@ -148,6 +148,16 @@ test('Under construction now uses the infrastructure outlook throughout local bu
  const csv=await blobs[0].text();
  assert.match(csv,/Road work one/);assert.match(csv,/Utility work two/);
  assert.doesNotMatch(csv,/Estimated only|Finish window passed|Starting later|Suspended construction/);
+ await h.actions.input('busSchedule','current');
+ assert.deepEqual(ids(snap(h).timeline.rows),['estimate','one','two']);
+ assert.deepEqual(ids(snap(h).rows),['estimate','one','two']);
+ assert.match(snap(h).timeline.rows.find(r=>r.id==='estimate').outlook.label,/Within estimated work window/);
+ assert.match(snap(h).timeline.rows.find(r=>r.id==='one').outlook.label,/Under construction now/);
+ assert.deepEqual(Array.from(h.ctx.TracksideLocalBus.visibleFindings,f=>f.project_id).sort(),['estimate','one','two']);
+ await h.actions.input('busSchedule','estimated-current');
+ assert.deepEqual(ids(snap(h).rows),['estimate']);
+ assert.deepEqual(ids(snap(h).timeline.rows),['estimate']);
+ assert.equal(h.metrics.screens,screens);
  h.actions.clear();
  assert.equal(snap(h).controls.busSchedule.value,'');
  assert.equal(snap(h).rows.length,screened);

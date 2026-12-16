@@ -10,14 +10,8 @@
   const projectStatusColors = Object.freeze({
     Planning: '#7b61c7',
     Construction: '#f4a261',
-    Complete: '#3d9bd1'
+    Complete: '#3d9bd1', Canceled: '#687481', Postponed: '#a77515'
   });
-  const normalizeProjectStatus = value => {
-    const status = String(value || '').trim().toLowerCase();
-    if (status.includes('construct') || status === 'active') return 'Construction';
-    if (status.includes('complete') || status === 'open' || status === 'built') return 'Complete';
-    return 'Planning';
-  };
   const sessionIdleTimeoutMs = Math.max(Number(config.sessionIdleTimeoutMinutes) || 30, 5) * 60 * 1000;
   const sessionMaxLifetimeMs = Math.max(Number(config.sessionMaxLifetimeHours) || 8, 1) * 60 * 60 * 1000;
   const sessionStartedField = 'trackside_started_at';
@@ -360,7 +354,7 @@
     name: row.name,
     area: row.area || 'REGIONAL DEVELOPMENT',
     location: row.location || 'MARTA service area',
-    status: normalizeProjectStatus(row.status || row.source_status),
+    status: window.TracksideAreaCore.developmentStatus(row),
     projectType: row.project_type,
     subtypes: row.subtypes || [],
     dri: row.dri || '',
@@ -379,7 +373,7 @@
     lat: Number(row.latitude),
     lng: Number(row.longitude),
     parcels: row.parcels || [],
-    color: projectStatusColors[normalizeProjectStatus(row.status || row.source_status)],
+    color: projectStatusColors[window.TracksideAreaCore.developmentStatus(row)],
     sourceCopy: row.description || '',
     copy: row.description || '',
     sourceUrl: row.source_url || '',
@@ -396,7 +390,7 @@
     name: project.name,
     area: project.area || null,
     location: project.location || null,
-    status: normalizeProjectStatus(project.status || project.sourceStatus),
+    status: window.TracksideAreaCore.developmentStatus(project),
     project_type: project.projectType || 'Commercial',
     subtypes: project.subtypes || [],
     dri: String(project.dri || '').trim() || null,
@@ -413,7 +407,7 @@
     description: String(project.sourceCopy || '').trim() || null,
     source_url: project.sourceUrl || null,
     source_status: project.sourceStatus || null,
-    color: projectStatusColors[normalizeProjectStatus(project.status || project.sourceStatus)],
+    color: projectStatusColors[window.TracksideAreaCore.developmentStatus(project)],
     metadata: {
       ...(project.metadata || {}),
       program: project.program || null,
@@ -1106,7 +1100,7 @@
   }
   // The digest always uses published canonical rows, even for signed-in administrators.
   async function listDigestProjects() {
-    return listDigestRows('projects?select=id,name,status,source_status,project_type,subtypes,residential_units,latitude,longitude,source_url,metadata,created_at,updated_at&is_published=eq.true&order=id.asc');
+    return listDigestRows('projects?select=id,name,status,source_status,project_type,subtypes,residential_units,latitude,longitude,source_url,metadata,created_at,updated_at&is_published=eq.true&order=id.asc').then(rows => rows.map(row => ({...row, status: window.TracksideAreaCore.developmentStatus(row)})));
   }
   async function listDigestRoutes() {
     return listDigestRows('transit_routes?select=id,name,slug,mode,geometry,color,updated_at&is_published=eq.true&order=id.asc');
