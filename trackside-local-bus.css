@@ -1,3 +1,4 @@
+.bus-dialog .bus-timing-badge[data-timing^="permit-"]{background:#f2e5fb;color:#602881}
 .bus-dialog .bus-timing-badge[data-timing="under-construction"]{background:#d9efe6;color:#115743}
 .bus-dialog .bus-timing-badge[data-timing="estimated-current"]{background:#fff0cc;color:#774800}
 .bus-dialog .bus-timing-badge:is([data-timing="timing-review"],[data-timing="timing-unknown"]){background:#eee7f7;color:#694286}
@@ -97,3 +98,58 @@
 .bus-finding-card details { padding: .32rem .7rem; font-size: .82rem; }
 .bus-finding-card ul { margin: .35rem 0; padding-left: 1.12rem; }
 @media (max-width: 780px) { #busResultsGrid > section:last-child { order: -1; } }
+
+/* Keep route screening controls and findings together on shorter screens. */
+#localBusWorkspace > .coord-head { padding-block: 13px; align-items: center; gap: 12px; }
+#localBusWorkspace > .coord-head > div {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  min-width: 0;
+}
+#localBusTitle { margin: 0 auto 0 0; font-size: clamp(22px, 2.1vw, 28px); }
+#localBusWorkspace > .coord-head :is(.guide-context, .data-info-link) {
+  width: auto;
+  margin: 0;
+  padding: 5px 0;
+  font-size: 13px;
+}
+#localBusWorkspace .coord-scroll { padding-top: 12px; }
+#busMessage { margin: 0 0 8px; font-size: 12px; }
+#busSecondaryControls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-block: 8px; }
+#busSecondaryControls > div { display: contents; }
+#busSecondaryControls .bus-advanced { font-size: 14px; margin: 0; background: var(--cream); }
+#busSecondaryControls .bus-advanced[open] { flex-basis: 100%; min-width: 0; }
+#busSecondaryControls .bus-filter-chips { margin: 0; }
+#busSecondaryControls .bus-filter-chip { overflow-wrap: anywhere; }
+#busClear { border: 0; background: transparent; text-decoration: underline; }
+#busReactSummary { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 8px; margin-block: 12px; }
+#busRouteSummary, #busRouteSummary h3, #busWindowsSection { margin: 0; }
+#busWindowsSection { grid-area: 1 / 2; font-size: 13px; }
+#busWindowsSection[open] { grid-area: auto / 1 / auto / -1; }
+#busStats { grid-column: 1 / -1; }
+#busStats > div { display: flex; gap: 10px; align-items: center; }
+#busResultsTitle { font-size: 17px; margin: 0; }
+.bus-workspace-actions { margin: 10px 0 14px; }
+.bus-coverage { overflow-wrap: anywhere; }
+@media (min-width: 951px) {
+  .bus-primary-controls { grid-template-columns: minmax(0,1.25fr) minmax(0,.72fr) minmax(0,1fr) minmax(0,1.13fr); }
+}
+@media (max-width: 780px) {
+  #busSecondaryControls .bus-filter-chip[data-primary="true"] { display: none; }
+  #busSecondaryControls:has(#busClear) { margin: 0; }
+  #busClear { min-height: 36px; padding: 4px 0; font-size: 13px; }
+  #localBusWorkspace > .coord-head { padding: 10px 12px; }
+  #localBusWorkspace > .coord-head > div { gap: 0 12px; }
+  #localBusWorkspace > .coord-head :is(.guide-context, .data-info-link) { font-size: 12px; }
+  .bus-primary-controls { margin: 8px 0; gap: 7px; }
+  #busReactSummary { display: block; margin: 8px 0; }
+  #busRouteSummary h3 { font-size: 16px; }
+  #busStats { margin-block: 8px; gap: 6px; }
+  #busStats > div { padding: 6px 8px; gap: 6px; }
+  #busStats strong { font-size: 20px; }
+  .bus-workspace-actions, .bus-export-actions { gap: 6px; margin: 8px 0; }
+  .bus-workspace-actions .land-button, .bus-export-actions .land-button { padding: 6px 9px; font-size: 12px; }
+  #busWindowsSection > summary { padding-block: 4px; }
+}

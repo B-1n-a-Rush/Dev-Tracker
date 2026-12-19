@@ -34,7 +34,7 @@ function item({ sourceName, sourceUrl, sourceKey, record, infrastructureId, reas
     evidence.push(row);
     evidenceBytes += bytes;
   }
-  const relatedToTiming = fullEvidence.some(c => /construction (start|finish)|phase|status|CONSTRUCTION_.*DATE|ratl_status/i.test(c.field));
+  const relatedToTiming = fullEvidence.some(c => /construction (start|finish|program years)|notice to proceed|scheduled completion|work completion|schedule review|phase|status|CONSTRUCTION_.*DATE|ratl_status/i.test(c.field));
   const values = {
     infrastructure_id: infrastructureId?.length <= 250 ? infrastructureId : null,
     source_name:sourceName.slice(0,200), source_url:source,
@@ -63,15 +63,17 @@ function formatGisDates(values, field) {
 function monitoringFindings(report, gis) {
   const findings = [];
   for (const source of report.sources) {
-    if(source.status!=='checked')continue;
+    if(!['checked','baseline'].includes(source.status))continue;
     for (const record of source.changes) {
+      if(source.status==='baseline'&&source.id!=='gdot'&&!record.scheduleOnly)continue;
       const projectLink = record.changes.find(c=>c.field==='Project page');
-      const url = link(projectLink?.after[0]) || link(projectLink?.before[0]) || source.url;
+      const url = source.id==='gdot' ? 'https://www.dot.ga.gov/applications/geopi/Pages/Dashboard.aspx?ProjectID='+encodeURIComponent(record.id)
+        : link(projectLink?.after[0]) || link(projectLink?.before[0]) || source.url;
       const reason = {new:'Newly listed by this source.',missing:'The previous source record was absent from this complete check. Verify its current status.',changed:'Published fields changed since the previous successful source check.'}[record.kind];
       findings.push(item({
         sourceName:source.name,sourceUrl:url,sourceKey:source.id,record,
         infrastructureId:source.id==='fulton-tsplost-locations'?null:(groups[source.id]||source.id)+':'+record.id,
-        reason,previousLabel:'Previous source check',incomingLabel:'Current source check',checkedAt:source.checkedAt,kind:record.kind,
+        reason:record.reason||reason,previousLabel:'Previous source check',incomingLabel:'Current source check',checkedAt:source.checkedAt,kind:record.kind,
         comparisons:record.changes,eventAt:report.checkedAt
       }));
     }

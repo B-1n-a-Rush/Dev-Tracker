@@ -79,7 +79,7 @@ function screen(opts){
  const threshold=Number(opts.distanceMeters??76.2);if(!Number.isFinite(threshold)||threshold<0||threshold>1609.344)throw Error('Choose a screening distance up to one mile.');
  const geometry=routeGeometry(route),reference=constructionWindow(start,finish);let unmapped=0,duplicates=0;const seen=new Set(),result=[];
  for(const row of rows){
-  if(seen.has(row.id)||C.isImportedRapidTransit(row))continue;seen.add(row.id);
+  if(row.studyOnly||seen.has(row.id)||C.isImportedRapidTransit(row))continue;seen.add(row.id);
   if((row.complete&&!includeCompleted)||(row.longRange&&!includeLongRange))continue;
   if(jurisdiction&&!(row.jurisdictions||[row.jurisdiction]).includes(jurisdiction))continue;
   if(category&&row.category!==category)continue;
@@ -87,6 +87,7 @@ function screen(opts){
   const distance=nearDistance(row.geometry,geometry,threshold);if(!Number.isFinite(distance)||distance>threshold)continue;
   if(row.possibleMatches?.length&&!includePossible){duplicates++;continue;}
   const work=projectWindow(row),assessment=timing(reference,work,opts.existingService),warnings=[];if(opts.existingService)warnings.push('Proximity to an existing service requires review; no closure, detour, or service-hours overlap is established.');
+  if(row.permit)warnings.push('Utility permit dates allow work. Check actual activity and access restrictions with the utility.');
   if(/Representative/i.test(row.geometryBasis||''))warnings.push('Distance uses a representative point, not the construction alignment.');
   if(row.source?.kind==='arc'||/ARC/i.test(row.geometryBasis||''))warnings.push('ARC geometry is a planning area; construction dates are not supplied by ARC.');
   if(row.possibleMatches?.length)warnings.push('Possible duplicate included; related scopes may overlap.');
@@ -121,7 +122,15 @@ function overlapLabel(overlap){
  return start===finish?start:start+' – '+finish;
 }
 function timelineModel({start='',finish='',rows=[],fit='route',now=Date.now()}={}){
- const route=constructionWindow(start,finish),items=rows.map(item=>({item,window:projectWindow(item.row)}));
+ const route=constructionWindow(start,finish),items=rows.map(item=>{
+  const row=item.row,window=projectWindow(row),years=row.gdotSchedule?.years;
+  // Show a single upcoming program year only on the chart. It must never
+  // enter date overlap tests or simultaneous construction calculations.
+  if(window.kind==='unknown'&&years?.length===1&&Number(years[0])>=new Date(now).getUTCFullYear()&&
+     !row.complete&&!row.studyOnly&&!/^under construction$/i.test(row.sourceStatus||row.source_status||''))
+    return {item,window:{...constructionWindow(years[0],years[0]),programOnly:true}};
+  return {item,window};
+ });
  const endpoints=w=>w.kind==='invalid'?[]:[w.start?.first,w.start?.last,w.finish?.first,w.finish?.last].filter(Number.isFinite);
  let values=fit==='route'?endpoints(route):[],basis=values.length?'route':'all';
  if(!values.length)values=[...endpoints(route),...items.flatMap(i=>endpoints(i.window))];

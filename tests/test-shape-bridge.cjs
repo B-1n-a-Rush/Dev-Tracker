@@ -122,13 +122,24 @@ test('Count refreshes before download and the ZIP uses that same selection',asyn
  }
  await f.open('development_projects');
  f.bridge.actions.setScope('view');
- await waitPreview('2 projects · 2 GIS features');
+ await waitPreview('2 projects · 2 GIS features · 1 matching + 1 surrounding');
  f.bridge.actions.setIncludeFadedProjects(false);
+ await waitPreview('1 project · 1 GIS feature');
+ f.bridge.actions.close();
+ await f.open();
+ assert.equal(f.bridge.getSnapshot().scope,'view');
+ assert.equal(f.bridge.getSnapshot().includeFadedProjects,false);
  await waitPreview('1 project · 1 GIS feature');
  const preparedReads=reads;
  await f.bridge.actions.download();
  assert.equal(reads,preparedReads);
  assert.deepEqual(actual.summary,{projects:1,gis_features:1,unmapped:0});
+ f.bridge.actions.setIncludeFadedProjects(true);
+ f.bridge.actions.close();
+ await f.open();
+ await waitPreview('2 projects · 2 GIS features · 1 matching + 1 surrounding');
+ await f.bridge.actions.download();
+ assert.equal(actual.summary.projects,2);
  f.bridge.actions.close();
 });
 test('Worker-unavailable fallback still builds and downloads',async()=>{const f=fixture({worker:false});await f.open('development_projects');await f.bridge.actions.download();assert.equal(f.metrics.downloads,1);});

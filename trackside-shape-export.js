@@ -63,11 +63,11 @@ const model=State.create(descriptions,availableInScope,admin,id=>analysisLayers.
 });
 function exportView(includeFadedProjects){
  const bounds=map.getBounds();
- const rows=includeFadedProjects?projectsShownOnMap():lastVisibleProjects;
- const select=new Set(rows.map(project=>String(project.id)));
+ const matching=new Set(lastVisibleProjects.map(project=>String(project.id)));
+ const select=includeFadedProjects?new Set(projectsShownOnMap().map(project=>String(project.id))):matching;
  const routes=new Set([...document.querySelectorAll('#mapLayersPanel input[data-route-name]:checked')].map(input=>input.dataset.routeName));
  return {bounds:[bounds.getWest(),bounds.getSouth(),bounds.getEast(),bounds.getNorth()],projectId:selected,
-  projects:select,includeFadedProjects,routes,network:window.TracksideLocalBus?.network,bus:window.TracksideLocalBus?.mainExport,
+  projects:select,matching,includeFadedProjects,routes,network:window.TracksideLocalBus?.network,bus:window.TracksideLocalBus?.mainExport,
   sr2t:window.TracksideSR2T?.mapExportKeys};
 }
 function message(text,error=false){model.message(text,error);}
@@ -75,7 +75,7 @@ function sync(){model.setBusy(busy);}
 function cancel(){resetPreview();run++;worker?.terminate();worker=null;abortBuild?.(Error('Export canceled.'));abortBuild=null;busy=false;sync();}
 function close(){viewRequest++;cancel();dialog.close();focus?.focus?.();}
 function loading(failed=false){if(view)return;const box=N('div','shape-loading');box.append(N('h2','','Export map data'));box.querySelector('h2').id='shapeExportTitle';const note=N('p','',failed?'The export controls could not load. Retry or close this window.':'Opening export controls…');note.setAttribute('role',failed?'alert':'status');box.append(note);if(failed){const retry=N('button','land-button','Retry loading exports');retry.type='button';retry.addEventListener('click',()=>open(model.getSnapshot().toolLayer||undefined));box.append(retry);}const b=N('button','land-button','Close shapefile export');b.type='button';b.addEventListener('click',close);box.append(b);host.replaceChildren(box);}
-function renderer(){if(window.TracksideShapeReact?.mount)return Promise.resolve(window.TracksideShapeReact);if(rendererPromise)return rendererPromise;rendererPromise=new Promise((resolve,reject)=>{const script=N('script');let finished=false;const finish=(err)=>{if(finished)return;finished=true;clearTimeout(timer);if(err){script.remove();reject(err);}else resolve(window.TracksideShapeReact);};const timer=setTimeout(()=>finish(Error('Export controls took too long to load.')),20000);script.src=new URL('react-ui/trackside-shape-react.js?v=e9bcad745cd3',document.baseURI).href;script.onload=()=>finish(window.TracksideShapeReact?.mount?null:Error('Export controls did not initialize.'));script.onerror=()=>finish(Error('Export controls could not load.'));document.head.append(script);}).finally(()=>{rendererPromise=null;});return rendererPromise;}
+function renderer(){if(window.TracksideShapeReact?.mount)return Promise.resolve(window.TracksideShapeReact);if(rendererPromise)return rendererPromise;rendererPromise=new Promise((resolve,reject)=>{const script=N('script');let finished=false;const finish=(err)=>{if(finished)return;finished=true;clearTimeout(timer);if(err){script.remove();reject(err);}else resolve(window.TracksideShapeReact);};const timer=setTimeout(()=>finish(Error('Export controls took too long to load.')),20000);script.src=new URL('react-ui/trackside-shape-react.js?v=a967e16d067d',document.baseURI).href;script.onload=()=>finish(window.TracksideShapeReact?.mount?null:Error('Export controls did not initialize.'));script.onerror=()=>finish(Error('Export controls could not load.'));document.head.append(script);}).finally(()=>{rendererPromise=null;});return rendererPromise;}
 const changesPreview=change=>(...args)=>{change(...args);queuePreview();};
 const actions=Object.freeze({toggleLayer:changesPreview(model.toggleLayer),selectAll:changesPreview(model.selectAll),clearSelection:changesPreview(model.clearSelection),refresh:changesPreview(()=>{previewKey='';model.refresh();}),setScope:changesPreview(model.setScope),setIncludeFadedProjects:changesPreview(model.setIncludeFadedProjects),setIncludeDrafts:model.setIncludeDrafts,download,close,help:()=>window.TracksideControlsGuide?.open('layers')});
 async function open(only){cancel();if(!dialog.open)focus=document.activeElement;model.open(only);const request=++viewRequest;if(!dialog.open)dialog.showModal();queuePreview();if(view)return;loading();try{const ui=await renderer();if(request!==viewRequest||!dialog.open)return;view=ui.mount(host,{getSnapshot:model.getSnapshot,subscribe:model.subscribe,actions});}catch(error){if(request===viewRequest&&dialog.open){message(error.message,true);loading(true);}}}
@@ -109,14 +109,14 @@ if(want('reach_zones')){
  })),'Imported boundaries only. Service effective date was not supplied.','User-supplied GIS export'));
 }
 if(want('city_limits')){const city=window.TracksideCityLimits;await city.load();guard();layers.push(fc('city_limits','Census city limits',city.exportFeatures,'Published municipal boundaries.','U.S. Census Bureau'));}
-if(want('public_infrastructure')){const a=window.TracksideLand;if(!a.loadedAt){message('Loading official infrastructure feeds…');await a.loadInfrastructure();guard();}if(!a.loadedAt)throw Error('Infrastructure sources did not load. Retry that layer.');layers.push(D.infrastructure(scope==='published'?a.infrastructureRows:a.screenedRows,a.sourceResults,a.loadedAt.toISOString()));}
+if(want('public_infrastructure')){const a=window.TracksideLand;if(!a.loadedAt){message('Loading official infrastructure feeds…');await a.loadInfrastructure();guard();}if(!a.loadedAt)throw Error('Infrastructure sources did not load. Retry that layer.');layers.push(D.infrastructure(scope==='published'?a.infrastructureRows:a.screenedRows,a.sourceResults,a.loadedAt.toISOString(),scope!=='published'));}
 if(want('loaded_parcels'))layers.push(fc('loaded_parcels','Loaded tax-parcel records',structuredClone(window.TracksideLand.parcelFeatures),'Source records from the last loaded parcel map area, which may differ after panning with parcels disabled. No full-county extraction is implied.','Public municipal/county parcel GIS; source_url and jurisdiction on each record.'));
 if(want('service_area'))layers.push(fc('service_area','Loaded service-area boundaries',layerFeatures(serviceAreaLayer),'Currently loaded service-area polygons.','US Census Bureau TIGERweb; boundary data © U.S. Census Bureau'));
 if(want('study_area')){const a=studyAreaGeometry,g=a.type==='buffer'?D.circle(a.center,a.radiusMeters):{type:'Polygon',coordinates:[a.points.map(p=>[p.lng,p.lat])]};layers.push(fc('study_area','Current user-defined study area',[D.feature(g,{type:a.type,radius_m:a.radiusMeters||null,buffer_vertices:a.type==='buffer'?128:null})],'Completed current study area. Circular buffers are 128-segment geodesic polygon approximations.'));
 }
 if(want('station_buffer'))layers.push(fc('station_buffer','Current station radius',[D.feature(D.circle([stationBuffer.getLatLng().lat,stationBuffer.getLatLng().lng],stationBuffer.getRadius()),{station:typeof selectedStation==='function'?selectedStation()?.[0]||'':'',radius_m:stationBuffer.getRadius(),buffer_vertices:128})],'Current station buffer as a 128-segment geodesic polygon approximation.'));
 if(want('walking_paths')){const a=window.TracksideWalkingAccess,b=a.network,value=window.TracksideWalkCore.bandedFeatureCollection(a.result,{speed:Number($('walkSpeed').value)});layers.push({...fc('walking_paths','Current mapped walking access',value.features,'Current reachable path segments, preserving time bands. Network estimates only; no accessibility or current-condition certification.','© OpenStreetMap contributors / ODbL 1.0, https://www.openstreetmap.org/copyright'),metadata:{origin:a.currentOrigin?.label,start_basis:a.startBasis,time_minutes:Number($('walkMinutes').value),speed_m_s:Number($('walkSpeed').value),avoid_mapped_stairs:$('walkAvoidSteps').checked,source_url:b.source_url,retrieved_at:b.retrieved_at,license:'ODbL 1.0'}});}
-if(want('bus_impacts')){const rows=window.TracksideLocalBus.exportFindings;layers.push(fc('bus_impacts','Current potential bus construction findings',rows.map(f=>D.feature(f.geometry||null,{project_id:f.project_id,project_name:f.project_name,line_id:f.line_id,agency:f.agency,jurisdiction:f.jurisdiction,match_reason:f.reason,distance_m:f.distance_m,geometry_confidence:f.geometry_confidence,stop_ids:f.stop_ids,construction_windows:f.windows,potential_impact:true,review_label:'Potential impact - review needed'})),'Current filtered route-screening analysis, including direction and pattern filters. No closure, delay, approved detour or confirmed service interruption is implied. Private review information is excluded.'));}
+if(want('bus_impacts')){const rows=window.TracksideLocalBus.exportFindings;layers.push(fc('bus_impacts','Current potential bus construction findings',rows.map(f=>D.feature(f.geometry||null,{project_id:f.project_id,project_name:f.project_name,line_id:f.line_id,agency:f.agency,jurisdiction:f.jurisdiction,match_reason:f.reason,distance_m:f.distance_m,geometry_confidence:f.geometry_confidence,stop_ids:f.stop_ids,...(f.permit?{permit_no:f.permit.number,permit_start:f.windows[0]?.start,permit_end:f.windows[0]?.finish,permit_work:f.permitDetails}:{construction_windows:f.windows}),...(f.gdotSchedule?D.gdotProps(f):{}),potential_impact:true,review_label:'Potential impact - review needed'})),'Current filtered route-screening analysis, including direction and pattern filters. No closure, delay, approved detour or confirmed service interruption is implied. Private review information is excluded.'));}
 if(!view)return layers.map(layer=>scope==='analysis'?{...layer,
  scope:layer.id==='public_infrastructure'?'Current filtered public infrastructure analysis. Only matching mapped source records.':layer.scope,
  metadata:{...layer.metadata,export_scope:scope}}:{...layer,metadata:{...layer.metadata,export_scope:scope}});
@@ -132,10 +132,14 @@ if(!view)return layers.map(layer=>scope==='analysis'?{...layer,
  });
 }
 function build(layers){return new Promise((resolve,reject)=>{abortBuild=reject;try{worker=new Worker(new URL(shapefileWorker,document.baseURI));worker.onmessage=e=>{worker?.terminate();worker=null;abortBuild=null;e.data.ok?resolve(e.data):reject(Error(e.data.error));};worker.onerror=()=>{worker?.terminate();worker=null;abortBuild=null;try{resolve(S.build(layers));}catch(error){reject(error);}};worker.postMessage({layers,options:{}});}catch{abortBuild=null;try{resolve(S.build(layers));}catch(error){reject(error);}}});}
-function formatCounts(summary){
-
+function formatCounts(summary,layers,view){
  const count=(number,label,plural=label+'s')=>number.toLocaleString()+' '+(number===1?label:plural);
  const parts=[summary.projects==null?'':count(summary.projects,'project'),count(summary.gis_features,'GIS feature')].filter(Boolean);
+ if(view?.includeFadedProjects){
+  const pins=layers.find(layer=>layer.id==='development_projects')?.features||[];
+  const surrounding=pins.filter(pin=>!view.matching.has(String(pin.properties.id))).length;
+  if(surrounding)parts.push((pins.length-surrounding).toLocaleString()+' matching + '+surrounding.toLocaleString()+' surrounding');
+ }
  if(summary.unmapped)parts.push(count(summary.unmapped,'unmapped record'));
  return parts.join(' · ');
 }
@@ -154,7 +158,7 @@ function resetPreview(){
 function readExportSelection(){
  const ids=model.selected(),{scope,includeFadedProjects}=model.getSnapshot();
  const view=ids.length&&scope==='view'?exportView(includeFadedProjects):null;
- const mapKey=view?[view.bounds,[...view.projects],view.projectId,[...view.routes]]:null;
+ const mapKey=view?[view.bounds,[...view.projects],[...view.matching],view.projectId,[...view.routes]]:null;
  return {ids,scope,view,key:JSON.stringify([ids,scope,includeFadedProjects,admin(),mapKey])};
 }
 function countLayers(layers){
@@ -195,7 +199,7 @@ function queuePreview(){
    const summary=await countLayers(layers);
    guard();
    previewCache={key:selection.key,layers};
-   model.setPreview(formatCounts(summary));
+   model.setPreview(formatCounts(summary,layers,selection.view));
   }catch(error){if(request===previewRun&&dialog.open)model.setPreview('Count unavailable. '+error.message);}
  },110);
 }

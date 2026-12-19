@@ -64,8 +64,8 @@ function normalize(value){const v=object(value);if(v.v!==1)throw Error('This map
  }
  if(out.study&&bool(f.studyContext))out.filters.studyContext=true;
  const i=object(v.infrastructure||{});
- const q=text(i.search,160),dates=choice(i.dates,['','missing','start','finish','both','invalid','manual','changed','current','under-construction','estimated-current','starts-next-90','upcoming','timing-unknown','timing-review','inactive','completed'],'');
- if(q||dates)out.infrastructure={search:q,dates};
+ const q=text(i.search,160),dates=choice(i.dates,['','missing','start','finish','both','invalid','manual','changed','current','under-construction','estimated-current','permit-current','permit-upcoming','starts-next-90','upcoming','timing-unknown','timing-review','overdue','completion-conflict','schedule-conflict','inactive','completed'],'');
+ if(q||dates||i.permits===false)out.infrastructure={search:q,dates,...(i.permits===false?{permits:false}:{})};
  if((out.filters.station!=='all'&&(stationFocus||out.filters.corridor))||(stationFocus&&out.filters.corridor))throw Error('Choose a station or corridor, rather than conflicting geographic filters.');
  if(v.selection){const q=object(v.selection),type=choice(q.type,['project','station','route','sr2t','infrastructure','study','local-bus','reach'],'project');out.selection=type==='route'?{type,kind:choice(q.kind,['rail','rapid','service'],'rapid'),route:ref(q.route)}:type==='study'?{type}:{type,id:text(q.id,200)};if(type!=='route'&&type!=='study'&&!out.selection.id)throw Error('The selected item is missing.');}
  if(out.selection?.type==='local-bus'&&out.selection.id!==out.filters.localBusRoute)throw Error('The bus route for this overview is missing.');

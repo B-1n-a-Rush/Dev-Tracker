@@ -18,7 +18,7 @@
   const clean = value => String(value ?? '').trim();
 
   function eligible(row) {
-    return Boolean(row.sourceId && row.id.length <= 250 && row.name.length <= 500);
+    return !row.permit && Boolean(row.sourceId && row.id.length <= 250 && row.name.length <= 500);
   }
 
   function agencyConstructionDate(row, endpoint) {
@@ -50,12 +50,49 @@
     const value = land.constructionDates(row)[endpoint];
     if (!land.dateRange(value)) return missingDate(value) ? 'Not published' : 'Needs review';
     const date = land.dateLabel(value);
+    if(row.permit)return date+' (permit '+(endpoint==='start'?'start':'end')+')';
     const status = row.manualSchedule?.[endpoint + '_certainty'];
     if (certainty[status]) return date + ' (manual, ' + certainty[status].toLowerCase() + ')';
+    if(row.gdotSchedule){
+      if(endpoint==='start')return date+' (notice to proceed)';
+      return date+(value===row.gdotSchedule.completed?' (work completed)':' (scheduled estimate)');
+    }
     const basis = row.agencySchedule?.label || row.scheduleType || '';
     if (endpoint === 'finish' && /^actual completion\b/i.test(basis)) return date + ' (confirmed)';
     if (/^(?:anticipated|estimated)\b/i.test(basis)) return date + ' (estimated)';
     return date + ' (confidence not stated)';
+  }
+
+  function gdotSummary(page) {
+    if(!page)return '';
+    if(page.conflict)return 'Multiple GDOT schedules · verify the relevant contract';
+    const parts=[];
+    if(page.notice)parts.push('Notice to proceed '+land.dateLabel(page.notice));
+    if(page.completed)parts.push('Work completed '+land.dateLabel(page.completed));
+    else if(page.scheduled)parts.push('Scheduled completion '+land.dateLabel(page.scheduled)+' (estimated)');
+    if(!parts.length&&page.years.length){
+      const single=page.years.length===1;
+      parts.push((single?'Construction program year ':'Construction program years ')+page.years.join(', ')+
+        (single?' (planning estimate only)':' (planning only)')+' · work dates unavailable');
+    }
+    if(!parts.length)parts.push('Construction dates unavailable');
+    if(page.percent!=null)parts.push(page.percent+'% complete');
+    if(page.retained)parts.push('Previous GDOT check');
+    return parts.join(' · ');
+  }
+
+  function scheduleSummary(row){
+    if(row.permit)return 'Permitted utility work · '+land.dateLabel(row.start)+' – '+land.dateLabel(row.finish);
+    if(row.gdotSchedule&&!row.manualSchedule)return gdotSummary(row.gdotSchedule);
+    return endpointLabel(row,'start')+' → '+endpointLabel(row,'finish');
+  }
+  function gdotDetails(row){
+    const g=row.gdotSchedule;
+    if(!g)return [];
+    return [['Notice to proceed',land.dateLabel(g.notice)],['Scheduled completion',g.scheduled?land.dateLabel(g.scheduled)+' (estimated)':'Not published'],
+      ['Work completed',land.dateLabel(g.completed)],['Construction progress',g.percent==null?'Not published':g.percent+'%'],
+      ['Construction program year',g.years.length?g.years.join(', ')+' (planning only)':'Not published'],
+      ['GDOT schedule checked',land.dateLabel(g.checkedAt)+(g.retained?' · refresh failed, previous data retained':'')]];
   }
 
   function missingDate(value) {
@@ -91,6 +128,7 @@
   }
 
   function projectDateSources(row, agencyUrl) {
+    if(row.permit)return []; // The permit is already linked with the record.
     return endpointSources(endpoints.map(endpoint => {
       if (!land.dateRange(land.constructionDates(row)[endpoint])) return null;
       return row.manualSchedule?.['construction_' + endpoint] != null
@@ -151,36 +189,90 @@
     return Date.UTC(part('year'), part('month')-1, part('day'));
   }
 
+  function permitCoverage(results,matched){
+    const feed=results.find(s=>s.source?.kind==='utility-permit');
+    if(!feed)return '';
+    if(!feed.ok)return feed.cached?'Atlanta permit refresh failed. Showing the last successful check.':'Atlanta utility permits are unavailable. Retry the source.';
+    if(feed.truncated)return 'Atlanta utility permit coverage is incomplete.';
+    return matched?'Permit coverage is limited to the City of Atlanta.':'No matching permits in the City of Atlanta feed. Other cities are outside its coverage.';
+  }
+
   const outlookLabels = Object.freeze({
     current: 'Current work · confirmed and estimated',
     'under-construction': 'Under construction now',
     'estimated-current': 'Within estimated work window',
     'starts-next-90': 'Starting in the next 90 days',
     upcoming: 'Starting later',
+    'permit-current': 'Current utility permit window',
+    'permit-upcoming': 'Upcoming utility permit window',
     'timing-unknown': 'Timing unknown or incomplete',
     'timing-review': 'Timing needs review',
+    overdue: 'Overdue finish',
+    'completion-conflict': 'Completion conflict',
+    'schedule-conflict': 'Schedule conflict',
     inactive: 'On hold or canceled',
     completed: 'Completed'
   });
   const impactFilters=Object.entries(outlookLabels).filter(([key])=>!['completed','inactive'].includes(key));
+  // A permit authorizes a window. Its dates do not establish construction status.
+  // Capital comparison filters use the selected window regardless of its source.
+  function timingAllowed(value,category='',program=''){
+    if(!value||['overlap','outside','unknown'].includes(value))return true;
+    const permits=category==='Utility work permits'||program==='atl-utility';
+    if(permits)return value.startsWith('permit-');
+    return !(category||program)||!value.startsWith('permit-');
+  }
   // Work status and certainty of individual dates are independent. A reported
   // construction phase can have estimated endpoints. Calendar overlap alone
   // never confirms work, completion or a service disruption.
+  function segmentsDisagree(a,b) {
+    const x=land.constructionDates(a),y=land.constructionDates(b);
+    return Boolean(a.sourceStatus&&b.sourceStatus&&clean(a.sourceStatus).toLowerCase()!==clean(b.sourceStatus).toLowerCase()) ||
+      endpoints.some(k=>{
+        const left=land.dateRange(x[k]),right=land.dateRange(y[k]);
+        return left&&right&&(left.last<right.first||right.last<left.first);
+      });
+  }
+  const reviewActions = {
+    overdue:'Check for a revised finish or dated completion notice before changing the phase.',
+    'completion-conflict':'Verify which work was completed and confirm the remaining scope with the agency.',
+    'schedule-conflict':'Compare the original source dates and phase. Request agency confirmation if they disagree.'
+  };
   function constructionOutlook(row, today = atlantaDay()) {
     const result = (group,reason) => ({group,label:outlookLabels[group],reason});
+    const flag=(issue,reason)=>({group:'timing-review',issue,label:outlookLabels[issue],reason,action:reviewActions[issue]});
+    const conflict=reason=>flag('schedule-conflict',reason);
+    if(row.permit){
+      const start=land.dateRange(row.start),finish=land.dateRange(row.finish);
+      if(!start||!finish||finish.last<start.first)return conflict('Check the permit dates with the utility.');
+      if(finish.last<today)return result('inactive','Permit window ended. Refresh the source before relying on it.');
+      return result(start.first>today?'permit-upcoming':'permit-current',
+        'The permit allows work during these dates. Verify field activity, closures and stop access with the utility.');
+    }
     const phase = clean(row.sourceStatus);
     if (/\b(?:on[ -]hold|suspended|deferred|cancelled|canceled|postponed)\b/i.test(phase))
       return result('inactive','The published phase indicates work is on hold or canceled.');
-    if (row.complete || /^(?:complete|completed|closeout|closed)$/i.test(phase))
-      return result('completed','The source reports completion.');
+    const closed=row.complete || /^(?:complete|completed|closeout|closed)$/i.test(phase);
+    const approved=row.reviewedInfrastructure?.reviewed_phase;
+    const actual=land.dateRange(row.gdotSchedule?.completed || (row.source?.kind==='clayton'?row.raw?.ActComplDate:null));
+    if(!approved && actual && (!closed||actual.first>today))
+      return flag('completion-conflict',actual.first>today?'Reported work completion is in the future.':'The agency reports work completion but the project phase remains open.');
+    if(!approved&&row.arcReferences?.some(a=>Boolean(a.complete)!==Boolean(closed)))
+      return flag('completion-conflict','The linked ARC and agency records disagree on completion. Verify that they cover the same work.');
+    if (closed) return result('completed','The source reports completion.');
     if (row.longRange) return result('timing-unknown','Long-range programming does not establish a construction window.');
+    if(row.studyOnly&&!approved)return result('timing-unknown','Study or design scope. Field construction is unconfirmed.');
+    if(row.gdotSchedule?.conflict&&!row.manualSchedule)return conflict('GDOT records differ. Confirm the relevant contract before using dates.');
+    if(row.segmentConflict&&!row.manualSchedule&&!approved)return conflict('Published sections of this project have different construction dates or phases. Verify the work limits.');
     const reported = /^(?:construction(?: in progress| underway| ongoing| phase)?|under construction|in construction|active construction|construction started|construction phase underway)$/i.test(phase);
     const start = land.dateRange(row.manualSchedule?.construction_start ?? agencyConstructionDate(row,'start'));
     const finish = land.dateRange(row.manualSchedule?.construction_finish ?? agencyConstructionDate(row,'finish'));
-    if (coverage(row).invalid) return result('timing-review','Invalid or reversed dates. Verify the source schedule.');
-    if (finish?.last < today) return result('timing-review','The finish date has passed. Verify completion or a revised schedule.');
+    if (coverage(row).invalid) return conflict('Invalid or reversed dates. Verify the source schedule.');
     if (reported && start?.first > today)
-      return result('timing-review','The source reports construction but the start date is in the future. Verify the phase and dates.');
+      return conflict('The source reports construction but the start date is in the future. Verify the phase and dates.');
+    if (finish?.last < today) return flag('overdue','The recorded finish has passed. Completion is unverified.');
+    if(row.gdotSchedule&&!row.manualSchedule&&row.gdotSchedule.notice&&!reported)
+      return conflict('GDOT lists a notice to proceed but the published phase does not report active work. Verify the phase.');
     if (reported) return result('under-construction',row.reviewedInfrastructure?.reviewed_phase
       ? 'The reviewed phase indicates construction. Check date certainty separately.'
       : 'The agency reports construction. Check date certainty separately.');
@@ -194,11 +286,28 @@
       if (start.last < today + 91*day) return result('starts-next-90','The start falls within the next 90 days.');
       if (start.first >= today + 91*day) return result('upcoming','The start is more than 90 days away.');
     }
+    if(row.gdotSchedule?.years?.length&&!start&&!finish)
+      return result('timing-unknown','The GDOT construction program year is a planning estimate. Specific work dates are unknown.');
     return result('timing-unknown','Available construction dates do not establish whether work is current.');
   }
 
-  function matchesOutlook({group}, filter) {
-    return filter==='current' ? group==='under-construction'||group==='estimated-current' : group===filter;
+  function reviewPriority(row,context){
+    const near=context?.near;
+    const categories=['routes','stops','sr2t','capital'].filter(k=>near?.[k]?.length);
+    const timing=Boolean(context?.timing?.issue || row.kind==='discrepancy' || row.priority>=2 ||
+      row.comparisons?.some(c=>/schedule|phase|status|construction|notice to proceed|completion/i.test(c.field)));
+    // Count types of exposure rather than segments or directions. A project
+    // with no map location must still be reviewable on its source evidence.
+    const approximate=/representative|planning area|ARC planning/i.test(context?.project?.geometryBasis||'');
+    const rank=(timing?6:0)+categories.length+(near?.sr2t?.length?1:0)+(categories.length&&!approximate?0.5:0);
+    return {rank,categories,priority:timing&&categories.length>0,action:context?.timing?.action||
+      (row.kind==='discrepancy'?reviewActions['schedule-conflict']:
+       ['missing','reverted'].includes(row.kind)?'Check that the source still covers this project before changing its status.':
+       'Compare the source with the current record and accept only verified changes.')};
+  }
+
+  function matchesOutlook({group,issue}, filter) {
+    return filter==='current' ? group==='under-construction'||group==='estimated-current' : group===filter || Boolean(issue&&issue===filter);
   }
 
   function matchesFilter(row, filter, today) {
@@ -221,9 +330,9 @@
     const words = value => clean(value).normalize('NFKD').replace(/\p{M}/gu,'').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
     const terms = words(query);
     if (!terms.length) return true;
-    const records = [row, ...(row.arcReferences || [])];
+    const records = [row, ...(row.arcReferences || []),row.gdotReference,row.localReference].filter(Boolean);
     const searchable = records.map(record => words([
-      record.name, record.sourceId, record.municipality, record.agency, record.limits,
+      record.name, record.sourceId, record.municipality, record.agency, record.limits, record.permit?record.activity:null,
       ...(record.identifiers?.arcIds || []), ...(record.identifiers?.gdotPis || [])
     ].join(' ')).join(' ')).join(' ');
     return terms.every(term => searchable.includes(term));
@@ -304,5 +413,5 @@
     return record;
   }
 
-  return {eligible, apply, verifiedReview, endpointLabel, routeEndpointLabel, routeConstructionLabel, projectDateSources, routeDateSources, agencyChanged, reviewSnapshot, reviewNeeded, coverage, atlantaDay, outlookLabels, impactFilters, constructionOutlook, matchesOutlook, matchesFilter, matchesSearch, validate, findingSchedule, verifiedSchedule, certainty};
+  return {segmentsDisagree, eligible, apply, verifiedReview, endpointLabel, gdotSummary, gdotDetails, scheduleSummary, routeEndpointLabel, routeConstructionLabel, projectDateSources, routeDateSources, agencyChanged, reviewSnapshot, reviewNeeded, coverage, atlantaDay, permitCoverage, outlookLabels, reviewPriority, reviewActions, impactFilters, timingAllowed, constructionOutlook, matchesOutlook, matchesFilter, matchesSearch, validate, findingSchedule, verifiedSchedule, certainty};
 });

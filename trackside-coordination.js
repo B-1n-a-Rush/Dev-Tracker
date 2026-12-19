@@ -151,14 +151,22 @@ function screen(){
  const [start,finish]=dates();
  try{result=C.screen({route:currentRoute,rows:A.infrastructureRows,start,finish,distanceMeters:$('coordDistance').value,jurisdiction:$('coordJurisdiction').value,category:$('coordCategory').value,includeCompleted:$('coordCompleted').checked,includeLongRange:$('coordLongRange').checked,includePossible:$('coordDuplicates').checked,existingService:existingService(currentRoute)&&!studyActive()});}
  catch(error){status(error.message);return;}
- const service=existingService(currentRoute)&&!studyActive();for(const option of $('coordFilter').options)option.disabled=service&&['overlap','outside'].includes(option.value);if(service&&['overlap','outside'].includes($('coordFilter').value))$('coordFilter').value='';
+ const service=existingService(currentRoute)&&!studyActive();
+ const timing=$('coordFilter'),category=$('coordCategory').value;
+ for(const option of timing.options){
+  option.hidden=!D.timingAllowed(option.value,category);
+  option.disabled=option.hidden||(service&&['overlap','outside'].includes(option.value));
+  if(option.disabled&&option.value===timing.value)timing.value='';
+ }
   const privateAccess=admin();$('coordReviewFilterLabel').hidden=$('coordPrivateExportLabel').hidden=!privateAccess;if(!privateAccess){reviews.clear();$('coordPrivateExport').checked=false;$('coordReviewFilter').value='';}
  const filter=$('coordFilter').value,today=D.atlantaDay();
  const matches=item=>Object.hasOwn(D.outlookLabels,filter)?D.matchesFilter(item.row,filter,today):
   !filter||(filter==='unknown'?['unknown','reference-needed','invalid'].includes(item.state):item.state===filter);
  filtered=result.rows.filter(r=>matches(r)&&(!$('coordReviewFilter').value||($('coordReviewFilter').value==='needs-recheck'?needsRecheck(reviews.get(r.row.id),r.row):(reviews.get(r.row.id)?.status||'unreviewed')===$('coordReviewFilter').value)));
  const failed=A.sourceResults.filter(s=>!s.ok).length,successful=A.sourceResults.filter(s=>s.ok).length,capped=A.sourceResults.some(s=>s.truncated);
- let message=busy?'Loading sources…':!successful?'Infrastructure unavailable — no proximity conclusion can be drawn.':result.rows.length+' nearby infrastructure projects · '+filtered.length+' match the current filters.';
+ const permitCount=result.rows.filter(r=>r.row.permit).length;
+ let message=busy?'Loading sources…':!successful?'Infrastructure unavailable — no proximity conclusion can be drawn.':result.rows.length+(permitCount?' nearby findings including '+permitCount+' utility permit'+(permitCount===1?'':'s'):' nearby infrastructure projects')+' · '+filtered.length+' match the current filters.';
+ if(A.sourceResults.some(s=>s.source?.id==='atl-utility'&&(!s.ok||s.truncated)))message+=' Atlanta utility permit coverage is incomplete.';
  if(failed)message+=' '+failed+' source(s) unavailable; coverage incomplete.';if(capped)message+=' Source retrieval capped; coverage incomplete.';
  message+=' '+result.unmapped+' unmapped records not proximity-screened. '+result.duplicates+' possible duplicates excluded.';
  if(studyActive())message+=' Using your temporary study window.';
@@ -168,14 +176,17 @@ function screen(){
  if(alignmentError)message+=' '+alignmentError;
  if(alignmentChanges.size)message+=' '+alignmentChanges.size+' saved coordination '+(alignmentChanges.size===1?'item needs':'items need')+' alignment review.';
  status(message);
- const stats=$('coordStats');stats.replaceChildren();for(const [n,label]of [[result.rows.length,'nearby projects'],[service?result.rows.filter(r=>r.state==='service-work').length:result.overlaps,service?'published work windows':'potential overlaps'],[result.unknown,'incomplete / uncertain']]){const el=N('div');el.append(N('strong','',successful?String(n):'—'),N('span','',label));stats.append(el);}
+ const stats=$('coordStats');stats.replaceChildren();for(const [n,label]of [[result.rows.length,permitCount?'nearby findings':'nearby projects'],[service?result.rows.filter(r=>r.state==='service-work').length:result.overlaps,service?'published work windows':'potential overlaps'],[result.unknown,'incomplete / uncertain']]){const el=N('div');el.append(N('strong','',successful?String(n):'—'),N('span','',label));stats.append(el);}
  page=Math.min(page,Math.max(0,Math.ceil(filtered.length/20)-1));if(!filtered.some(r=>r.row.id===selection))selection=filtered[0]?.row.id||null;renderList();renderDetail();renderCoverage();renderTimeline();
  $('coordCsv').disabled=$('coordPrint').disabled=busy||!successful;
 }
 function renderList(){
  const root=$('coordList');root.replaceChildren();const slice=filtered.slice(page*20,(page+1)*20);
- for(const item of slice){const r=item.row,card=B('',()=>selectCoordinationItem(r.id),'coord-row'+(selection===r.id?' selected':''));card.append(N('strong','',r.name),N('small','',[r.jurisdiction,r.category,r.agency].filter(Boolean).join(' · ')),N('span','land-badge '+item.state,C.matchSummary(item)),N('strong','',D.constructionOutlook(r).label),N('small','',D.endpointLabel(r,'start')+' → '+D.endpointLabel(r,'finish')));if(item.overlap)card.append(N('small','','Potential shared window · '+C.overlapLabel(item.overlap)));if(admin()){card.append(N('span','coord-review-state',C.statuses[reviews.get(r.id)?.status||'unreviewed']));const changed=alignmentChanges.get(r.id);if(changed)card.append(N('small','coord-recheck-warning',alignmentReason(changed)));if(needsScheduleRecheck(reviews.get(r.id))||D.reviewNeeded(reviews.get(r.id),r))card.append(N('small','coord-recheck-warning','Schedule changed / review checkpoint missing'));}root.append(card);}
- if(!slice.length)root.append(P('No mapped projects match these filters. See Sources & method for coverage.'));
+ for(const item of slice){const r=item.row,card=B('',()=>selectCoordinationItem(r.id),'coord-row'+(selection===r.id?' selected':''));card.append(N('strong','',r.name),N('small','',[r.jurisdiction,r.category,r.agency].filter(Boolean).join(' · ')),N('span','land-badge '+item.state,C.matchSummary(item)),N('strong','',D.constructionOutlook(r).label),N('small','',D.scheduleSummary(r)));if(item.overlap)card.append(N('small','','Potential shared window · '+C.overlapLabel(item.overlap)));if(admin()){card.append(N('span','coord-review-state',C.statuses[reviews.get(r.id)?.status||'unreviewed']));const changed=alignmentChanges.get(r.id);if(changed)card.append(N('small','coord-recheck-warning',alignmentReason(changed)));if(needsScheduleRecheck(reviews.get(r.id))||D.reviewNeeded(reviews.get(r.id),r))card.append(N('small','coord-recheck-warning','Schedule changed / review checkpoint missing'));}root.append(card);}
+ if(!slice.length){
+  const permitOnly=$('coordFilter').value.startsWith('permit-')||$('coordCategory').value==='Utility work permits';
+  root.append(P((permitOnly&&D.permitCoverage(A.sourceResults,0))||'No mapped projects match these filters. See Sources & method for coverage.'));
+ }
  const pager=$('coordPagination');pager.replaceChildren();const previous=B('← Previous',()=>{page--;renderList();renderTimeline();}),next=B('Next →',()=>{page++;renderList();renderTimeline();});previous.disabled=page===0;next.disabled=(page+1)*20>=filtered.length;pager.append(previous,P(filtered.length?'Showing '+(page*20+1)+'–'+Math.min((page+1)*20,filtered.length)+' of '+filtered.length:'0 matching results'),next);
  const extras=[...reviews.values()].filter(r=>!result.rows.some(item=>item.row.id===r.infrastructure_id));
  const savedExtras=$('coordSavedExtras'),changedExtras=extras.filter(row=>alignmentChanges.has(row.infrastructure_id)).length;
@@ -204,7 +215,8 @@ function screeningEvidence(item){
  const values=[
   ['Proximity',distance+' · '+threshold+' screening distance'],
   ['Project geometry',geometry],
-  ['Project construction',D.endpointLabel(row,'start')+' → '+D.endpointLabel(row,'finish')],
+  [row.permit?'Permit window':'Project construction',D.scheduleSummary(row)],
+  ...(row.gdotSchedule?[['GDOT funding source',row.fundingSource||'Not provided'],...D.gdotDetails(row)]:[]),
  ];
  if(!service){
   const startLabel=study?LCore.dateLabel(start):D.routeConstructionLabel(schedule,'start');
@@ -225,9 +237,9 @@ function renderDetail(savedOnly){
  const root=$('coordDetail');root.replaceChildren();const item=result.rows.find(r=>r.row.id===selection),saved=reviews.get(selection)||savedOnly;
  const row=item?.row;if(!row&&!saved){root.append(N('h3','','Select nearby work'),P('Choose a project to inspect its source, schedule and coordination notes.'));return;}
  root.append(N('h3','',row?.name||saved.project_name));
- if(row){const timing=D.constructionOutlook(row);root.append(P(row.agency),N('strong','',timing.label),P(timing.reason),N('span','land-badge '+item.state,C.timingLabel(item)),P('Published phase: '+(row.sourceStatus||'Not published')),screeningEvidence(item));
+ if(row){const timing=D.constructionOutlook(row);root.append(P(row.agency),N('strong','',timing.label),P(timing.reason),N('span','land-badge '+item.state,C.timingLabel(item)),P((row.permit?'Permit status · ':'Published phase: ')+(row.sourceStatus||'Not published')),screeningEvidence(item));
   for(const message of item.warnings)root.append(N('p','land-banner',message));
-  if(row.description)root.append(P(row.description));root.append(link('Published source record ↗',sourceRecord(row)),B('View this project on the map',()=>{if(!allowNavigation())return;notesDirty=false;scheduleDirty=false;dialog.close();A.focusInfrastructure(row);}));
+  if(row.description)root.append(P(row.description));root.append(link(row.permit?'Permit record ↗':'Published source record ↗',sourceRecord(row)),B('View this project on the map',()=>{if(!allowNavigation())return;notesDirty=false;scheduleDirty=false;dialog.close();A.focusInfrastructure(row);}));
  }else{root.append(P('Saved coordination item outside the currently loaded/filtered results. Its absence is not evidence that work is complete.'),link('Saved source record ↗',saved.source_url));}
  if(!admin()){root.append(P('Sign in as an administrator to save contacts, notes and coordination status.'),B('Admin sign in',()=>{dialog.close();openAuthModal();}));return;}
  if(reviewsError||!reviewsReady){root.append(N('p','land-banner',reviewsError||'Loading saved coordination notes…'));return;}
@@ -285,9 +297,9 @@ function renderScheduleEditor(root,s){
 }
 function exportRows(){
  const [start,finish]=dates(),s=scheduleFor(),privateNotes=admin()&&$('coordPrivateExport').checked;
- const fields=['MARTA route','Infrastructure ID','Project','Agency','Jurisdiction','Type','Published phase','Distance feet','Geometry basis','Schedule result','Construction start used','Construction finish used','Trackside date source','Comparison basis','Comparison start','Comparison finish','Route start label','Route finish label','Route schedule source','Route source checked','Infrastructure source','Infrastructure retrieved','Screening caveats'];
+ const fields=['MARTA route','Infrastructure ID','Project','Agency','Jurisdiction','Type','Published phase','Distance feet','Geometry basis','Schedule result','Window start used','Window finish used','Trackside date source','Comparison basis','Comparison start','Comparison finish','Route start label','Route finish label','Route schedule source','Route source checked','Infrastructure source','Infrastructure retrieved','Screening caveats','GDOT funding source','Notice to proceed','Scheduled completion','Work completion','Progress (%)','Construction program years'];
  if(privateNotes)fields.push('Admin coordination status','Assigned to','Contact','Next action','Follow-up date','Admin notes','Admin notes last saved');
- return [fields,...filtered.map(item=>{const r=item.row,n=reviews.get(r.id);const row=[currentRoute.name,r.id,r.name,r.agency,r.jurisdiction,r.category,r.sourceStatus,Math.round(item.distance/.3048),r.geometryBasis,C.timingLabel(item),D.endpointLabel(r,'start'),D.endpointLabel(r,'finish'),r.manualSchedule?.source_url||'',studyActive()?'Temporary session study window':existingService(currentRoute)?'Existing service proximity; infrastructure dates only':'Sourced route construction schedule',start,finish,studyActive()?LCore.dateLabel(start):existingService(currentRoute)?'':D.routeConstructionLabel(s,'start'),studyActive()?LCore.dateLabel(finish):existingService(currentRoute)?'':D.routeConstructionLabel(s,'finish'),s.source_url,s.checked_at,sourceRecord(r),A.loadedAt?.toISOString(),item.warnings.join(' | ')];if(privateNotes)row.push(C.statuses[n?.status||'unreviewed'],n?.assigned_to,n?.contact,n?.next_action,n?.due_date,n?.notes,n?.updated_at);return row;})];
+ return [fields,...filtered.map(item=>{const r=item.row,n=reviews.get(r.id);const row=[currentRoute.name,r.id,r.name,r.agency,r.jurisdiction,r.category,r.sourceStatus,Math.round(item.distance/.3048),r.geometryBasis,C.timingLabel(item),D.endpointLabel(r,'start'),D.endpointLabel(r,'finish'),r.manualSchedule?.source_url||'',studyActive()?'Temporary session study window':existingService(currentRoute)?'Existing service proximity; infrastructure dates only':'Sourced route construction schedule',start,finish,studyActive()?LCore.dateLabel(start):existingService(currentRoute)?'':D.routeConstructionLabel(s,'start'),studyActive()?LCore.dateLabel(finish):existingService(currentRoute)?'':D.routeConstructionLabel(s,'finish'),s.source_url,s.checked_at,sourceRecord(r),A.loadedAt?.toISOString(),item.warnings.join(' | '),...LCore.gdotExportValues(r)];if(privateNotes)row.push(C.statuses[n?.status||'unreviewed'],n?.assigned_to,n?.contact,n?.next_action,n?.due_date,n?.notes,n?.updated_at);return row;})];
 }
 function downloadCsv(){const url=URL.createObjectURL(new Blob([C.csv(exportRows())],{type:'text/csv;charset=utf-8'})),a=N('a');a.href=url;a.download='trackside-coordination-'+C.slug(currentRoute.name)+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 function printBriefing(){
@@ -299,7 +311,7 @@ function printBriefing(){
  else report.append(P((options.study?'Temporary study window':'Route construction')+': '+(options.study?LCore.dateLabel(options.start):options.routeStartLabel)+' → '+(options.study?LCore.dateLabel(options.finish):options.routeFinishLabel)));
  const timeline=N('section','coord-timeline coord-timeline-print');window.TracksideCoordinationTimeline?.render(timeline,{...options,print:true,scale:'years'});report.append(timeline);
  const table=N('table'),head=N('thead'),tr=N('tr');for(const title of ['Infrastructure / agency','Schedule & screening','Source / follow-up'])tr.append(N('th','',title));head.append(tr);table.append(head);const body=N('tbody');
- for(const item of filtered){const r=item.row,row=N('tr'),first=N('td'),second=N('td'),third=N('td');first.append(N('strong','',r.name),P(r.agency+' · '+r.jurisdiction),P(r.geometryBasis||'Published GIS geometry'));second.append(P(C.timingLabel(item)),P(D.endpointLabel(r,'start')+' → '+D.endpointLabel(r,'finish')),P(Math.round(item.distance/.3048)+' ft from route'));if(item.overlap)second.append(P('Potential shared window · '+C.overlapLabel(item.overlap)));third.append(link('Published project source',sourceRecord(r)));for(const source of D.projectDateSources(r,sourceRecord(r)))third.append(link(source.label,source.url));for(const warning of item.warnings)third.append(P(warning));
+ for(const item of filtered){const r=item.row,row=N('tr'),first=N('td'),second=N('td'),third=N('td');first.append(N('strong','',r.name),P(r.agency+' · '+r.jurisdiction),P(r.geometryBasis||'Published GIS geometry'));second.append(P(C.timingLabel(item)),P(D.scheduleSummary(r)),P(Math.round(item.distance/.3048)+' ft from route'));if(item.overlap)second.append(P('Potential shared window · '+C.overlapLabel(item.overlap)));third.append(link('Published project source',sourceRecord(r)));for(const source of D.projectDateSources(r,sourceRecord(r)))third.append(link(source.label,source.url));for(const warning of item.warnings)third.append(P(warning));
   if(admin()&&$('coordPrivateExport').checked){const n=reviews.get(r.id);third.append(P('ADMIN NOTES · '+C.statuses[n?.status||'unreviewed']),P([n?.assigned_to,n?.contact,n?.next_action,n?.due_date,n?.notes].filter(Boolean).join(' · ')));}row.append(first,second,third);body.append(row);}
  table.append(body);report.append(table);report.append(N('h3','','Coverage and limitations'),P($('coordCoverage').textContent));window.TracksideCoordinationBriefing.open(report,briefingMap);
 }

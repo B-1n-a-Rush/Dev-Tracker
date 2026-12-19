@@ -3,7 +3,10 @@ const path = require('node:path');
 const { atomicWrite, reviewStore, runtimeFile } = require('./check-infrastructure-source.cjs');
 const catalog = require(runtimeFile('trackside-infrastructure-sources.js'));
 const { captureProjectPages } = require('./check-atlanta-project-pages.cjs');
-const { captureRegional } = require('./check-regional-infrastructure-feeds.cjs');
+const { captureRegional, projectRecord } = require('./check-regional-infrastructure-feeds.cjs');
+const dates=require(runtimeFile('trackside-infrastructure-dates.js'));
+const land=require(runtimeFile('trackside-land-core.js'));
+const { refreshGdot, writeSnapshot } = require('./refresh-gdot-schedules.cjs');
 const { writeMonitoringImport } = require('./infrastructure-review-import.cjs');
 
 const root = path.resolve(__dirname,'..');
@@ -39,6 +42,55 @@ function differences(before, after) {
   return items;
 }
 
+// Re-evaluate the date boundary even if a feed did not edit its records.
+// Persist the issue separately so a normal baseline doesn't look like a change.
+function flagScheduleChecks(rows,old,changes,checkedAt) {
+  const prior=new Map((old||[]).map(r=>[r.id,r]));
+  const changed=new Map(changes.map(c=>[c.id,c]));
+  const today=dates.atlantaDay(new Date(checkedAt));
+  for(const row of rows){
+    const f=row.fields;
+    if(!Object.hasOwn(f,'Construction finish'))continue;
+    const values=key=>(f[key]||[]).filter(v=>v!=null&&v!=='');
+    const phase=values('Published phase')[0]||'';
+    const parts=['Construction start','Construction finish','Published phase'];
+    const actual=values('Work completion')[0];
+    // These endpoints have already passed the feed-specific construction
+    // date rules. Design dates and activity dates must never be substituted.
+    const project={sourceStatus:phase,complete:land.completeStatus(phase),longRange:/^long range$/i.test(phase),
+      start:values(parts[0])[0],finish:values(parts[1])[0],segmentConflict:parts.some(k=>values(k).length>1),
+      ...(actual?{source:{kind:'clayton'},raw:{ActComplDate:actual}}:{})};
+    const timing=dates.constructionOutlook(project,today);
+    if(!timing.issue)continue;
+    row.scheduleIssue=timing.issue;
+    const previous=prior.get(row.id);
+    if(previous?.scheduleIssue===timing.issue)continue;
+    let change=changed.get(row.id);
+    if(!change){
+      change={id:row.id,name:row.name,kind:'changed',changes:[],scheduleOnly:true};
+      changes.push(change);
+    }
+    change.reason=timing.reason+' '+timing.action;
+    change.changes.unshift({field:'Schedule review',before:previous?.scheduleIssue?[dates.outlookLabels[previous.scheduleIssue]]:[],after:[timing.label]});
+    for(const field of [...parts,'Work completion','Project page']){
+      if(!values(field).length||change.changes.some(c=>c.field===field))continue;
+      change.changes.push({field,before:previous?.fields[field]||[],after:f[field]});
+    }
+  }
+}
+
+// The Atlanta GIS checker already handles ordinary changes against the reviewed
+// snapshot. Add only clock-driven checks for projects without equivalent evidence.
+function atlantaScheduleChecks(features,previous,pages,gis,checkedAt){
+  const source=catalog.find(s=>s.id==='atl-capital');
+  const records=features.map(f=>projectRecord(f.properties,source)).filter(Boolean);
+  const entry=compareSource({id:source.id,name:source.name,url:source.viewer},previous,
+    {status:'fulfilled',value:{records}},checkedAt);
+  const covered=new Set([...(gis?.changes||[]),...(pages?.changes||[])].map(c=>c.id));
+  if(entry.changes)entry.changes=entry.changes.filter(c=>!covered.has(c.id));
+  return entry;
+}
+
 function compareSource(source, previous, capture, checkedAt) {
   if(capture.status==='rejected') {
     const error=capture.reason;
@@ -48,13 +100,50 @@ function compareSource(source, previous, capture, checkedAt) {
       retainedChanges:previous?.changes??previous?.retainedChanges??[], alert:previous?.status!=='failed'||previous.message!==message};
   }
   const rows=combine(capture.value.records);
-  if(!rows.length || (previous?.records?.length>=20 && rows.length<previous.records.length*.75)) {
+  // The city removes expired permits from its rolling inventory. Monitor the
+  // feed's health without creating missing-project or construction review items.
+  const permits=source.id==='atl-utility';
+  if(!rows.length || (!permits && previous?.records?.length>=20 && rows.length<previous.records.length*.75)) {
     return compareSource(source,previous,{status:'rejected',reason:Error('The source inventory shrank unexpectedly. Verify coverage before accepting removals.')},checkedAt);
   }
   const old=previous?.records;
+  let changes=old&&!permits&&source.id!=='atl-capital'?differences(old,rows):[];
+  if(!permits&&source.id!=='gdot'&&(source.id==='atl-project-pages'||catalog.some(s=>s.id===source.id)))
+    flagScheduleChecks(rows,old,changes,checkedAt);
+  if(source.id==='gdot'){
+    // A first schedule capture is a baseline, not hundreds of new project events.
+    // Already overdue schedules still need one initial review.
+    const initial=rows.some(r=>Object.hasOwn(r.fields,'Schedule review'))&&!old?.some(r=>Object.hasOwn(r.fields,'Schedule review'));
+    if(initial){
+      const baselineFields=new Set(['Program','Funding source','Schedule review','Notice to proceed','Scheduled completion','Work completion','Construction program years']);
+      changes=changes.filter(change=>{
+        if(change.kind!=='changed')return true;
+        change.changes=change.changes.filter(c=>!baselineFields.has(c.field));
+        return change.changes.length>0;
+      });
+      for(const row of rows){
+        if(!row.fields['Schedule review']?.[0])continue;
+        const match=changes.find(c=>c.id===row.id);
+        if(match?.kind==='new')continue;
+        const keys=['Schedule review','Notice to proceed','Scheduled completion','Work completion'];
+        const evidence=keys.map(field=>({field,before:[],after:row.fields[field]}));
+        if(match)match.changes.push(...evidence);
+        else changes.push({id:row.id,name:row.name,kind:'changed',changes:evidence});
+      }
+    }
+    for(const change of changes){
+      const issue=change.changes.find(c=>c.field==='Schedule review')?.after[0];
+      if(issue){
+        const fields=rows.find(r=>r.id===change.id)?.fields;
+        const due=fields?.['Work completion']?.[0]||fields?.['Scheduled completion']?.[0];
+        change.reason=issue+(due?' ('+due+')':'')+'. Verify the schedule with GDOT.';
+      }
+    }
+  }
   return {...source,status:old?'checked':'baseline',checkedAt,lastSuccessfulCheck:checkedAt,
     sourceUpdated:capture.value.editedAt??null,count:rows.length,records:rows,
-    changes:old?differences(old,rows):[],recovered:previous?.status==='failed'};
+    ...(capture.value.failures?.length?{pageFailures:capture.value.failures}:{}),
+    changes,recovered:previous?.status==='failed'};
 }
 
 async function capturePages() {
@@ -74,7 +163,7 @@ function sourceEntries() {
     url:source.locationsUrl,metadataUrl:source.locationMetadataUrl,viewer:source.viewer
   });
   return [{id:'atl-project-pages',name:'Atlanta DOT project pages',viewer:'https://atldot.atlantaga.gov/projects/',capture:capturePages},
-    ...regional.map(source=>({...source,capture:()=>captureRegional(source)}))];
+    ...regional.map(source=>({...source,capture:source.kind==='gdot'?()=>refreshGdot():()=>captureRegional(source)}))];
 }
 
 async function run() {
@@ -97,13 +186,23 @@ async function run() {
     const atlantaGIS=gis.status==='fulfilled'?{status:'checked',...gis.value}:{
       status:'failed',message:gis.reason.message,alert:previous?.atlantaGIS.status!=='failed'||previous?.atlantaGIS.message!==gis.reason.message
     };
+    const gdot=entries.findIndex(s=>s.id==='gdot');
+    if(gdot>=0&&sources[gdot].status!=='failed')writeSnapshot(regional[gdot].value.snapshot);
+    const latest=atlantaGIS.status==='checked'?existing.latest(true):null;
+    const priorGIS=previous?.sources.find(row=>row.id==='atl-capital');
+    if(latest?.report&&latest.report.checkedAt===atlantaGIS.checkedAt){
+      sources.push(atlantaScheduleChecks(latest.snapshot.features,priorGIS,sources.find(s=>s.id==='atl-project-pages'),latest.report,checkedAt));
+    }else if(priorGIS){
+      sources.push({...priorGIS,status:'failed',message:'Atlanta GIS schedule check unavailable.',checkedAt,changes:[],alert:priorGIS.status!=='failed'});
+    }
     const report={version:1,checkedAt,atlantaGIS,sources};
-    const queueImport=writeMonitoringImport(dir,report,atlantaGIS.status==='checked'?existing.latest().report:null);
+    const queueImport=writeMonitoringImport(dir,report,latest?.report);
     atomicWrite(file,JSON.stringify(report,null,2)+'\n');
     const findings=sources.flatMap(source=>(source.changes||[]).map(change=>({...change,source:source.name})));
     const counts=Object.fromEntries(['new','changed','missing'].map(kind=>[kind,findings.filter(row=>row.kind===kind).length]));
     const failures=[...(atlantaGIS.status==='failed'?[{name:'Atlanta DOT GIS',message:atlantaGIS.message,alert:atlantaGIS.alert}]:[]),
       ...sources.filter(x=>x.status==='failed').map(({name,message,alert})=>({name,message,alert}))];
+    for(const source of sources)if(source.pageFailures?.length)failures.push({name:source.name,alert:true,message:source.pageFailures.length+' project pages unavailable. Previous dates retained where available.'});
     console.log(JSON.stringify({checkedAt,reportFile:file,...queueImport,coverage:sources.map(({name,status,count})=>({name,status,count})),
       atlantaGIS,counts,findings:findings.slice(0,20),failures,recovered:sources.filter(x=>x.recovered).map(x=>x.name)}));
   } finally {
@@ -112,5 +211,5 @@ async function run() {
   }
 }
 
-module.exports={combine,differences,compareSource,sourceEntries};
+module.exports={combine,differences,compareSource,sourceEntries,atlantaScheduleChecks};
 if(require.main===module)run().catch(error=>{console.error(error.message);process.exitCode=1;});

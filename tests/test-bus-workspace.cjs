@@ -66,6 +66,36 @@ test('Construction endpoint labels appear beside the dates in the list and timel
  assert.match(snap(h).rows.find(f=>f.id===row.id).timing,pattern);
  assert.match(snap(h).timeline.rows.find(f=>f.id===row.id).label,pattern);
 });
+test('Switching between permits and construction resets only incompatible timing choices',async()=>{
+ const h=fixture({admin:false,now:Date.parse('2026-12-19T12:00:00Z')});
+ const [road,permit]=h.rows;
+ road.category='Roads & bridges';
+ Object.assign(permit,{category:'Utility work permits',source:{kind:'utility-permit'},permit:{number:'123'},start:'2026-12-18',finish:'2026-12-22'});
+ h.rows.push({...permit,id:'later',start:'2026-12-20',permit:{number:'456'}});
+ await h.ctx.TracksideLocalBus.open();
+ const timing=()=>snap(h).controls.busSchedule;
+ const offers=value=>timing().options.some(o=>o.value===value);
+ const ids=()=>Array.from(snap(h).rows,row=>row.id);
+ await h.actions.input('busSchedule','current');
+ await h.actions.input('busProjectType','Utility work permits');
+ assert.equal(timing().value,'');
+ assert.equal(offers('current'),false);
+ assert.equal(offers('under-construction'),false);
+ assert.ok(offers('permit-current')&&offers('permit-upcoming'));
+ assert.equal(ids().length,2);
+ await h.actions.input('busSchedule','permit-current');
+ assert.deepEqual(ids(),['two']);
+ assert.deepEqual(Array.from(h.ctx.TracksideLocalBus.exportFindings,f=>f.project_id),['two']);
+ await h.actions.input('busProjectType','');
+ assert.equal(timing().value,'permit-current');
+ await h.actions.input('busProjectType','Roads & bridges');
+ assert.equal(timing().value,'');
+ assert.equal(offers('permit-upcoming'),false);
+ assert.ok(offers('current'));
+ assert.deepEqual(ids(),['one']);
+ h.actions.clear();
+ assert.ok(offers('current')&&offers('permit-current'));
+});
 test('Project type narrows results, timeline, overlap windows and CSV with other filters',async()=>{
  const h=fixture({admin:false});
  const [road,utility]=h.rows;

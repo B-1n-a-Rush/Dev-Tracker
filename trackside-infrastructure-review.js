@@ -51,6 +51,92 @@
     exitMap();
   }, true);
 
+  // No admin finding, review note or decision leaves this page. The worker
+  // only receives public project geometry and published transit locations.
+  function screenContext(input,signal) {
+    return new Promise((resolve,reject)=>{
+      const worker=new Worker('./trackside-bus-worker.js?v=20261218-review');
+      function finish(error,value) {
+        clearTimeout(timer);
+        signal.removeEventListener('abort',cancel);
+        worker.terminate();
+        if(error)reject(error);else resolve(value);
+      }
+      function cancel(){finish(Error('Review closed'));}
+      const timer=setTimeout(()=>finish(Error('Transit screening timed out')),30000);
+      if(signal.aborted)return cancel();
+      signal.addEventListener('abort',cancel,{once:true});
+      worker.onmessage=({data})=>finish(data.error,data.result);
+      worker.onerror=()=>finish(Error('Transit screening unavailable'));
+      try{worker.postMessage({type:'review-context',...input});}catch(error){finish(error);}
+    });
+  }
+
+  async function activeNetwork() {
+    const api=window.tracksideSupabase;
+    const current=(await api.listLocalBusNetworks()).find(item=>item.is_active);
+    if(!current||!window.TRACKSIDE_BUS_MODE_REFERENCE)throw Error('No active bus network');
+    const loaded=window.TracksideLocalBus?.network;
+    const network=loaded?.fingerprint===current.fingerprint?loaded:await api.getLocalBusNetwork(current.fingerprint);
+    if(!network?.data?.routes?.length)throw Error('No active routes');
+    return {data:network.data,reference:window.TRACKSIDE_BUS_MODE_REFERENCE,overrides:current.mode_overrides??network.mode_overrides};
+  }
+
+  async function reviewContext(findings,force,signal) {
+    const land=window.TracksideLand,dates=window.TracksideInfrastructureDates;
+    const [inventory,network,locations]=await Promise.allSettled([
+      land.loadInfrastructure(force),activeNetwork(),Promise.resolve().then(()=>window.TracksideSR2T.publicLocations(force))
+    ]);
+    if(signal.aborted)return;
+    if(inventory.status==='rejected'||!land.loadedAt||!land.sourceResults.some(s=>s.ok||s.cached))
+      throw Error('Infrastructure inventory unavailable');
+    const warnings=[],rows=land.infrastructureRows;
+    const missing=land.sourceResults.filter(s=>!s.ok||s.truncated);
+    if(missing.length)warnings.push('Incomplete or cached feeds: '+missing.map(s=>s.source.name).join(', '));
+    if(land.manualDateError)warnings.push(land.manualDateError);
+    if(window.TracksideGdotSchedules?.failed)warnings.push('Some GDOT schedules could not refresh.');
+    const input={...network.value,sites:[],corridors:[],projects:[]};
+    if(!network.value)warnings.push('Local routes and stops unavailable.');
+    if(!locations.value)warnings.push('SR2T locations unavailable.');
+    for(const site of locations.value||[]) {
+      if(!site.is_published||site.removed_at||!site.positions?.length)continue;
+      input.sites.push({id:site.site_id,name:site.profile?.name,points:site.positions.map(p=>[p.lng,p.lat])});
+    }
+    if(locations.value?.some(s=>!s.positions?.length))warnings.push('Some SR2T sites lack mapped stops.');
+    for(const r of brtArtRoutes){
+      if(r.isPublished===false||isExistingTransitRoute(r))continue;
+      const lines=routePointParts(r).filter(line=>line.length>1).map(line=>line.map(([lat,lng])=>[lng,lat]));
+      if(lines.length)input.corridors.push({name:r.name,id:r.remoteId||r.name,geometry:{type:'MultiLineString',coordinates:lines}});
+    }
+    if(!input.corridors.length)warnings.push('Capital alignments unavailable.');
+    const today=dates.atlantaDay(),byId=new Map(),problems=[],linked=new Set();
+    const stats={checked:0,unlocated:0,held:0};
+    for(const project of rows){
+      const timing=dates.constructionOutlook(project,today);
+      const record={project,timing};
+      byId.set(project.id,record);
+      if(project.gdotId)byId.set(project.gdotId,record);
+      for(const arc of project.arcReferences||[])byId.set(arc.id,record);
+      if(project.possibleMatches?.length){stats.held++;continue;}
+      stats.checked++;
+      if(!project.geometry)stats.unlocated++;
+      if(timing.issue){problems.push(record);linked.add(record);}
+    }
+    for(const row of findings){
+      const item=byId.get(row.infrastructure_id);
+      if(item)linked.add(item);
+    }
+    for(const {project} of linked){
+      if(project.possibleMatches?.length)continue;
+      input.projects.push({id:project.id,geometry:project.workLimitsGeometry||project.footprintGeometry||project.geometry});
+    }
+    try{
+      const result=await screenContext(input,signal);
+      for(const match of result)byId.get(match.id).near=match;
+    }catch{warnings.push('Transit proximity could not be checked.');}
+    return {byId,problems,warnings,stats};
+  }
+
   async function openMap(findings, requested) {
     if (section.hidden) return;
     closeMap();
@@ -88,16 +174,23 @@
       await land.loadInfrastructure();
       if (reviewMap !== session || section.hidden) return;
       const projects = new Map(land.infrastructureRows.map(project => [project.id,project]));
+      for (const project of land.infrastructureRows) {
+        if (project.gdotId) projects.set(project.gdotId,project);
+        for (const arc of project.arcReferences||[]) projects.set(arc.id,project);
+      }
       let entries = [];
       function setFindings(rows) {
-        entries = rows.filter(row => projects.get(row.infrastructure_id)?.geometry);
+        // A requested unmapped record can still open its date editor. Do not
+        // draw a placeholder or try to fit bounds for it.
+        entries = rows.filter(row => projects.get(row.infrastructure_id)?.geometry ||
+          (row.id===requested?.id && projects.has(row.infrastructure_id)));
         picker.replaceChildren();
         layers.clearLayers();
         const shapes = new Map();
         for (const row of entries) {
           const project = projects.get(row.infrastructure_id);
           picker.add(new Option(row.project_name+' · '+row.source_name,row.id));
-          if (shapes.has(project.id)) continue;
+          if (shapes.has(project.id)||!project.geometry) continue;
           const shape = L.geoJSON(project.geometry,{
             style:{color:'#1d60a3',weight:7,opacity:.8},
             pointToLayer:(_,point) => L.circleMarker(point,{radius:8,weight:3,color:'#1d60a3',fillOpacity:.8}),
@@ -108,15 +201,16 @@
           shape.on('click',() => select(row.id));
         }
         picker.hidden = !entries.length;
-        const unmapped = rows.length - entries.length;
-        status.textContent = entries.length ? entries.length+' on map'+(unmapped ? ' · '+unmapped+' without map locations' : '') :
+        const mapped=entries.filter(row=>projects.get(row.infrastructure_id)?.geometry).length;
+        const unmapped=rows.length-mapped;
+        status.textContent = entries.length ? mapped+' on map'+(unmapped ? ' · '+unmapped+' without map locations' : '') :
           rows.length ? 'The remaining findings can be reviewed in the queue.' : 'No more findings in this view.';
       }
 
       function select(id, fit = true) {
         if (reviewMap !== session) return;
         const row = entries.find(item => item.id === id);
-        const project = land.infrastructureRows.find(item => item.id === row?.infrastructure_id);
+        const project = row && projects.get(row.infrastructure_id);
         if (!project) return;
         picker.value = id;
         session.panel?.remove();
@@ -222,7 +316,7 @@
       }
       const findings = document.createElement('div');
       host.append(findings);
-      queue = window.TracksideInfrastructureQueue.mount(findings,openMap);
+      queue = window.TracksideInfrastructureQueue.mount(findings,openMap,reviewContext);
       showSnapshotTools(host);
     }
   };

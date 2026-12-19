@@ -6,7 +6,8 @@ function create(descriptions,available,isAdmin,scopeFor=()=> 'published',listed=
  function emit(){const staff=isAdmin();if(!staff)includeDrafts=false;const layers=descriptions.filter(([id])=>toolLayer?id===toolLayer:listed(id,scope)).map(([id,title,help])=>{const enabled=!!available(id,scope);if(!enabled)selected.delete(id);return Object.freeze({id,title,help,available:enabled,checked:enabled&&selected.has(id)});});snapshot=Object.freeze({layers:Object.freeze(layers),busy,isAdmin:staff,includeDrafts,scope,toolLayer,includeFadedProjects,hasFadedProjects:scope==='view'&&hasFadedProjects(),message:text,error,preview});for(const notify of listeners)notify();}
  function refresh(){if(busy)return;emit();}
  function open(only){
-  includeFadedProjects=true;
+  // Reopening the map or visiting a tool must preserve the user's view choice.
+  if((mapState?.scope??scope)!=='view')includeFadedProjects=true;
   if(only&&scopeFor(only)==='analysis'){
    if(!toolLayer)mapState={scope,selected,initialized};
    toolLayer=only;

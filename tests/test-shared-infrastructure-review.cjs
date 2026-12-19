@@ -49,8 +49,9 @@ test('Repeat Atlanta GIS findings keep the same ID and stale GIS reports are ign
 });
 
 
-function startQueue({rows,save,publish,dateContext,sync,onMap}) {
+function startQueue({rows,save,publish,dateContext,sync,onMap,inspection}) {
   const {context} = harness();
+  context.AbortController=AbortController;
   const create = context.document.createElement;
   context.document.createElement = tag => {
     const element = create(tag);
@@ -71,7 +72,7 @@ function startQueue({rows,save,publish,dateContext,sync,onMap}) {
   };
   vm.runInContext(fs.readFileSync(path.join(__dirname,'../trackside-infrastructure-queue.js'),'utf8'),context);
   const host = context.document.createElement('div');
-  const queue = context.TracksideInfrastructureQueue.mount(host,onMap);
+  const queue = context.TracksideInfrastructureQueue.mount(host,onMap,inspection);
   return {queue,host,context};
 }
 
@@ -281,3 +282,40 @@ for (const [source,choice,expected] of [
   queue.destroy();
  });
 }
+
+test('Schedule checks prioritize transit exposure and keep missing locations and saved decisions accessible',async()=>{
+  const saved=[fixture('10'),fixture('20')];
+  const records=saved.map(({infrastructure_id:id,project_name:name},i)=>{
+    const project={id,name,source:{kind:'atlanta',name:'Atlanta'},agency:'Atlanta DOT',sourceStatus:'Design',
+      finish:'2025-01',geometry:i?{type:'Point',coordinates:[-84.4,33.7]}:null};
+    return {project,timing:dates.constructionOutlook(project,Date.UTC(2026,11,18)),near:i?
+      {routes:[{id:'r',name:'78 Cleveland',distance:50}],sr2t:[{id:'s',name:'Site 24',distance:10}]}:{unmapped:true}};
+  });
+  const inspection=async()=>({byId:new Map(records.map(r=>[r.project.id,r])),problems:records,
+    stats:{checked:2,unlocated:1,held:0},warnings:[]});
+  let mapped;
+  const {host,queue}=startQueue({rows:()=>saved,inspection,onMap:(rows,row)=>{mapped=row.infrastructure_id;}});
+  await new Promise(setImmediate);
+  const controls=host.children[2],list=host.children[3];
+  assert.match(list.children[0].textContent,/Example 20/);
+  assert.match(list.children[0].textContent,/Priority near transit/);
+  assert.match(list.children[0].textContent,/Site 24/);
+  assert.match(list.children[0].textContent,/Recommended action/);
+  controls.children[0].value='78 Cleveland';
+  await controls.children[0].fire('input');
+  assert.equal(list.children.length,1);
+  await controls.querySelector('.infra-check-filters').children[1].click();
+  assert.equal(controls.children[1].value,'schedule');
+  assert.match(list.textContent,/Open saved finding/);
+  assert.equal(list.children[0].querySelector('.infra-review-form'),undefined);
+  controls.children[0].value='';
+  controls.children[3].value='unknown';
+  await controls.children[3].fire('change');
+  assert.equal(list.children.length,1);
+  assert.match(list.textContent,/Location missing/);
+  const links=list.querySelector('.data-health-actions');
+  await links.children.find(child=>child.textContent==='Open project details').click();
+  assert.equal(mapped,'atl-capital:10');
+  assert.ok(saved.every(r=>r.decision==='pending'));
+  queue.destroy();
+});

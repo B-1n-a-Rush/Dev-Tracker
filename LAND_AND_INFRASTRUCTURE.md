@@ -10,6 +10,15 @@ County tax polygons supply Fulton, DeKalb and Clayton coverage. Atlanta's offici
 
 Parcel data is read-only. Existing administrator parcel selection still attaches IDs and geometry through the existing project-editing workflow. Tax-record units and values are separate from proposed development counts. Source tax years and update dates are not invented; retrieval time is separate.
 
+## Atlanta utility permits
+
+The [Atlanta utility permit layer](https://dpwgis.atlantaga.gov/hostingserver/rest/services/Utility_Permit_Present_and_Future_new/MapServer/0) supplies approved and current permits within the City of Atlanta. The layer requests selected work and location fields, excluding applicant contacts. Each permit number counts once. Separate street segments stay separate. A permit can overlap a capital project and does not establish a separate capital investment.
+
+- In **Layers**, turn on **Public infrastructure projects** and use **Include Atlanta utility permits** to control this map overlay. Purple dashes show permitted segments. **Current map view** respects the toggle.
+- In **Public infrastructure** or either construction impact tool, select **Utility work permits** or choose **Current utility permit window** or **Upcoming utility permit window**. The impact tools screen independently of the main map toggle.
+- Windows include both endpoints in Atlanta time. Permits can overlap other work. Check crew activity, restrictions and stop access before making a service decision. The confirmed and estimated construction filters stay separate.
+- Refreshing reads the rolling city feed. The source monitor checks availability. Routine permit turnover is excluded from capital project review and Following. Expiration does not establish completion.
+
 ## Infrastructure controls
 
 Open **Map layers → Infrastructure → Browse & coordinate**.
@@ -22,6 +31,16 @@ Mapped projects show published phases, possible overlap, dates outside your wind
 
 **Export comparison CSV** exports mapped matches. **Export unmapped CSV** exports the separate inventory. **Export duplicate candidates** exports uncertain ARC matches separately. Exports include official ARC/GDOT IDs, ARC status and fact-sheet links where available, source URLs, geometry basis, update/retrieval dates, comparison parameters and screening limitations. Formula-leading values are neutralized.
 
+## Schedule checks and review priority
+
+Public infrastructure, Local bus construction impacts and Capital construction impacts use the same construction outlook. A published construction phase or confirmed start can establish current work. Only estimates in effect appear in the estimated window group. A finish is overdue after the last day of the published day, month or year in Atlanta. Overdue work stays open until completion is verified. Conflicting completion evidence and inconsistent dates have separate filters under timing review. Missing dates, program years, general project dates and resurfacing activities alone cannot establish a construction window.
+
+In **Admin → Infrastructure Review**, the default queue contains saved source findings. Select **Schedule checks** to inspect the current inventory separately. The counts reflect the active agency, search and proximity filters. Each unresolved project appears once after identity reconciliation. Possible duplicates stay separate. A project with no mapped location can still be opened and reviewed. A saved decision stays intact when a current schedule check remains visible.
+
+- Timing findings near transit sort first. The review uses the active local network, its related stops, published SR2T locations and published capital project alignments. The fixed screening distance is 250 feet. The queue considers the number of matching transit categories, gives extra weight to SR2T sites and favors mapped alignments over representative points on ties. A proximity match alone cannot establish a service impact.
+- The source checker re-evaluates existing dates on each successful capture. It can flag a missed finish without a new source edit. A repeated check with unchanged evidence does not generate a second finding. Failed feeds keep their previous record baseline.
+- Source checks compare individual feeds before the map combines shared identifiers and applies reviewed dates. Source finding counts and current project counts can differ. No schedule check automatically publishes a date, changes a phase or records a review decision.
+
 ## Connected coverage
 
 | Jurisdiction | Programs | Limits |
@@ -31,6 +50,7 @@ Mapped projects show published phases, possible overlap, dates outside your wind
 | Fulton | Municipal TSPLOST outside Atlanta | Official details joined to representative points, not full alignments |
 | Clayton | SPLOST road centerlines; county-published GDOT project lines; 2026 milling/resurfacing | Old phases/estimates need confirmation; start dates generally missing; activity dates are not construction windows |
 | ARC MTP/TIP | Projects whose county/city fields include Atlanta, Fulton, DeKalb or Clayton | Cross-county extents retained; polygons are planning areas; Programmed is not construction; no construction dates supplied |
+| GDOT | [GeoPI](https://www.dot.ga.gov/applications/geopi/Pages/Search.aspx) projects in Fulton, DeKalb and Clayton | The GIS layer supplies alignments and phase. Individual project pages supply construction dates when available. |
 
 This is a connected-program inventory, **not every planned/programmed project**. Dedicated Fulton and Clayton utility capital-project feeds, additional municipal programs and agency-verified MARTA phase schedules remain future work.
 
@@ -57,6 +77,18 @@ This is a connected-program inventory, **not every planned/programmed project**.
 - Actual completion is distinguished from estimated completion; starts are not fabricated.
 - Resurfacing program years and activity dates are not converted into full construction intervals.
 - The county-linked “2026 Resurfacing Status Map” currently references 2025 web-map layers. Trackside connects the separately verified official 2026 service and links directly to its item.
+
+### GDOT GeoPI
+
+Select **GDOT · GeoPI projects** under **Source / program** in Public infrastructure. The [GDOT project layer](https://enterprisegis.dot.ga.gov/hosting/rest/services/GeoPI/GEOPI_APP/MapServer/0) supplies alignments for work in the Construction Work Program and Under Construction. Multi-county projects keep their published extent. County center placeholders and invalid lines are excluded. Study, scoping and right-of-way records stay out of construction impact screening.
+
+- Each GDOT project identification number (PI) contributes one project, even when its geometry consists of several disconnected pieces. GeoPI update dates describe the feed or record. Only reported construction status or independently verified dates establish work timing.
+- The Tracker reconciles local and ARC records first. A unique PI with compatible phases and nearby geometry links the state record to the existing project ID. Local schedules and completed records take precedence. For active ARC and Clayton GDOT references the state alignment and phase take precedence, with the earlier source available for comparison.
+- Use **Possible duplicate projects** for ambiguous identifiers, conflicting project phases or similar nearby names. These candidates stay out of the default map, impact findings, Following and published shapefile totals. Explicitly including possible duplicates allows comparison on the filtered map and in its exports.
+- GeoPI is the data source. Funding comes from the GIS funding category when available. A category alone does not establish how much funding is committed.
+- The Tracker matches GeoPI project pages by PI. Both construction impacts tools use notice to proceed as the earliest screening date. It authorizes work without confirming activity on site. Scheduled completion is an estimate. Reported work completion and progress are separate. A single current or future construction program year may appear on the timeline for planning but cannot create a construction overlap.
+- Run `node scripts/refresh-gdot-schedules.cjs` to refresh the local `trackside-gdot-schedules.js` snapshot alone. The normal `node scripts/check-all-infrastructure-sources.cjs` check also refreshes it. Checks reuse project pages for up to 18 hours and mark retained dates after individual page failures. The website receives the snapshot with the next published build.
+- The first check establishes a baseline and flags overdue estimates, inconsistent dates and completed work still in the active GIS feed. Later checks also compare dates, program years and review flags by PI. Use the normal infrastructure review import to bring the generated changes into the admin queue.
 
 ### ARC MTP/TIP expansion
 

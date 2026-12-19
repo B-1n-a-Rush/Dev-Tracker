@@ -3,11 +3,20 @@ const land = require(runtimeFile('trackside-land-core.js'));
 async function json(base, params) {
   const url = new URL(base);
   url.search = new URLSearchParams(params);
-  const response = await fetch(url, {signal:AbortSignal.timeout(16000)});
-  if (!response.ok) throw Error('HTTP '+response.status);
-  const result = await response.json();
-  if(result.error || result.errorCode) throw Error(result.error?.message || result.message || result.errorCode);
-  return result;
+  // Only repeat transient read failures. Schema and inventory checks must
+  // still reject an incomplete or changing source.
+  for(let attempt=0;attempt<2;attempt++){
+    try{
+      const response=await fetch(url,{signal:AbortSignal.timeout(attempt?30000:16000)});
+      if(!response.ok)throw Object.assign(Error('HTTP '+response.status),{status:response.status});
+      const result=await response.json();
+      if(result.error||result.errorCode)throw Error(result.error?.message||result.message||result.errorCode);
+      return result;
+    }catch(error){
+      if(attempt||!(error.name==='TimeoutError'||[502,503,504].includes(error.status)||error.cause?.code==='ECONNRESET'))throw error;
+      await new Promise(resolve=>setTimeout(resolve,1000));
+    }
+  }
 }
 const iso = value => Number.isFinite(value) && value>0 ? new Date(value).toISOString() : null;
 async function readArc(source) {
@@ -20,15 +29,18 @@ async function readArc(source) {
   const meta = await json(source.url,{f:'json'});
   const [idField,ids]=await idsOnly();
   const rows = [];
-  for(let i=0;i<ids.length;i+=200) {
-    const batch=ids.slice(i,i+200);
-    const r=await json(url,{f:'json',where,objectIds:batch.join(','),outFields:'*',returnGeometry:'false'});
+  // Keep GeoPI requests below its URL length limit, including the county filter.
+  const size=source.kind==='gdot'?100:200;
+  for(let i=0;i<ids.length;i+=size) {
+    const batch=ids.slice(i,i+size);
+    const r=await json(url,{f:'json',where,objectIds:batch.join(','),outFields:source.outFields||'*',returnGeometry:'false'});
     if (r.exceededTransferLimit || !Array.isArray(r.features) || JSON.stringify(r.features.map(f=>f.attributes[idField]).sort((a,b)=>a-b))!==JSON.stringify(batch)) throw Error('Source returned incomplete records');
     rows.push(...r.features.map(f=>f.attributes));
   }
   const [finalMeta,[,finalIds]] = await Promise.all([json(source.url,{f:'json'}), idsOnly()]);
   if (JSON.stringify(ids)!==JSON.stringify(finalIds)||meta.editingInfo?.lastEditDate!==finalMeta.editingInfo?.lastEditDate) throw Error('Source changed during capture');
-  return {rows,editedAt:iso(finalMeta.editingInfo?.lastEditDate)};
+  const loaded=source.kind==='gdot'?rows.reduce((date,row)=>Math.max(date,Number(row.LOAD_DT)||0),0):0;
+  return {rows,editedAt:iso(finalMeta.editingInfo?.lastEditDate)||iso(loaded)};
 }
 
 async function readSocrata(source) {
@@ -55,17 +67,23 @@ function normalizeDate(value) {
 
 function projectRecord(properties,source) {
   const row=land.infrastructure({properties,geometry:null},source);
+  if (!row) return null;
   if (source.kind==='arc'&&!row.jurisdictions?.length) return null;
   if (source.kind==='splost'&&!/resurfac|transportation|beautification|patch|greenway|trail|sidewalk|bikeway|bridge|drainage|intersection|pedestrian|safety|streetscape|utilities/i.test(row.kind)) return null;
   if (land.isImportedRapidTransit(row)) return null;
   if (!row.sourceId) throw Error('A source record has no project ID');
+  if(row.permit)return {id:row.sourceId,name:row.name,fields:{
+    'Permit start':row.start,'Permit end':row.finish,'Permit status':row.sourceStatus,'Utility':row.agency
+  }};
   const dates=land.constructionDates(row);
   return { id:row.sourceId, name:row.name, fields:{
-    'Construction start':normalizeDate(dates.start),
-    'Construction finish':normalizeDate(dates.finish),
+    'Construction start':normalizeDate(dates.start)??(land.text(dates.start)||null),
+    'Construction finish':normalizeDate(dates.finish)??(land.text(dates.finish)||null),
+    ...(source.kind==='clayton'&&normalizeDate(properties.ActComplDate)?{'Work completion':normalizeDate(properties.ActComplDate)}:{}),
     'Published phase':row.sourceStatus || null,
     'Published status':land.text(land.pick(properties,['PROJECT_STATUS','status','Status'])) || null,
     'Program':row.program || null,
+    ...(source.kind==='gdot'?{'Funding source':row.fundingSource}:{}),
     'Category':row.category || null,
     'Published activity':row.activity || null
   } };
@@ -87,4 +105,4 @@ async function captureRegional(source) {
   return {records,editedAt};
 }
 
-module.exports = { captureRegional };
+module.exports = { captureRegional, projectRecord };

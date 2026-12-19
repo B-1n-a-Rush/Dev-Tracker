@@ -47,6 +47,9 @@
     // It is separate from the certainty an agency assigns to its dates.
     if (row.kind === 'discrepancy') return {score:35, detail:'The sources differ. Confirm the phase or dates with the agency before using either value.'};
     if (['missing','reverted'].includes(row.kind)) return {score:25, detail:'The source record disappeared or a prior change reversed. Its current status needs confirmation.'};
+    if (row.comparisons?.some(item => item.field==='Schedule review'&&item.after?.some(Boolean))) {
+      return {score:null,detail:'This alert calls for verification. It supplies no confirmed replacement dates.'};
+    }
     if (row.comparisons?.some(item => item.after?.some(value => value != null && value !== ''))) {
       return {score:65, detail:'One source publishes an incoming value. Verify it against the current project record.'};
     }
@@ -74,7 +77,9 @@
     return label;
   }
 
-  function mount(host, openMap) {
+  function mount(host, openMap, loadContext) {
+    const controller=loadContext?new AbortController():null;
+    let inspection,contextError='';
     const api = window.tracksideSupabase;
     const dates = window.TracksideInfrastructureDates;
     const landCore = window.TracksideLandCore;
@@ -93,7 +98,7 @@
     const title = node('div');
     title.append(node('h3','','Infrastructure Review'),
       node('p','','Compare agency evidence and publish verified phase and construction date decisions.'));
-    const refreshButton = button('Refresh', () => refresh());
+    const refreshButton = button('Refresh', () => refresh(true));
     const headerActions = node('div','infra-review-header-actions');
     const mapButton = openMap && button('Review on map', () => openMap(filteredRows()));
     if (mapButton) headerActions.append(mapButton);
@@ -117,9 +122,67 @@
     filter.add(new Option('Kept current only','keep_current'));
     const list = node('div','proposal-list infra-review-list');
     controls.append(search,filter);
+    const exposure=node('select'),agency=node('select'),scope=node('div','infra-checks');
+    const checkStatus=node('p','history-meta'),checkFilters=node('div','infra-check-filters');
+    const checkWarning=node('p','history-meta infra-check-warning');
+    const typeNames={routes:'Local bus routes',stops:'Bus stops',sr2t:'SR2T sites',capital:'Capital projects'};
+    const getRecord=row=>inspection?.byId.get(row.infrastructure_id);
+    const sourceOf=row=>getRecord(row)?.project.agency||row.source_name;
+    const priority=row=>dates.reviewPriority(row,getRecord(row));
+    const live=()=>filter.value==='schedule';
+    let issue='';
+    if(loadContext){
+      filter.add(new Option('Current schedule checks','schedule'));
+      agency.setAttribute('aria-label','Filter by responsible agency or source');
+      agency.add(new Option('All agencies',''));
+      exposure.setAttribute('aria-label','Filter by proximity to transit');
+      for(const [key,label] of Object.entries({'':'All locations',priority:'Priority near transit',...typeNames,unknown:'Location unchecked'}))
+        exposure.add(new Option(label,key));
+      controls.append(agency,exposure);
+      scope.append(checkFilters,checkStatus,checkWarning);
+      controls.append(scope);
+      search.placeholder='Project, agency, route, stop or site';
+    }
+    const checkRows=()=>inspection?.problems.map(({project,timing})=>({
+      id:'check:'+project.id,infrastructure_id:project.id,project_name:project.name,source_name:project.source.name,
+      source_url:project.projectUrl||project.source.viewer,liveCheck:true,reason:timing.reason,issue:timing.issue
+    }))||[];
+    function updateSources(){
+      const value=agency.value;
+      const names=new Set([...rows,...checkRows()].map(sourceOf).filter(Boolean));
+      agency.replaceChildren(new Option('All agencies',''));
+      for(const name of [...names].sort())agency.add(new Option(name,name));
+      if(names.has(value))agency.value=value;
+    }
+    function showChecks(){
+      if(!loadContext)return;
+      checkFilters.replaceChildren();
+      checkWarning.textContent='';
+      if(!inspection){
+        checkStatus.textContent=loading?'Checking current schedules and transit proximity…':contextError;
+        return;
+      }
+      const {stats,warnings}=inspection;
+      const choices={'':'Schedule checks',overdue:'Overdue','completion-conflict':'Completion conflicts','schedule-conflict':'Schedule conflicts'};
+      const issues=checkRows().filter(matchesControls);
+      for(const [key,label] of Object.entries(choices)){
+        const option=button(label+' · '+issues.filter(r=>!key||r.issue===key).length,()=>{
+          issue=key;
+          filter.value='schedule';
+          limit=pageSize;currentId=null;notice='';render();
+        });
+        option.setAttribute('aria-pressed',String(live()&&issue===key));
+        option.disabled=saving||loading;
+        checkFilters.append(option);
+      }
+      const note=live()?'Current project checks are separate from saved review decisions. ':'Priority goes to schedule findings near transit. ';
+      checkStatus.textContent=note+stats.checked.toLocaleString()+' projects checked · '+stats.unlocated+' without geometry · '+stats.held+' possible duplicates excluded.';
+      checkWarning.textContent=warnings.join(' ');
+    }
     host.append(header,message,controls,list);
-    for (const [control,event] of [[search,'input'],[filter,'change']]) {
+    for (const [control,event] of [[search,'input'],[filter,'change'],[agency,'change'],[exposure,'change']]) {
       control.addEventListener(event, () => {
+        if(control===filter)issue='';
         limit = pageSize;
         currentId = null;
         notice = '';
@@ -130,27 +193,112 @@
     const pending = row => row.decision === 'pending';
     const awaitingAgency = row => row.decision === 'agency_confirmation';
     const reviewed = row => !pending(row) && !awaitingAgency(row);
+    function matchesControls(row){
+      const q=search.value.trim().toLowerCase();
+      const info=getRecord(row),near=info?.near;
+      if(agency.value&&sourceOf(row)!==agency.value)return false;
+      const kind=exposure.value;
+      if(kind==='priority'?!priority(row).priority:kind==='unknown'?near&&!near.unmapped:kind&&!near?.[kind]?.length)return false;
+      if(!q)return true;
+      const matches=v=>String(v??'').toLowerCase().includes(q);
+      return [row.project_name,row.source_name,row.infrastructure_id,row.reason,sourceOf(row),info?.timing.label].some(matches)||
+        Object.keys(typeNames).some(key=>near?.[key]?.some(v=>matches(v.name)||matches(v.id)));
+    }
+
     function filteredRows() {
-      const query = search.value.trim().toLowerCase();
-      return rows.filter(row => {
-        if (query && ![row.project_name,row.source_name,row.infrastructure_id,row.reason].some(value => value?.toLowerCase().includes(query))) return false;
+      const selected=(live()?checkRows():rows).filter(row => {
+        if(!matchesControls(row))return false;
+        if(live())return !issue||row.issue===issue;
         if (filter.value === 'all') return true;
         if (filter.value === 'reviewed') return reviewed(row);
         if (filter.value === 'conflicts') return row.kind === 'discrepancy' && !reviewed(row);
         return row.decision === filter.value;
       });
+      if(inspection)selected.sort((a,b)=>priority(b).rank-priority(a).rank);
+      return selected;
     }
 
     function updateHeader() {
       refreshButton.disabled = loading || saving;
-      search.disabled = filter.disabled = saving;
-      if (mapButton) mapButton.disabled = loading || saving || !filteredRows().some(row => row.infrastructure_id);
+      search.disabled = filter.disabled = agency.disabled = exposure.disabled = saving;
+      showChecks();
+      if (mapButton) mapButton.disabled = loading || saving || !filteredRows().some(row => inspection?getRecord(row)?.project.geometry:row.infrastructure_id);
       if (loading) message.textContent = 'Loading infrastructure findings…';
       else if (loadError) message.textContent = loadError;
       else {
-        const counts = rows.filter(pending).length+' to review · '+rows.filter(awaitingAgency).length+' awaiting agency confirmation · '+rows.filter(reviewed).length+' reviewed';
+        const counts = live()?filteredRows().length+' current schedule checks':rows.filter(pending).length+' to review · '+rows.filter(awaitingAgency).length+' awaiting agency confirmation · '+rows.filter(reviewed).length+' reviewed';
         message.textContent = notice ? notice+' '+counts : counts;
       }
+    }
+
+    function describeReview(row,names,badges,context) {
+      if(!loadContext)return;
+      const item=getRecord(row),near=item?.near;
+      const {priority:urgent,categories,action}=priority(row);
+      if(item){
+        const {project,timing}=item;
+        if(urgent)badges.append(node('span','data-health-badge infra-urgent','Priority near transit'));
+        badges.append(node('span','data-health-badge'+(timing.issue?' infra-check-alert':''),timing.label));
+        if(categories.length)names.append(node('span','data-health-meta',categories.map(k=>{
+          const n=near[k].length;
+          return n+' '+({routes:'route',stops:'stop',sr2t:'SR2T site',capital:'capital project'})[k]+(n===1?'':'s');
+        }).join(' · ')));
+        context.append(node('strong','proposal-section-label','Current Tracker schedule'),
+          node('p','',[project.sourceStatus||'Phase unavailable',dates.scheduleSummary(project)].join(' · ')));
+        if(!row.liveCheck&&timing.issue&&timing.reason!==row.reason)context.append(node('p','',timing.reason));
+        for(const ref of [project.localReference,project.gdotReference,...(project.arcReferences||[])].filter(Boolean)){
+          context.append(node('p','history-meta',ref.source.name+' · '+(ref.sourceStatus||'Phase unavailable')+' · '+dates.scheduleSummary(ref)));
+        }
+        if(project.manualSchedule)context.append(node('p','history-meta','Agency dates · '+landCore.dateLabel(project.agencySchedule.start)+' → '+landCore.dateLabel(project.agencySchedule.finish)));
+        if(categories.length){
+          const details=node('section','infra-near');
+          details.append(node('strong','proposal-section-label','Within 250 feet'));
+          for(const key of categories){
+            const matches=near[key];
+            const describe=m=>(key==='stops'?'#'+m.id+' · ':'')+m.name+' ('+Math.round(m.distance/.3048)+' ft)';
+            const line=node('p','',typeNames[key]+' · '+matches.slice(0,3).map(describe).join(', '));
+            details.append(line);
+            if(matches.length>3){
+              const more=node('details');
+              more.append(node('summary','','Show '+(matches.length-3)+' more '+typeNames[key].toLowerCase()),node('p','',matches.slice(3).map(describe).join(', ')));
+              details.append(more);
+            }
+          }
+          details.append(node('p','history-meta',(project.geometryBasis||'Mapped location')+'. Check work limits and stop access before assuming a service impact.'));
+          context.append(details);
+        }else{
+          const location=project.possibleMatches?.length?'Possible duplicate. Check project identity before screening.':
+            near?.unmapped?'Location missing or unsupported. Transit proximity could not be checked.':
+            near?'No matches within 250 feet in the available transit layers.':'Transit proximity unavailable.';
+          context.append(node('p','history-meta',location));
+        }
+      }else context.append(node('p','history-meta','No matching project in the loaded inventory. Verify the project ID and source coverage.'));
+      context.append(node('strong','proposal-section-label','Recommended action'),node('p','',action));
+    }
+
+    function currentCheck(row,card,summary,names,badges,mapReview,expanded){
+      summary.append(names,badges);
+      const context=node('div','infra-review-context');
+      context.append(node('strong','proposal-section-label','Why it was flagged'),node('p','',row.reason));
+      describeReview(row,names,badges,context);
+      card.append(summary,context);
+      const actions=node('div','data-health-actions');
+      const source=sourceLink(row.source_url);
+      if(source)actions.append(source);
+      const record=getRecord(row);
+      const saved=rows.filter(r=>getRecord(r)===record);
+      const linked=saved.find(pending)||saved.find(awaitingAgency)||saved[0];
+      if(linked&&!mapReview)actions.append(button('Open saved finding · '+decisions[linked.decision],()=>{
+        filter.value=linked.decision;issue='';currentId=linked.id;
+        search.value=agency.value=exposure.value='';
+        render(true);
+      }));
+      if(!mapReview&&openMap)actions.append(button(record.project.geometry?'Review on map':'Open project details',
+        ()=>openMap(record.project.geometry?filteredRows():[row],row)));
+      if(!linked)context.append(node('p','history-meta','No saved finding. Check the source before editing dates in Public infrastructure.'));
+      card.append(actions);
+      card.open=Boolean(mapReview||expanded);
+      return card;
     }
 
     function finding(row, mapReview, expanded = false) {
@@ -159,6 +307,7 @@
       const names = node('span','data-health-project proposal-title',row.project_name);
       names.append(node('span','data-health-meta',row.source_name + (row.infrastructure_id ? ' · '+row.infrastructure_id.split(':').slice(1).join(':') : '')));
       const badges = node('span','proposal-title-tools');
+      if(row.liveCheck)return currentCheck(row,card,summary,names,badges,mapReview,expanded);
       const state = node('span','data-health-badge infra-review-decision',decisions[row.decision]);
       state.setAttribute('data-decision',row.decision);
       badges.append(node('span','data-health-badge',kinds[row.kind] || 'Source finding'),state);
@@ -172,6 +321,7 @@
       const context = node('div','infra-review-context');
       context.append(node('strong','proposal-section-label','Why it was flagged'),
         node('p','',row.reason),node('p','proposal-summary',assessment.detail));
+      describeReview(row,names,badges,context);
       const date = new Date(row.checked_at);
       if (!Number.isNaN(date.getTime())) {
         const checked = new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeZone:'America/New_York'}).format(date);
@@ -290,8 +440,9 @@
         isProjectPage ? 'Open project page ↗' : 'Open source ↗');
       if (source) links.append(source);
       if (gis) links.append(gis);
-      const onMap = row.infrastructure_id && !mapReview && openMap &&
-        button('Review on map', () => { remember(); openMap(filteredRows(),row); });
+      const unmapped=getRecord(row)&&!getRecord(row).project.geometry;
+      const onMap = row.infrastructure_id && (!inspection||getRecord(row)) && !mapReview && openMap &&
+        button(unmapped?'Open project details':'Review on map', () => { remember(); openMap(unmapped?[row]:filteredRows(),row); });
       if (onMap) links.append(onMap);
       if (links.children.length) {
         evidence.append(node('strong','proposal-section-label','Source evidence'),links);
@@ -475,6 +626,16 @@
         if (savedSchedule) {
           try {
             window.TracksideLand.syncInfrastructureDates(savedSchedule,mapReview?.panel);
+            const item=getRecord(row);
+            if(item){
+              const updated=window.TracksideLand.infrastructureRows.find(p=>p.id===item.project.id);
+              if(updated){
+                item.project=updated;
+                item.timing=dates.constructionOutlook(updated);
+                inspection.problems=inspection.problems.filter(v=>v!==item);
+                if(item.timing.issue&&!updated.possibleMatches?.length)inspection.problems.push(item);
+              }
+            }
           } catch (error) {
             console.error('Could not refresh the infrastructure profile after publishing.',error);
             notice += ' Reload the map to see the updated project fields.';
@@ -511,7 +672,8 @@
       const cards = displayed.slice(0,limit).map(row => finding(row,null,row.id === currentId));
       list.replaceChildren(...cards);
       if (!displayed.length && loaded) {
-        list.append(node('p','history-details',rows.length ? 'No findings match this view.' : 'No infrastructure findings have been recorded.'));
+        const empty=live()&&!inspection?'Schedule checks unavailable.':live()||rows.length?'No findings match this view.':'No infrastructure findings have been recorded.';
+        list.append(node('p','history-details',empty));
       }
       if (limit < displayed.length) list.append(button('Show more findings',() => { limit += pageSize; render(); }));
       updateHeader();
@@ -521,7 +683,7 @@
       }
     }
 
-    async function refresh() {
+    async function refresh(force=false) {
       if (!active || loading || saving) return;
       loading = true;
       loadError = '';
@@ -529,7 +691,19 @@
       try {
         const next = await api.listInfrastructureSourceFindings();
         if (!active) return;
+        if(loadContext){
+          message.textContent='Checking schedules and transit proximity…';
+          try{
+            inspection=await loadContext(next,force,controller.signal);
+            contextError='';
+          }catch{
+            inspection=null;
+            contextError='Schedule checks unavailable. Showing saved findings in source order.';
+          }
+          if(!active)return;
+        }
         rows = next;
+        if(loadContext)updateSources();
         loaded = true;
         for (const [id,draft] of drafts) {
           if (!rows.some(row => row.id === id && row.review_version === draft.version)) drafts.delete(id);
@@ -543,7 +717,7 @@
       }
     }
     void refresh();
-    return {refresh,mapCard:finding,destroy(){active=false;host.replaceChildren();}};
+    return {refresh,mapCard:finding,destroy(){active=false;controller?.abort();host.replaceChildren();}};
   }
   window.TracksideInfrastructureQueue = {mount};
 })();

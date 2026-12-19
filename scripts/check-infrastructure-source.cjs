@@ -173,13 +173,13 @@ function reviewStore(tracker = root) {
     return { ...saved, baselineDigest, reportId: hash([saved.reportId, baselineDigest]),
       baselineAt: baseline.reviewedAt || baseline.checkedAt, changes: compare(baseline.features, saved.snapshot.features) };
   }
-  function latest() {
+  function latest(includeSnapshot=false) {
     const saved = read(reportFile);
     const attempt = read(attemptFile);
     const summary = saved ? reviewReport(saved, readBaseline()) : null;
     if (summary) {
       const { snapshot, baselineDigest, ...report } = summary;
-      return { report, attempt };
+      return includeSnapshot===true?{report,attempt,snapshot}:{report,attempt};
     }
     return { report: null, attempt };
   }

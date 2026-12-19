@@ -93,7 +93,10 @@
       finish=pick(row.raw||{},['CONSTRUCTION_COMPLETION_DATE'])??null;
     }
     if(kind==='arc'||kind==='clayton-resurfacing')start=finish=null;
-    return {start,finish};
+    // Some inventories publish N/A in date columns. Keep the raw source
+    // record intact but treat the field as missing in every screening tool.
+    const optional=v=>/^(?:not applicable|n\/?a|not (?:currently )?published|not available|none|unknown|tbd|tba|not set|pending|0|[-–—])$/i.test(text(v))?null:v;
+    return {start:optional(start),finish:optional(finish)};
   }
   function category(value) {
     const v=text(value).toLowerCase();
@@ -110,7 +113,7 @@
     return /complete|closeout|closed|cancel/i.test(status)&&!(/not\s+complete/i.test(status));
   }
   function infrastructurePhase(status) {
-    if(/pre.?construct|planning|design|procure|not started|scop/i.test(status))return 'Planning / design';
+    if(/construction work program|pre.?construct|planning|design|procure|not started|scop/i.test(status))return 'Planning / design';
     return /construct|in progress|active/i.test(status)?'Construction':'Planning / design';
   }
   function applyAtlantaProjectPage(row,page) {
@@ -135,7 +138,111 @@
       agencyDateSources:{start:usable&&startFromPage?url:null,finish:usable&&finishFromPage?url:null}
     };
   }
+  function gdotCategory(kind,name){
+    if(/crossing|signal|safety|roundabout|operational improvement|lighting|signing|pavement marking|warning device/i.test(kind))return 'Signals & safety';
+    if(/shared use path|trail/i.test(kind))return 'Trails & paths';
+    if(/sidewalk|pedestrian|bike.*ped|bicycle.*ped/i.test(kind))return 'Sidewalks';
+    if(/transit/i.test(kind))return 'Transit';
+    if(/drain|utility|pipe/i.test(kind))return 'Utilities';
+    if(/pavement|patching|road|bridge|resurfac|interchange|turn lane|widen|ramp|rehab|realign|concrete|lane|median|reconstruct|base|grade/i.test(kind))return 'Roads & bridges';
+    return category(kind+' '+name);
+  }
+  function gdotProject(feature,source){
+    const p=feature.properties||{},sourceId=text(p.PROJECT_ID).toUpperCase(),sourceStatus=text(p.STATUS);
+    const cities=text(p.CITIES).split(',').map(text).filter(v=>v&&!/^not city$/i.test(v)).join(', ');
+    const jurisdictions=arcJurisdictions({COUNTY:p.COUNTIES,CITY:cities});
+    // GeoPI encodes even county centroids as polylines. Only mapped alignments qualify.
+    if(!piId(sourceId)||!jurisdictions.some(j=>j!=='Atlanta')||!/^TPRO\s*Web$/i.test(text(p.GEOMETRY_SOURCE))||
+      !['Under Construction','Construction Work Program'].includes(sourceStatus))return null;
+    const name=text(p.PROJECT_NAME)||'GDOT PI '+sourceId,kind=text(p.PRIMARY_WORK_TYPE)||text(p.PROJECT_TYPE);
+    const studyOnly=/scoping|special studies|preliminary engineering|administrative|rights?[- ]of[- ]way/i.test(kind)||/\b(study|scoping|(?:PE|RW|ROW) only)\b/i.test(name);
+    const geometry=feature.geometry||null;
+    if(geometry&&(!['LineString','MultiLineString'].includes(geometry.type)||!geometryParts(geometry).length||
+      !geometryParts(geometry).every(line=>line.length>1&&line.every(p=>Number.isFinite(p[0])&&Number.isFinite(p[1]))&&line.some(p=>p[0]!==line[0][0]||p[1]!==line[0][1]))))return null;
+    return {id:source.id+':'+sourceId,sourceId,sourceStatus,name,kind,category:gdotCategory(kind,name),
+      agency:source.agency,jurisdiction:jurisdictions.join(' / '),jurisdictions,municipality:cities,
+      phase:studyOnly?'Planning / design':infrastructurePhase(sourceStatus),studyOnly,complete:false,longRange:false,
+      dataSource:'GDOT GeoPI',fundingSource:text(p.FUNDING_SOURCE)||null,program:null,
+      scheduleType:'GDOT schedule unavailable',start:null,finish:null,
+      description:text(p.PROJECT_DESCR),updated:p.USER_DT,geometry,geometryBasis:source.geometryBasis,
+      locationNote:studyOnly?'Study or design only. Field construction is unconfirmed.':'',
+      projectUrl:'https://www.dot.ga.gov/applications/geopi/Pages/Dashboard.aspx?ProjectID='+encodeURIComponent(sourceId),raw:p,source};
+  }
+  // A notice authorizes work. Its date is a screening boundary, not an observed
+  // field start. A CST year is context only, never a pair of construction dates.
+  function applyGdotSchedule(row,page,today=new Date().toISOString().slice(0,10)){
+    if(row.source.kind!=='gdot'||!page||page.pi!==row.sourceId)return row;
+    const actual=page.completed&&page.completed<=today?page.completed:null;
+    const notice=page.notice||null,finish=actual||page.scheduled||null;
+    const years=page.years||[];
+    const scheduleType=actual?'GDOT work completion reported':notice||finish?'GDOT contract schedule':
+      years.length?'GDOT construction program year only':'GDOT construction dates unavailable';
+    return {...row,gdotSchedule:page,scheduleType,
+      start:notice,finish,
+      agencyDateSources:{start:notice?row.projectUrl:null,finish:finish?row.projectUrl:null},
+      date_certainty:'estimated'};
+  }
+  function gdotExportValues(row){
+    const source=row.gdotReference||row,g=source.gdotSchedule;
+    return [source.fundingSource,g?.notice,g?.scheduled,g?.completed,g?.percent,g?.years.join(', ')];
+  }
+  // Dates on this feed are timestamps at midnight Eastern or plain calendar days.
+  const permitCalendar=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
+  function permitDay(value){
+    if(typeof value==='number')return dateRange(value)?permitCalendar.format(value):null;
+    return /^\d{4}-\d{2}-\d{2}$/.test(value)&&dateRange(value)?value:null;
+  }
+  function utilityPermit(feature,source){
+    const p=feature.properties||{},sourceId=text(p.PERMIT_NUMBER).toUpperCase(),status=text(p.APPLICATION_STATUS).toLowerCase();
+    if(!/^[A-Z0-9-]+$/.test(sourceId)||!['approved','current'].includes(status))return null;
+    const start=permitDay(p.START_DATE),finish=permitDay(p.END_DATE);
+    if(!start||!finish||finish<start)return null;
+    const raw=Object.fromEntries(source.outFields.split(',').map(k=>[k,p[k]]));
+    const street=text(p.LOCATION_NAME),agency=text(p.COMPANY_NAME)||'Utility not listed';
+    const limits=[street,text(p.CROSS_STREET_1),text(p.CROSS_STREET_2)].filter(Boolean).join(' · ');
+    const permit={number:sourceId,sidewalk:p.CLOSE_SIDEWALK===1,lanes:text(p.LANE_CLOSURE_TYPE),hours:text(p.TIME_RESTRICTION)};
+    return {id:source.id+':'+sourceId,sourceId,source,raw,permit,agency,street,limits,activity:text(p.PROJECT_NAME),
+      name:(street||agency)+' · '+sourceId,kind:'Permitted utility work',category:'Utility work permits',
+      jurisdiction:source.jurisdiction,municipality:'Atlanta',sourceStatus:status==='current'?'Current permit':'Approved permit',
+      geometry:feature.geometry,geometryBasis:source.geometryBasis,updated:p.LAST_EDITED_DATE,
+      scheduleType:'Permitted utility work',start,finish,complete:false,longRange:false,
+      description:[text(p.PROJECT_NAME),limits,permit.lanes,permit.sidewalk?'Sidewalk closure listed':'',permit.hours].filter(Boolean).join(' · ')};
+  }
+  // Group streets by permit without drawing a link across gaps or combining with capital projects.
+  function permitInventory(features,source,today){
+    const groups=new Map(),conflicts=new Set();
+    let invalid=0,expired=0;
+    for(const f of features){
+      const row=utilityPermit(f,source),g=f.geometry;
+      const lines=g?.type==='LineString'?[g.coordinates]:g?.type==='MultiLineString'?g.coordinates:null;
+      if(!row||!Array.isArray(lines)||!lines.length||!lines.every(line=>Array.isArray(line)&&line.length>=2&&line.every(p=>
+        Array.isArray(p)&&Number.isFinite(p[0])&&Number.isFinite(p[1])&&Math.abs(p[0])<=180&&Math.abs(p[1])<=90))){
+        invalid++;continue;
+      }
+      if(dateRange(row.finish).last<today){expired++;continue;}
+      const group=groups.get(row.id);
+      if(!group)groups.set(row.id,{row,lines:[...lines],lanes:new Set([row.permit.lanes])});
+      else{
+        if(group.row.start!==row.start||group.row.finish!==row.finish||group.row.agency!==row.agency){
+          conflicts.add(row.id);continue;
+        }
+        group.lines.push(...lines);
+        group.lanes.add(row.permit.lanes);
+        if(row.permit.sidewalk)group.row.raw.CLOSE_SIDEWALK=1;
+        if(row.updated>group.row.updated)group.row.raw.LAST_EDITED_DATE=row.updated;
+      }
+    }
+    const merged=[];
+    for(const [id,{row,lines,lanes}] of groups){
+      if(conflicts.has(id))continue;
+      row.raw.LANE_CLOSURE_TYPE=[...lanes].filter(Boolean).join(' / ');
+      merged.push({type:'Feature',properties:row.raw,geometry:lines.length===1?{type:'LineString',coordinates:lines[0]}:{type:'MultiLineString',coordinates:lines}});
+    }
+    return {features:merged,invalid,expired,conflicts:conflicts.size};
+  }
   function infrastructure(feature,source) {
+    if(source.kind==='utility-permit')return utilityPermit(feature,source);
+    if(source.kind==='gdot')return gdotProject(feature,source);
     if(source.kind==='arc')return arcInfrastructure(feature,source);
     const p=feature.properties||{};
     const fulton=source.kind==='fulton',clayton=source.kind==='clayton',resurfacing=source.kind==='clayton-resurfacing';
@@ -185,6 +292,7 @@
   // Uploaded route shapefiles are the map's authority for ART/BRT/LRT alignments.
   // Inspect the project name/type, not incidental references in descriptions or limits.
   function isImportedRapidTransit(row){
+    if(row.permit)return false;
     const name=text(row.name),kind=text(row.kind),p=row.raw||{};
     const mode=text(pick(p,['TRANSIT_MODE','Transit_Mode','transit_mode','Mode','mode']));
     if(/\bfacilit(?:y|ies)\b|\bsidewalks?\b|\bpedestrian\b|\bbikeways?\b|\butilities\b|\bsewer\b|\bwater\b/i.test(kind)&&!/\b(?:BRT|ART|LRT)\b|\brapid transit\b|\blight rail\b/i.test(kind))return false;
@@ -211,23 +319,138 @@
       geometryUpdated:pick(p,['EditDate','last_edited_date']),program:'ARC MTP / TIP',activity:'',projectUrl:http(p.Fact_Sheet_Link)};
   }
   function arcId(v){const s=text(v).toUpperCase().replace(/\s+/g,'');const m=s.match(/^([A-Z]{1,5})-?(\d+)([A-Z0-9-]*)$/);return m?m[1]+'-'+m[2].replace(/^0+(?=\d)/,'')+m[3]:'';}
-  function piId(v){const s=text(v).replace(/[\s-]/g,'');return /^\d{6,7}$/.test(s)?s.padStart(7,'0'):'';}
+  function piId(v){
+    const s=text(v).toUpperCase().replace(/\s/g,'').replace(/-$/,'');
+    if(/^\d{6,7}$/.test(s))return s.padStart(7,'0');
+    return /^(?:[A-Z]\d{6}|\d{2}[A-Z]\d{3})$/.test(s)?s:'';
+  }
   function officialIdentifiers(row){
     const arcIds=new Set(),gdotPis=new Set();
+    // The description may cite a separate phase's PI.
+    if(row.source?.kind==='gdot')return {arcIds:[],gdotPis:[piId(row.sourceId)].filter(Boolean)};
     for(const [k,value]of Object.entries(row.raw||{})){
       const key=k.toUpperCase().replace(/[^A-Z0-9]/g,'');
       if(['ARCID','ARCPROJECTID','ARCPROJECTNUMBER'].includes(key))for(const v of text(value).split(/[,;/|]+/)){const id=arcId(v);if(id)arcIds.add(id);}
       if(['GDOTPI','GDOTPINUMBER','PINUMBER','PINO','PROJECTPI'].includes(key))for(const v of text(value).split(/[,;/|]+/)){const id=piId(v);if(id)gdotPis.add(id);}
     }
-    for(const m of (text(row.description)+' '+text(row.name)).matchAll(/\b(?:GDOT\s+)?PI(?:\s*(?:#|No\.?|Number))?\s*[:#-]?\s*(\d{6,7})\b/gi))gdotPis.add(piId(m[1]));
+    for(const m of (text(row.description)+' '+text(row.name)).matchAll(/\b(?:GDOT\s+)?PI(?:\s*(?:#|No\.?|Number))?\s*[:#-]?\s*([A-Z]\d{6}|\d{2}[A-Z]\d{3}|\d{6,7})\b/gi))gdotPis.add(piId(m[1]));
+    for(const m of text(row.name).matchAll(/\bGDOT\s*#?\s*([A-Z]\d{6}|\d{6,7})\b/gi))gdotPis.add(piId(m[1]));
     for(const value of [row.raw?.Link,row.projectUrl])try{const u=new URL(value);if(/(^|\.)dot\.ga\.gov$/i.test(u.hostname))for(const [key,v]of u.searchParams)if(/^(projectid|pi)$/i.test(key)&&piId(v))gdotPis.add(piId(v));}catch{}
     return {arcIds:[...arcIds],gdotPis:[...gdotPis].filter(Boolean)};
   }
-  function projectPhase(name){const m=text(name).toUpperCase().match(/\bPHASE\s*[-:]?\s*([0-9]+[A-Z]?|IV|III|II|I|[A-Z])\b/);return m?({I:'1',II:'2',III:'3',IV:'4'}[m[1]]||m[1]):'';}
+  function projectPhase(name){const m=text(name).toUpperCase().match(/\bPH(?:ASE)?\.?\s*[-:]?\s*([0-9]+[A-Z]?|IV|III|II|I|[A-Z])\b/);return m?({I:'1',II:'2',III:'3',IV:'4'}[m[1]]||m[1]):'';}
   function nameTokens(name){return [...new Set(text(name).toLowerCase().replace(/\brd\b/g,'road').replace(/\bave\b/g,'avenue').replace(/\bblvd\b/g,'boulevard').replace(/\bpkwy\b/g,'parkway').replace(/\bst\b/g,'street').replace(/[^a-z0-9]+/g,' ').split(/\s+/).filter(v=>v&&!/^(the|of|and|from|to|at|in|for|project|improvements?|construction|road|street|avenue|boulevard|parkway|phase|widening|sidewalks?)$/.test(v)))];}
+  // A PI identifies a project, not an individual GIS segment. Keep its disconnected
+  // parts separate, including when the service repeats a line in reverse order.
+  function groupGdot(rows){
+    const byPi=new Map();
+    for(const row of rows){
+      const pi=piId(row.sourceId);
+      if(!pi||!row.geometry)continue;
+      if(!byPi.has(pi))byPi.set(pi,{row,lines:new Map()});
+      const group=byPi.get(pi);
+      for(const line of geometryParts(row.geometry)){
+        const forward=JSON.stringify(line),reverse=JSON.stringify([...line].reverse());
+        const key=forward<reverse?forward:reverse;
+        if(!group.lines.has(key))group.lines.set(key,line);
+      }
+    }
+    return [...byPi.values()].sort((a,b)=>a.row.sourceId.localeCompare(b.row.sourceId,'en')).map(({row,lines})=>{
+      const parts=[...lines.values()];
+      const geometry=parts.length===1?{type:'LineString',coordinates:parts[0]}:{type:'MultiLineString',coordinates:parts};
+      return {...row,geometry,identifiers:officialIdentifiers(row)};
+    });
+  }
+  function gdotTokens(name){
+    return nameTokens(text(name).replace(/\b(?:fm|cr|cs|sr|us|ga|locs?|inc|lci|vru|ne|sw|nw|se|ext|btw|dr|hwy|highway|drive|intersection|resurfacing|signals?|installation)\b/gi,' '))
+      .filter(word=>word.length>1&&!/^\d+$/.test(word));
+  }
+  function gdotBounds(geometry){
+    const box=[Infinity,Infinity,-Infinity,-Infinity];
+    for(const line of geometryParts(geometry))for(const [x,y] of line){
+      box[0]=Math.min(x,box[0]);box[1]=Math.min(y,box[1]);box[2]=Math.max(x,box[2]);box[3]=Math.max(y,box[3]);
+    }
+    return box;
+  }
+  function possibleGdotMatch(row,other,tokens,box){
+    const target=other.row;
+    if(!target.geometry||target.possibleMatches?.length)return false;
+    const b=other.box;
+    if(b[0]>box[2]+.003||b[2]<box[0]-.003||b[1]>box[3]+.003||b[3]<box[1]-.003)return false;
+    const sameName=other.name===text(row.name).toLowerCase();
+    if(!sameName){
+      if(!tokens.length||!other.tokens.length)return false;
+      // Resurfacing or a water line on the same road is not a sidewalk project.
+      if(row.category!==target.category&&/resurfac|water|sewer|drainage/i.test(target.kind))return false;
+      const shared=tokens.filter(t=>other.tokens.includes(t)).length;
+      if(!shared||shared<2&&(row.category!==target.category||shared<Math.min(tokens.length,other.tokens.length)))return false;
+    }
+    return geometryDistance(row.geometry,target.geometry)<=(sameName?250:100);
+  }
+  function reconcileGdot(result,raw){
+    const projects=groupGdot(raw),stats={projects:projects.length,linked:0,held:0,added:0};
+    result.gdot=stats;
+    if(!projects.length)return result;
+    const byPi=new Map(),existing=result.rows.map(row=>{
+      const refs=[row,...(row.arcReferences||[])];
+      const pis=new Set(refs.flatMap(r=>r.identifiers.gdotPis));
+      for(const pi of pis){
+        if(!byPi.has(pi))byPi.set(pi,[]);
+        byPi.get(pi).push(row);
+      }
+      return {row,tokens:gdotTokens(row.name),box:gdotBounds(row.geometry),name:text(row.name).toLowerCase()};
+    });
+    const totals=new Map();
+    for(const g of projects)for(const target of byPi.get(piId(g.sourceId))||[])totals.set(target,(totals.get(target)||0)+1);
+    const added=[];
+    for(const g of projects){
+      const pi=piId(g.sourceId),official=byPi.get(pi)||[],target=official[0];
+      // Preserve the existing project key for watches, reviews and manual dates.
+      // Do not merge conflicting phases, one-to-many PIs or remote locations.
+      if(official.length===1&&totals.get(target)===1&&
+        !(projectPhase(g.name)&&projectPhase(target.name)&&projectPhase(g.name)!==projectPhase(target.name))&&
+        (!target.geometry||geometryDistance(g.geometry,target.geometry)<=1609.344)){
+        // An ARC project already held for comparison should have one review
+        // card, even when GeoPI also publishes its exact PI.
+        if(target.possibleMatches?.length){
+          target.gdotReference=g;
+          target.gdotId=g.id;
+          stats.held++;
+          continue;
+        }
+        const previous={...target};
+        const useGdot=!target.complete&&(target.source.kind==='arc'||target.source.id==='clayton-gdot');
+        if(useGdot){
+          Object.assign(target,g,{id:previous.id,identitySourceId:previous.source.id,geometryUpdated:null,
+            arcReferences:previous.source.kind==='arc'?[previous]:previous.arcReferences,
+            localReference:previous.source.kind==='arc'?null:previous});
+        }else{
+          target.gdotReference=g;
+          if(!target.geometry){target.geometry=g.geometry;target.geometryBasis=g.geometryBasis;target.locationNote='Alignment supplied by GDOT.';}
+        }
+        target.jurisdictions=[...new Set([...(previous.jurisdictions||[previous.jurisdiction]),...g.jurisdictions])];
+        target.identifiers={arcIds:previous.identifiers.arcIds,gdotPis:[...new Set([...previous.identifiers.gdotPis,pi])]};
+        target.gdotId=g.id;
+        stats.linked++;
+        continue;
+      }
+      const tokens=gdotTokens(g.name),box=gdotBounds(g.geometry);
+      const candidates=official.length?official:existing.filter(o=>possibleGdotMatch(g,o,tokens,box)).map(o=>o.row);
+      // A second PI on the same named segment can be a different work package.
+      if(!candidates.length)for(const prior of added)if(prior.name===g.name&&geometryDistance(prior.geometry,g.geometry)<=100)candidates.push(prior);
+      if(candidates.length){
+        const reason=official.length?'Shared GDOT PI with ambiguous scope or location. Verify before combining.':'Similar name and nearby alignment. Check the work limits and phase.';
+        g.possibleMatches=candidates.map(r=>({id:r.id,name:r.name,reason}));
+        stats.held++;
+      }else{stats.added++;added.push(g);}
+      result.rows.push(g);
+    }
+    return result;
+  }
   function reconcileInfrastructure(input){
-    const excludedRapidTransitRows=input.filter(isImportedRapidTransit),retained=input.filter(r=>!isImportedRapidTransit(r));
-    const locals=retained.filter(r=>r.source.kind!=='arc').map(r=>({...r,arcReferences:[],identifiers:officialIdentifiers(r)}));
+    const permits=input.filter(r=>r.permit);
+    const excludedRapidTransitRows=input.filter(isImportedRapidTransit),retained=input.filter(r=>!r.permit&&!isImportedRapidTransit(r));
+    const locals=retained.filter(r=>r.source.kind!=='arc'&&r.source.kind!=='gdot').map(r=>({...r,arcReferences:[],identifiers:officialIdentifiers(r)}));
     const arcs=retained.filter(r=>r.source.kind==='arc'&&arcJurisdictions(r.raw).length).map(r=>({...r,identifiers:officialIdentifiers(r)}));
     const piCounts=new Map();for(const r of arcs)for(const id of r.identifiers.gdotPis)piCounts.set(id,(piCounts.get(id)||0)+1);
     const additions=[];let matched=0;
@@ -257,7 +480,10 @@
       }
       if(candidates.length)arc.possibleMatches=candidates;additions.push(arc);
     }
-    return {rows:[...locals,...additions],excludedRapidTransitRows,matchedArcCount:matched,possibleArcCount:additions.filter(r=>r.possibleMatches?.length).length,newArcCount:additions.filter(r=>!r.possibleMatches?.length).length};
+    const result={rows:[...locals,...additions],excludedRapidTransitRows,matchedArcCount:matched,possibleArcCount:additions.filter(r=>r.possibleMatches?.length).length,newArcCount:additions.filter(r=>!r.possibleMatches?.length).length};
+    const projects=reconcileGdot(result,retained.filter(r=>r.source.kind==='gdot'));
+    projects.rows.push(...permits);
+    return projects;
   }
   function geometryParts(g) {
     if(!g)return [];if(g.type==='GeometryCollection')return g.geometries.flatMap(geometryParts);if(g.type==='Point')return [[g.coordinates]];if(g.type==='MultiPoint')return g.coordinates.map(p=>[p]);
@@ -343,5 +569,5 @@
     if(!results.some(r=>r.ok))return 'failed';
     return results.some(r=>!r.ok||r.truncated)?'partial':'covered';
   }
-  return {coverageState,text,pick,numeric,http,parcel,groupParcels,dateRange,dateLabel,schedule,constructionDates,category,completeStatus,infrastructurePhase,infrastructure,applyAtlantaProjectPage,joinFulton,geometryDistance,prepareIntersector,arcJurisdictions,officialIdentifiers,reconcileInfrastructure,isImportedRapidTransit};
+  return {coverageState,text,pick,numeric,http,parcel,groupParcels,dateRange,dateLabel,schedule,constructionDates,category,completeStatus,infrastructurePhase,infrastructure,permitInventory,applyAtlantaProjectPage,applyGdotSchedule,gdotExportValues,joinFulton,geometryDistance,prepareIntersector,arcJurisdictions,officialIdentifiers,reconcileInfrastructure,isImportedRapidTransit};
 });
