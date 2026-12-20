@@ -125,13 +125,20 @@
   layerSection.innerHTML='<div class="map-layer-section-title">Infrastructure</div><label class="map-layer-option"><span class="map-layer-copy"><strong>Public infrastructure projects</strong><small id="infrastructureLayerHelp">Four-jurisdiction coverage · roads, paths, sidewalks and utilities</small></span><input id="layerInfrastructure" type="checkbox" /></label><button type="button" class="land-button land-wide" id="browseInfrastructure">Browse & coordinate</button>';
   $('mapLayersPanel').append(layerSection);
   const layerInput=$('layerInfrastructure'),layerHelp=$('infrastructureLayerHelp');
+  layerInput.autocomplete='off';
   let infrastructureShownForTool=false;
   function setInfrastructureVisible(visible,{temporary=false}={}){
     infrastructureShownForTool=visible&&temporary;
     layerInput.checked=visible;permitOption.hidden=!visible;
-    if(visible){infraLayer.addTo(map);void loadInfrastructure();}
-    else{map.removeLayer(infraLayer);infraHighlight.clearLayers();}
-    renderInfrastructureMap();
+    if(visible){
+      if(!map.hasLayer(infraLayer))infraLayer.addTo(map);
+      void loadInfrastructure();
+      screenInfrastructure();
+    }else{
+      map.removeLayer(infraLayer);
+      infraHighlight.clearLayers();
+      renderInfrastructureMap();
+    }
     updateMapLayersCount();
   }
   const shell=aside.closest('.shell');
@@ -163,7 +170,6 @@
   function browseInfrastructure(){
     setPage('explore');
     document.querySelector('[data-view="map"]')?.click();
-    if(!layerInput.checked)setInfrastructureVisible(true,{temporary:true});
     showInfrastructure();
     $('mapLayersPanel').hidden=true;
     $('mapLayersButton').setAttribute('aria-expanded','false');
@@ -220,7 +226,21 @@
   Object.keys(colors).forEach(cat=>$('infraCategory').add(new Option(cat,cat)));
   function refreshRouteChoices(){const select=$('infraRoute'),previous=select.value;select.replaceChildren(new Option('All loaded projects',''));for(const r of railLines)select.add(new Option(r.name+' · MARTA rail','rail:'+r.name));for(const r of brtArtRoutes)select.add(new Option(r.name+' · '+transitDisplayMode(r),'rapid:'+r.name));if([...select.options].some(o=>o.value===previous))select.value=previous;}
   function referenceGeometry(){const value=$('infraRoute').value;if(!value)return null;const rail=value.startsWith('rail:');const name=value.slice(rail?5:6);const route=(rail?railLines:brtArtRoutes).find(r=>r.name===name);if(!route)return null;const lines=routePointParts(route).map(line=>line.map(p=>[p[1],p[0]]));const signature=value+'|'+JSON.stringify(lines);if(signature!==routeGeometrySignature){routeGeometrySignature=signature;distanceCache.clear();}return {type:'MultiLineString',coordinates:lines};}
-  function showInfrastructure(){profileGeneration++;parcelHighlight.clearLayers();openProfile(infraPanel);refreshRouteChoices();const c=selectedCorridor();if(c){const key=(c.kind==='rail'?'rail:':'rapid:')+c.name;if([...$('infraRoute').options].some(o=>o.value===key))$('infraRoute').value=key;}screenInfrastructure();}
+  function showInfrastructure(){
+    profileGeneration++;
+    parcelHighlight.clearLayers();
+    openProfile(infraPanel);
+    refreshRouteChoices();
+    const c=selectedCorridor();
+    if(c){
+      const key=(c.kind==='rail'?'rail:':'rapid:')+c.name;
+      if([...$('infraRoute').options].some(o=>o.value===key))$('infraRoute').value=key;
+    }
+    // A restored checkbox can be checked without its Leaflet group. Only
+    // preserve a layer on exit when it was actually on before this tool.
+    const temporary=infrastructureShownForTool||!map.hasLayer(infraLayer);
+    setInfrastructureVisible(true,{temporary});
+  }
   function bbox(geometry){let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;function walk(c){if(!Array.isArray(c))return;if(typeof c[0]==='number'){minX=Math.min(minX,c[0]);minY=Math.min(minY,c[1]);maxX=Math.max(maxX,c[0]);maxY=Math.max(maxY,c[1]);}else c.forEach(walk);}if(geometry?.type==='GeometryCollection')geometry.geometries.forEach(g=>{const b=bbox(g);minX=Math.min(minX,b[0]);minY=Math.min(minY,b[1]);maxX=Math.max(maxX,b[2]);maxY=Math.max(maxY,b[3]);});else walk(geometry?.coordinates);return [minX,minY,maxX,maxY];}
   function distanceToRoute(row,reference){const key=$('infraRoute').value+'|'+row.id;if(distanceCache.has(key))return distanceCache.get(key);const a=bbox(reference),b=bbox(row.geometry),margin=805/90000;if(a[0]-margin>b[2]||a[2]+margin<b[0]||a[1]-margin>b[3]||a[3]+margin<b[1])return Infinity;const value=C.geometryDistance(row.geometry,reference);distanceCache.set(key,value);return value;}
   function mergeInfrastructure(rows){const byId=new Map(),gdot=[],today=new Date(D.atlantaDay()).toISOString().slice(0,10);for(const row of rows){if(row.source.kind==='gdot'){gdot.push(C.applyGdotSchedule(row,window.TracksideGdotSchedules?.projects[row.sourceId],today));continue;}const key=row.source.group+':'+row.sourceId;const old=byId.get(key);if(!old){row.id=key;byId.set(key,row);}else if(row.geometry){if(D.segmentsDisagree(old,row))old.segmentConflict=true;const parts=old.geometry?.type==='GeometryCollection'?old.geometry.geometries:[old.geometry];old.geometry={type:'GeometryCollection',geometries:[...parts.filter(Boolean),row.geometry]};}}return [...byId.values(),...gdot];}
@@ -641,7 +661,7 @@
   }
   function notifyMapLayer(){window.dispatchEvent(new Event('trackside:city-layers-updated'));}
   function renderInfrastructureMap(){window.TracksideMapLegend?.refresh();notifyMapLayer();
-    infraLayer.clearLayers();if(!layerInput.checked)return;
+    infraLayer.clearLayers();if(!map.hasLayer(infraLayer))return;
     const today=D.atlantaDay();
     for(const row of lastScreened){
       const timing=D.constructionOutlook(row,today),active=timing.group==='under-construction',estimated=timing.group==='estimated-current';
