@@ -202,7 +202,7 @@ body.workspace-preview{height:100dvh;overflow:hidden;background:#fffefa;font-fam
 .route-match-options button:focus-visible{outline:2px solid var(--brand-blue,#174a83);outline-offset:2px}
 .workspace-preview .ws-filter-content .route-match-options{margin-top:6px}
 .workspace-preview .ws-filter-content #clearAllFilters{display:none}
-.workspace-preview #workspaceBack{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.workspace-preview #workspaceBack{flex-shrink:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(max-width:740px){
  .workspace-preview .map-area>.active-filters-bar:not([hidden]){top:60px;right:12px;max-width:calc(100% - 66px)}
  .workspace-preview .map-area>.active-filters-bar .active-filter-chips{max-height:68px}

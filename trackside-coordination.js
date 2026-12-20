@@ -33,7 +33,7 @@ const timelineView=B('Timeline',()=>setResultsView('timeline')),listView=B('List
 const timelinePanel=N('section','coord-timeline');timelinePanel.id='coordTimeline';timelinePanel.setAttribute('aria-label','Construction timeline');
 const resultsGrid=$('coordDetail').parentElement;resultsGrid.before(viewControls);resultsGrid.before(timelinePanel);resultsGrid.before($('coordSavedExtras'));
 function setResultsView(value){viewsPanel?.invalidate();resultsView=value;dialog.setAttribute('data-results-view',value);timelinePanel.hidden=value!=='timeline';$('coordList').hidden=$('coordPagination').hidden=value==='timeline';timelineView.setAttribute('aria-pressed',String(value==='timeline'));listView.setAttribute('aria-pressed',String(value==='list'));if(value==='timeline')renderTimeline();}
-function timelineOptions(){const [start,finish]=dates(),s=scheduleFor();return {route:currentRoute,start,finish,items:filtered,selected:selection,page,scale:timelineScale,fit:timelineFit,study:studyActive(),existingService:existingService(currentRoute)&&!studyActive(),routeStartLabel:D.routeConstructionLabel(s,'start'),routeFinishLabel:D.routeConstructionLabel(s,'finish'),dateSources:studyActive()?[]:D.routeDateSources(s),loading:busy,unavailable:!A.sourceResults.some(s=>s.ok),onSelect:selectCoordinationItem,onPage:value=>{page=value;renderList();renderTimeline();},onScale:value=>{viewsPanel?.invalidate();timelineScale=value;renderTimeline();$('coordTimelineScale')?.focus({preventScroll:true});},onFit:value=>{viewsPanel?.invalidate();timelineFit=value;renderTimeline();$('coordTimelineFit')?.focus({preventScroll:true});}};}
+function timelineOptions(){const [start,finish]=dates(),s=scheduleFor();return {route:currentRoute,start,finish,items:filtered,selected:selection,page,scale:timelineScale,fit:timelineFit,study:studyActive(),existingService:existingService(currentRoute)&&!studyActive(),routeStartLabel:D.routeConstructionLabel(s,'start'),routeFinishLabel:D.routeConstructionLabel(s,'finish'),dateSources:studyActive()?[]:D.routeDateSources(s),loading:busy,unavailable:!A.sourceResults.some(s=>s.ok||s.cached),onSelect:selectCoordinationItem,onPage:value=>{page=value;renderList();renderTimeline();},onScale:value=>{viewsPanel?.invalidate();timelineScale=value;renderTimeline();$('coordTimelineScale')?.focus({preventScroll:true});},onFit:value=>{viewsPanel?.invalidate();timelineFit=value;renderTimeline();$('coordTimelineFit')?.focus({preventScroll:true});}};}
 function renderTimeline(){if(!currentRoute||!window.TracksideCoordinationTimeline)return;window.TracksideCoordinationTimeline.render(timelinePanel,timelineOptions());}
 function selectCoordinationItem(id){if(selection===id)return;if(!allowNavigation())return;viewsPanel?.invalidate();notesDirty=false;scheduleDirty=false;renderSchedule();selection=id;const index=filtered.findIndex(item=>item.row.id===id);if(index>=0)page=Math.floor(index/20);renderList();renderTimeline();renderDetail();}
 setResultsView('timeline');
@@ -160,14 +160,14 @@ function screen(){
  }
   const privateAccess=admin();$('coordReviewFilterLabel').hidden=$('coordPrivateExportLabel').hidden=!privateAccess;if(!privateAccess){reviews.clear();$('coordPrivateExport').checked=false;$('coordReviewFilter').value='';}
  const filter=$('coordFilter').value,today=D.atlantaDay();
- const matches=item=>Object.hasOwn(D.outlookLabels,filter)?D.matchesFilter(item.row,filter,today):
+ const matches=item=>Object.hasOwn(D.outlookLabels,filter)||Object.hasOwn(D.dateLabels,filter)?D.matchesFilter(item.row,filter,today):
   !filter||(filter==='unknown'?['unknown','reference-needed','invalid'].includes(item.state):item.state===filter);
  filtered=result.rows.filter(r=>matches(r)&&(!$('coordReviewFilter').value||($('coordReviewFilter').value==='needs-recheck'?needsRecheck(reviews.get(r.row.id),r.row):(reviews.get(r.row.id)?.status||'unreviewed')===$('coordReviewFilter').value)));
- const failed=A.sourceResults.filter(s=>!s.ok).length,successful=A.sourceResults.filter(s=>s.ok).length,capped=A.sourceResults.some(s=>s.truncated);
+ const failed=A.sourceResults.filter(s=>!s.ok).length,successful=A.sourceResults.filter(s=>s.ok||s.cached).length,capped=A.sourceResults.some(s=>s.truncated);
  const permitCount=result.rows.filter(r=>r.row.permit).length;
  let message=busy?'Loading sources…':!successful?'Infrastructure unavailable — no proximity conclusion can be drawn.':result.rows.length+(permitCount?' nearby findings including '+permitCount+' utility permit'+(permitCount===1?'':'s'):' nearby infrastructure projects')+' · '+filtered.length+' match the current filters.';
  if(A.sourceResults.some(s=>s.source?.id==='atl-utility'&&(!s.ok||s.truncated)))message+=' Atlanta utility permit coverage is incomplete.';
- if(failed)message+=' '+failed+' source(s) unavailable; coverage incomplete.';if(capped)message+=' Source retrieval capped; coverage incomplete.';
+ if(failed||capped)message+=' '+(window.TracksideInfrastructureCache?.warning(A.sourceResults)||'Infrastructure coverage incomplete.');
  message+=' '+result.unmapped+' unmapped records not proximity-screened. '+result.duplicates+' possible duplicates excluded.';
  if(studyActive())message+=' Using your temporary study window.';
  if((start&&!C.validateDate(start))||(finish&&!C.validateDate(finish))||(LCore.dateRange(start)&&LCore.dateRange(finish)&&LCore.dateRange(start).first>LCore.dateRange(finish).last))message+=' Comparison dates are invalid; overlap results are unavailable.';
@@ -176,7 +176,14 @@ function screen(){
  if(alignmentError)message+=' '+alignmentError;
  if(alignmentChanges.size)message+=' '+alignmentChanges.size+' saved coordination '+(alignmentChanges.size===1?'item needs':'items need')+' alignment review.';
  status(message);
- const stats=$('coordStats');stats.replaceChildren();for(const [n,label]of [[result.rows.length,permitCount?'nearby findings':'nearby projects'],[service?result.rows.filter(r=>r.state==='service-work').length:result.overlaps,service?'published work windows':'potential overlaps'],[result.unknown,'incomplete / uncertain']]){const el=N('div');el.append(N('strong','',successful?String(n):'—'),N('span','',label));stats.append(el);}
+ const reference=C.constructionWindow(start,finish);
+ const comparison=service?[result.rows.filter(r=>r.state==='service-work').length,'published work windows']:
+   reference.kind==='complete'?[result.overlaps,'potential overlaps']:
+   ['—',reference.kind==='invalid'?'Check comparison dates':'Choose dates to compare'];
+ const stats=$('coordStats');stats.replaceChildren();
+ for(const [n,label]of [[result.rows.length,permitCount?'nearby findings':'nearby projects'],comparison,[result.unknown,'incomplete / uncertain']]){
+  const el=N('div');el.append(N('strong','',successful?String(n):'—'),N('span','',label));stats.append(el);
+ }
  page=Math.min(page,Math.max(0,Math.ceil(filtered.length/20)-1));if(!filtered.some(r=>r.row.id===selection))selection=filtered[0]?.row.id||null;renderList();renderDetail();renderCoverage();renderTimeline();
  $('coordCsv').disabled=$('coordPrint').disabled=busy||!successful;
 }
@@ -201,7 +208,7 @@ function renderList(){
  }
 }
 function sourceRecord(row){return row.source?.url?A.recordUrl(row):'';}
-function renderCoverage(){const root=$('coordCoverage');root.replaceChildren();for(const r of A.sourceResults){root.append(link(r.source.name,r.source.viewer),P(r.ok?r.count+' records retrieved'+(r.truncated?' (capped)':''):'Unavailable: '+r.error));if(r.source.coverage)root.append(P(r.source.coverage));}if(A.loadedAt)root.append(P('Infrastructure retrieved '+A.loadedAt.toLocaleString()+'. Retrieval time does not verify individual project schedules.'));}
+function renderCoverage(){const root=$('coordCoverage');root.replaceChildren();for(const r of A.sourceResults){root.append(link(r.source.name,r.source.viewer),P(r.ok?r.count+' records retrieved'+(r.truncated?' (capped)':''):window.TracksideInfrastructureCache?.warning([r])||'Unavailable: '+r.error));if(r.source.coverage)root.append(P(r.source.coverage));}if(A.loadedAt)root.append(P('Infrastructure retrieved '+A.loadedAt.toLocaleString()+'. Retrieval time does not verify individual project schedules.'));}
 function field(form,label,id,value='',type='text',maxLength=240){const wrap=N('label','land-field',label),input=N(type==='textarea'?'textarea':'input');input.id=id;if(type!=='textarea')input.type=type;input.value=value??'';input.maxLength=maxLength;wrap.append(input);form.append(wrap);return input;}
 function screeningEvidence(item){
  const row=item.row,study=studyActive(),service=existingService(currentRoute)&&!study;

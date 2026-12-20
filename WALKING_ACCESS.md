@@ -1,10 +1,10 @@
-# Pedestrian access pilot — October 28, 2026
+# Walking access
 
 Open the tracker over HTTP/HTTPS, then choose **Walking access** above the map, **Explore station walking access** in a station profile, or **Explore mapped stop walking access** in an ART/BRT corridor profile.
 
 Choose 5, 10 or 15 minutes and either 1.2 or 0.8 meters/second. Use a connected mapped station entrance, explicitly choose a nearby pedestrian path, or select a path on the walking map. **Avoid mapped stairs** removes mapped steps; it does not certify wheelchair or step-free access. The original station-radius filters and overview totals retain their existing meaning.
 
-Green links are the network walkshed: dark green for 0–5 minutes, medium green for 5–10, and light green for 10–15. The legend shows only bands within the selected time limit. Hover over or tap a green path for the estimated walking-time and walking-distance range from the selected start. Gray links are the other mapped pedestrian paths. The dashed comparison circle shows the maximum straight-line travel distance. No convex hull fills across unmapped crossings or barriers. Path lengths use geodesic distances, with local metric segment projections for point matching. Dijkstra traversal uses shared OpenStreetMap node IDs; visually intersecting lines without a shared node do not connect. Partial final links are clipped to the remaining distance budget, and foot-specific one-way restrictions are respected.
+Blue paths show estimated walking time in five-minute bands. The legend shows only bands within the selected time limit. Hover over or tap a blue path for the estimated walking-time and walking-distance range from the selected start. Gray links are the other mapped pedestrian paths. The dashed comparison circle shows the maximum straight-line travel distance. No convex hull fills across unmapped crossings or barriers. Path lengths use geodesic distances, with local metric segment projections for point matching. OpenStreetMap paths connect at shared node IDs. Visually intersecting lines alone cannot establish a crossing. Partial final links are clipped to the remaining distance budget, and foot-specific one-way restrictions are respected.
 
 Individual paths split at the 5- and 10-minute thresholds using the shortest network-arrival cost. The calculation handles approaches from both ends and a manually selected start inside a path, so a path's middle can have a different band from its endpoints. Speed and time changes recalculate the bands. Coloring leaves project-access calculations unchanged. Reachable-path GeoJSON includes band colors, estimated minimum/maximum walking times and distances, selected speed, and original source way/segment IDs.
 
@@ -12,17 +12,17 @@ Private/prohibited, conditional-access, construction and proposed links are excl
 
 ## Saved coverage and provenance
 
-The release contains 106 lazy-loaded pedestrian snapshots covering all 114 built-in rail-station and ART/BRT planning-stop reference locations. Nearby reference points can share a snapshot. Each snapshot covers a station/stop envelope with a 1,400-meter minimum radius; complete intersecting source ways and their referenced nodes are retained. A coverage warning appears if a user-selected start and walking budget extend beyond this envelope. This is coverage of mapped paths, not a claim that every station has a mapped entrance or every real sidewalk and crossing is recorded.
+Snapshots load on demand. Each approved planning reference has a matching local area in `walk-data/catalog.json`. References can share a snapshot. A snapshot may contain no usable path near the selected stop.
 
-The original North Avenue, Chamblee and Oakland City snapshots came from bounded OpenStreetMap map API downloads. The other 103 were prepared from [Geofabrik's Georgia OpenStreetMap extract](https://download.geofabrik.de/north-america/us/georgia.html), downloaded October 28, 2026. A two-pass Pyosmium import retains pedestrian ways, original node/way IDs, source tags and mapped subway entrances. Shared IDs determine connections; paths are not joined merely because they cross visually. No source ways had missing referenced nodes in this import.
+The station snapshots retain their existing data. Planning corridors use the [Georgia OpenStreetMap extract from Geofabrik](https://download.geofabrik.de/north-america/us/georgia.html) and separate agency inventories where the extract had no eligible starting path within 100 m.
 
-Source URLs, retrieval times, source timestamps and source-file hashes remain in the snapshots/catalog. Snapshot SHA-256 checksums are recorded in `outputs/walk-data/catalog.json`. Retrieval is not a survey date or field verification. The complete set totals approximately 82.9 MB uncompressed, but only the selected area's snapshot is downloaded. The statewide PBF and Python build dependencies stay in `work/` and must not be published.
+The catalog records each file name, retrieval time and SHA-256 checksum. A retrieval date tells you when a file was obtained. It does not indicate field verification.
 
-Data attribution: **© OpenStreetMap contributors**, [ODbL 1.0](https://www.openstreetmap.org/copyright). The downloadable source snapshots and reachable-path GeoJSON are distributed under that license. No source claims ADA accessibility.
+OpenStreetMap data is © OpenStreetMap contributors under [ODbL 1.0](https://www.openstreetmap.org/copyright). GeoJSON and shapefile exports identify the network actually used. Inventory exports carry the agency sidewalk ID.
 
 Station/stop selection now loads saved files from the same website instead of making live Overpass requests. A six-entry network cache and shared concurrent requests avoid repeated downloads; switching locations has no artificial waiting period. **Reload walking data** rechecks the published catalog and snapshot files; it does not obtain newer OSM data or change genuine source dates. Missing snapshot files or insufficient mapping produce explicit unavailable/insufficient-coverage states, never a fabricated circle or a zero-access conclusion. Newly added station/stop locations outside saved coverage require a new prepared snapshot.
 
-The [DeKalb County Sidewalk Line Network](https://www.arcgis.com/home/item.html?id=2bb7001523734166962db77d5da37347), owned by DeKalbGISAdmin, supplies the optional official inventory overlay under CC BY 4.0. It was inspected through its published metadata and sample geometries. It provides public sidewalk lines and a planimetric classification, but does not establish the full crossing/entrance topology or survey vintage needed for routing. Therefore it is displayed separately and **never creates or joins graph links**. Queries are spatially bounded and paginated, capped at 5,000 records with an explicit incomplete-overlay warning. The Chamblee browser check loaded 3,246 features. No corresponding verified Atlanta/Fulton/Clayton sidewalk inventory is connected yet.
+The optional DeKalb overlay remains a reference layer. Independent networks for specific stops use [DeKalb public sidewalk lines](https://www.arcgis.com/home/item.html?id=2bb7001523734166962db77d5da37347) under CC BY 4.0, the [City of Atlanta 2021 inventory](https://www.arcgis.com/home/item.html?id=1a196d7e40274adaac0e3ba74fc0d6a8) and [Clayton County SidewalksTND](https://www.arcgis.com/home/item.html?id=e0f7328312e942c187bcfa4630376808). These snapshots preserve endpoint coordinates and simplify intermediate vertices within 0.12 m. Only exactly shared endpoints connect. Networks from different sources stay separate.
 
 ## Project interpretation
 
@@ -30,9 +30,17 @@ Project pins within 30 m of a reachable path, and within the remaining walking b
 
 ## ART/BRT stops
 
-The same engine supports mapped ART/BRT stop points. Where uploaded routes omit stop records, existing built-in tracker planning references can be used only for an exact route-name match and when the point is within 100 m of the current route geometry. They are prominently labeled **planning reference**, require current stop-plan/boarding verification, and never become automatically approved stops. The pilot does not assume service is operating or available at all hours. Routes without stop data show that limitation. One stop is analyzed at a time; full-route unions of multiple stop walksheds remain future work.
+The estimator uses published planning references for six corridors and GTFS stops for Rapid A. Select a route and a stop. The nearest eligible mapped path within 100 m starts the estimate automatically. The offset from the stop to the path is unverified. Missing connections remain visible. **Limited coverage** means the longest reachable mapped distance is less than one quarter of the selected time and speed budget. This threshold is a display warning only.
 
-## Validation
+## Refreshing planning stops
+
+Use a staging directory outside the website. Prepare `georgia.osm.pbf` and `source.json` with its source URL, retrieval time and SHA-256 in `url`, `retrieved_at` and `sha256`. With Python 3.11+ and osmium installed, run `python scripts/build-walk-corridors.py STAGING`.
+
+For the three inventories, supply `dekalb-full.json`, `atlanta-full.json` and `clayton-full.json` in the same directory. Each file contains `source` (the ArcGIS layer URL), `retrieved_at` and `features` (WGS84 GeoJSON lines with original OBJECTID). Use DeKalb PlanimetricType Public Sidewalk, Atlanta SidewalkTypeCode 1 or 2 with positive SidewalkMaterialCode and ObservedConditionCode, and Clayton SidewalksTND. Include the classification fields used by the build script and cover a radius of at least 1,350 m around affected stops.
+
+Run `node scripts/build-walk-inventories.cjs STAGING`, then `node scripts/install-walk-corridors.cjs STAGING` to validate. Append `--write` to the installer to update the local files. Test with `node --test tests/test-shared-schedules-walking.cjs`. Review any changed gaps against the agency map before updating the regression expectations.
+
+## Original pilot checks (October 2026)
 
 `node work/test-walk.cjs` runs 33 geometry, access, import, source-failure, concurrency, provenance, saved-file reload, time-band and export checks. `node work/check-walk-bands.cjs` checks 12 combinations of time/speed across three real station networks, including 25,844 colored features, for valid band bounds and preserved reachable coverage. Browser checks verified the 5/10/15-minute legend, slower-speed redraw, path details, exported band properties, and no horizontal overflow at a 390-pixel phone width. `node work/validate-walk-region.cjs` validates every candidate snapshot's checksum, builds all 106 real networks and confirms saved coverage for all 114 built-in reference locations before installing the candidate catalog. This import had zero uncovered locations and zero empty pedestrian graphs. It does not verify entrances, field conditions or full walking connectivity.
 
@@ -46,4 +54,4 @@ The saved-coverage fix was also checked in the browser at Midtown, Airport, Dunw
 
 Start `node work/serve-walk.cjs`, then open `http://127.0.0.1:4191/`. Network requests and relative JSON files require HTTP/HTTPS; direct `file://` use is not supported by this pilot.
 
-Publish these together: updated `outputs/index.html`, `outputs/trackside-walk-core.js`, `outputs/trackside-walk-data.js`, `outputs/trackside-walk.js`, `outputs/trackside-walk.css`, and the entire `outputs/walk-data/` directory (catalog plus 106 JSON snapshots). Runtime files go at the repository root; `walk-data/` remains a subdirectory. No additional service keys, browser package dependencies or Supabase migrations are required. This task prepares the local feature; it does not publish the new walkshed version to GitHub or modify database records.
+Release the current runtime files, including the complete `walk-data/` directory, with the updated catalog. This change requires no Supabase migration.

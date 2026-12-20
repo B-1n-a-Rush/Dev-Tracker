@@ -287,6 +287,9 @@
   }
 
   window.TracksideInfrastructureReview = {
+    showScheduleChecks(ids){
+      if(supabaseAdmin&&!pendingInviteActivation&&!section.hidden)queue?.showScheduleChecks(ids);
+    },
     closeMap,
     exitMap,
     get profileOpen() { return Boolean(reviewMap?.panel?.isConnected); },

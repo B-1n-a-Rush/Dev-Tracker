@@ -49,3 +49,59 @@
 
 .digest-matching-watches{display:flex;flex-wrap:wrap;gap:5px;list-style:none;padding:0;margin:7px 0}
 .digest-matching-watches li{background:var(--brand-blue-soft);border:1px solid var(--brand-blue-line);border-radius:6px;color:var(--brand-blue);font-size:12px;font-weight:600;padding:4px 7px;max-width:100%}
+.digest-dialog .digest-head{padding:14px 24px 12px}
+.digest-head h2,.digest-week h3,.digest-grid>aside>h3,.digest-feed-body h4{font-family:Fraunces,Georgia,serif}
+.digest-head p{margin:3px 0;font-size:14px}
+.digest-head>div>a,.digest-head>div>button{display:inline-block;margin-right:16px;font-size:12px}
+.digest-dialog .digest-scroll{padding-block:12px}
+.digest-message{margin:0 0 10px;font-size:13px;padding:7px 10px}
+.digest-message:empty{display:none}
+.digest-watch-head{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.digest-watch-head .land-button{font:600 12px "DM Sans",sans-serif;padding:6px}
+@media(min-width:980px){
+ #followingPanel_updates{position:relative}
+ #followingPanel_updates .digest-update-actions{position:absolute;right:0;top:0;margin:0}
+ #followingPanel_updates .digest-results>h3:first-child,.digest-results .digest-week{padding-right:165px;min-height:40px;overflow-wrap:anywhere}
+ #followingPanel_updates .digest-empty:first-child{padding-top:52px}
+}
+.digest-update-actions{margin:4px 0 8px}
+.digest-grid>aside{border-right:1px solid var(--line);padding-right:15px;min-width:0}
+.digest-grid>aside>h3{margin:6px 0 14px;font-size:20px}
+.digest-watches{gap:4px}
+.digest-watches .digest-watch{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:9px 11px;border-color:transparent;border-radius:7px;font:14px/1.35 "DM Sans",Arial,sans-serif}
+.digest-watch:hover,.digest-quick-filters .land-button:hover{background:#eaf2fc}
+.digest-watch-count{flex:none;min-width:22px;text-align:center;color:#174a83}
+.digest-results{min-width:0}
+.digest-week{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 16px;color:#526881}
+.digest-results .digest-week h3{margin:0;color:#122e54;font-size:26px}
+.digest-week-summary{margin:8px 0 14px;font-size:14px;line-height:1.5}
+.digest-week-summary:empty{display:none}
+.digest-quick-filters{display:flex;gap:6px;flex-wrap:wrap;padding-bottom:12px}
+.digest-quick-filters :is(.land-button,select){border:1px solid #c7d8ed;border-radius:7px;background:#f4f8ff;padding:7px 10px;min-height:36px;color:#163d66;font:600 13px/1.3 "DM Sans",Arial,sans-serif}
+.digest-quick-filters select{width:115px;max-width:100%;cursor:pointer}
+.digest-quick-filters .land-button[aria-pressed=true],.digest-quick-filters select:has(option:checked:not([value=""])){color:white;background:#174a83;border-color:#174a83}
+.digest-quick-filters p{flex-basis:100%;margin:4px 0}
+.digest-feed-row{display:flex;gap:14px;align-items:flex-start;padding:14px 0;border-top:1px solid #d7e0ed;overflow-wrap:anywhere}
+.digest-feed-body{min-width:0;flex:1}
+.digest-feed-body h4{font-size:19px;margin:4px 0;line-height:1.3}
+.digest-feed-type{font-size:13px;color:#45607b;font-weight:600;line-height:1.4}
+.digest-feed-type:before{content:'';display:inline-block;border-radius:100%;border:4px solid #176dcc;margin-right:7px}
+.digest-change-line{font-size:14px;line-height:1.4;margin:4px 0;white-space:pre-line}
+.digest-reviewed{margin-top:18px;max-width:152px}
+.digest-more>summary{cursor:pointer;width:fit-content;font-size:12px;font-weight:600;color:#174a83;padding-top:4px}
+.digest-dialog :is(button,select,summary):focus-visible{outline:2px solid #174a83;outline-offset:2px}
+@media(max-width:740px){
+ .digest-dialog .digest-head{padding:10px 14px}
+ .digest-head h2{margin-top:0}
+ .digest-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+ .digest-grid>aside{padding-right:0;border-right:none}
+ .digest-grid>aside>h3{margin:0 0 5px;font-size:16px}
+ .digest-watches{flex-direction:row;overflow-x:auto;padding:4px}
+ .digest-watches .digest-watch{width:auto;flex:none;max-width:78vw;padding:6px 8px;border-color:#c7d8ed;font-size:13px}
+ .digest-quick-filters :is(.land-button,select){font-size:12px;padding:6px 8px}
+ .digest-feed-row{flex-direction:column;gap:6px}
+ .digest-feed-row .digest-reviewed{margin:0;max-width:100%}
+ .digest-feed-body{width:100%}
+ .digest-results .digest-week h3{font-size:21px}
+ .digest-week span{font-size:13px}
+}

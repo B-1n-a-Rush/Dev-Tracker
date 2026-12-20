@@ -130,7 +130,18 @@
     const sourceOf=row=>getRecord(row)?.project.agency||row.source_name;
     const priority=row=>dates.reviewPriority(row,getRecord(row));
     const live=()=>filter.value==='schedule';
+    let mapChecks=null;
     let issue='';
+    function showScheduleChecks(ids){
+      if(!loadContext||!active)return;
+      mapChecks=new Set(ids);
+      filter.value='schedule';
+      search.value=agency.value=exposure.value=issue=notice='';
+      limit=pageSize;
+      currentId=null;
+      render();
+      filter.focus();
+    }
     if(loadContext){
       filter.add(new Option('Current schedule checks','schedule'));
       agency.setAttribute('aria-label','Filter by responsible agency or source');
@@ -165,6 +176,11 @@
       const {stats,warnings}=inspection;
       const choices={'':'Schedule checks',overdue:'Overdue','completion-conflict':'Completion conflicts','schedule-conflict':'Schedule conflicts'};
       const issues=checkRows().filter(matchesControls);
+      if(mapChecks){
+        checkFilters.append(button('Clear map selection ('+mapChecks.size+')',()=>{
+          mapChecks=null;currentId=null;limit=pageSize;render();
+        }));
+      }
       for(const [key,label] of Object.entries(choices)){
         const option=button(label+' · '+issues.filter(r=>!key||r.issue===key).length,()=>{
           issue=key;
@@ -182,7 +198,7 @@
     host.append(header,message,controls,list);
     for (const [control,event] of [[search,'input'],[filter,'change'],[agency,'change'],[exposure,'change']]) {
       control.addEventListener(event, () => {
-        if(control===filter)issue='';
+        if(control===filter){issue='';mapChecks=null;}
         limit = pageSize;
         currentId = null;
         notice = '';
@@ -194,6 +210,7 @@
     const awaitingAgency = row => row.decision === 'agency_confirmation';
     const reviewed = row => !pending(row) && !awaitingAgency(row);
     function matchesControls(row){
+      if(mapChecks&&row.liveCheck&&!mapChecks.has(row.infrastructure_id))return false;
       const q=search.value.trim().toLowerCase();
       const info=getRecord(row),near=info?.near;
       if(agency.value&&sourceOf(row)!==agency.value)return false;
@@ -717,7 +734,7 @@
       }
     }
     void refresh();
-    return {refresh,mapCard:finding,destroy(){active=false;controller?.abort();host.replaceChildren();}};
+    return {refresh,showScheduleChecks,mapCard:finding,destroy(){active=false;controller?.abort();host.replaceChildren();}};
   }
   window.TracksideInfrastructureQueue = {mount};
 })();

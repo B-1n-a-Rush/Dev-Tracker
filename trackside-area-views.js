@@ -158,6 +158,46 @@ function printRows(totals){
  table.append(head,body);
  return table;
 }
+function busDevelopments(totals,bus){
+ const proximity=window.TracksideBusProximity,summary=element('div',undefined,'bus-brief-stats');
+ const building=totals.stages.Construction;
+ for(const [value,label] of [[totals.rows.length,totals.rows.length===1?'development':'developments'],
+  [totals.known?totals.units:null,'known homes'],[building.known?building.units:null,'known homes under construction']]){
+  const item=element('span');
+  item.append(element('strong',value===null?'—':number(value)),document.createTextNode(' '+label));
+  summary.append(item);
+ }
+ const table=element('table',undefined,'area-brief-table bus-brief-table');
+ table.setAttribute('aria-label','Developments near route stops');
+ const head=table.createTHead().insertRow(),body=table.createTBody();
+ for(const text of ['Development','Status','Homes','Nearest served stop']){
+  const cell=element('th',text);cell.scope='col';head.append(cell);
+ }
+ for(const {project,status,units,kind,relevant,stop,distanceMeters} of proximity.routeDevelopments(totals.rows,bus.stops)){
+  const tr=body.insertRow(),name=element('th',project.name),stage=element('td'),location=element('td');
+  name.scope='row';
+  const dot=element('i',undefined,'bus-development-dot');
+  dot.style.backgroundColor=project.color;dot.setAttribute('aria-hidden','true');
+  stage.append(dot,document.createTextNode(status));
+  const homes=kind==='master-plan'?'District total':C.inactive(status)?'Excluded':units!==null?number(units):relevant?'Unknown':'—';
+  if(stop){
+   const label=proximity.stopLabel(stop);
+   const launch=button(label,()=>{
+    briefDialog.close();
+    window.TracksideStopOverview.open(stop,bus.routeId);
+   });
+   launch.className='bus-stop-link';
+   location.append(launch,element('small',proximity.feetLabel(distanceMeters)+' · Stop '+stop.id));
+  }else location.textContent='No mapped stop within ¼ mile';
+  tr.append(name,stage,element('td',homes),location);
+ }
+ const breakdown=element('details',undefined,'bus-stage-breakdown');
+ breakdown.append(element('summary','Development pipeline by stage'),printRows(totals));
+ return [summary,section('Developments near route stops',[
+  totals.rows.length?table:element('p','No developments match the current filters.'),
+  element('p','Straight-line distances to the nearest served stop within ¼ mile. '+coverage(totals),'area-brief-context'),breakdown
+ ])];
+}
 function section(title,children){
  const node=element('section');
  node.append(element('h3',title),...children);
@@ -165,6 +205,7 @@ function section(title,children){
 }
 function showBrief(model,buildMap){
  const {brief,totals,nearby,scope}=model;
+ briefDialog.classList.toggle('bus-route-brief',!!brief.localBus?.stops);
  const print=button('Print / save PDF',()=>window.print());
  print.disabled=true;
  const title=brief.name+' · '+brief.kind+' brief';
@@ -180,7 +221,8 @@ function showBrief(model,buildMap){
   page.append(map.element);
   void map.ready.then(()=>{print.disabled=false;},()=>{print.disabled=false;});
  }else print.disabled=false;
- page.append(section('Development pipeline',[element('p',coverage(totals)),printRows(totals)]));
+ if(brief.localBus?.stops)page.append(...busDevelopments(totals,brief.localBus));
+ else page.append(section('Development pipeline',[element('p',coverage(totals)),printRows(totals)]));
  if(!brief.compact&&totals.masterPlans.length){
   const plans=totals.masterPlans.slice(0,3).map(row=>{
    const text=element('p',row.project.name+' · '+(C.projectScale(row.project)||'Buildout figures unavailable'));
@@ -204,17 +246,38 @@ function showBrief(model,buildMap){
    entries.append(item);
   }
   page.append(section(brief.routeSectionTitle,[brief.routes.length?entries:element('p',brief.emptyRoutes)]));
- }else if(brief.routes.length)page.append(section('Relevant transit',brief.routes.map(route=>{
+ }else if(brief.routes.length){
+  const list=brief.routes.map(route=>{
   const text=element('p',route.name+' · '+route.detail);
   if(route.source)text.append(document.createTextNode(' · '),link('Source',route.source));
   return text;
- })));
+  });
+  if(brief.localBus){
+   const transit=element('details',undefined,'bus-brief-transit');
+   const names=brief.routes.slice(1).map(route=>route.name);
+   const summary=element('summary');
+   summary.append(element('strong',names.length?'Nearby transit':'Route information'),document.createTextNode(names.length?'   '+names.join(' · '):''));
+   transit.append(summary,...list);
+   page.append(transit);
+  }else page.append(section('Relevant transit',list));
+ }
  for(const entry of brief.context||[])page.append(section(entry.title,entry.lines.map(line=>element('p',line))));
- page.append(element('p',brief.note||'Map distances use project points and mapped transit geometry. The development pipeline covers tracked individual projects and phases with reported figures.','area-brief-context'));
+ if(!brief.localBus)page.append(element('p',brief.note||'Map distances use project points and mapped transit geometry. The development pipeline covers tracked individual projects and phases with reported figures.','area-brief-context'));
  briefDialog.append(page);
  briefDialog.showModal();
 }
-window.addEventListener('beforeprint',()=>{if(briefDialog.open)document.body.classList.add('area-brief-printing');});
-window.addEventListener('afterprint',()=>document.body.classList.remove('area-brief-printing'));
+window.addEventListener('beforeprint',()=>{
+ if(!briefDialog.open)return;
+ document.body.classList.add('area-brief-printing');
+ for(const details of briefDialog.querySelectorAll('.bus-brief-transit:not([open]),.bus-stage-breakdown:not([open])')){
+  details.dataset.printOpened='true';details.open=true;
+ }
+});
+window.addEventListener('afterprint',()=>{
+ document.body.classList.remove('area-brief-printing');
+ for(const details of briefDialog.querySelectorAll('[data-print-opened]')){
+  details.open=false;delete details.dataset.printOpened;
+ }
+});
 window.TracksideAreaViews={render,renderStatus,renderCoverage,showBrief};
 })();

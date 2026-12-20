@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
-  "license": "ODbL 1.0",
-  "attribution": "© OpenStreetMap contributors",
+  "license": "See individual source terms. OpenStreetMap snapshots use ODbL 1.0.",
+  "attribution": "© OpenStreetMap contributors, DeKalb County GIS, City of Atlanta and Clayton County",
   "source_url": "https://www.openstreetmap.org/copyright",
   "snapshots": [
     {
@@ -1802,6 +1802,445 @@
       "nearby_proxy_m": 7
     },
     {
+      "id": "county-buford-05",
+      "file": "walk-data/county-buford-05.json",
+      "center": [
+        -84.3081325,
+        33.8614325
+      ],
+      "radius_m": 2054,
+      "retrieved_at": "2026-12-19T23:54:39.447Z",
+      "provider": "dekalb",
+      "source_url": "https://www.arcgis.com/home/item.html?id=2bb7001523734166962db77d5da37347",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "DeKalb County GIS · Sidewalk Line Network · public sidewalks, simplified for routing",
+      "source_layer": "https://services2.arcgis.com/IxVN2oUE9EYLSnPE/ArcGIS/rest/services/Sidewalk_Line/FeatureServer/83",
+      "name": "DeKalb public sidewalk lines · Buford ART sidewalk area 5",
+      "origins": [
+        {
+          "point": [
+            -84.30637,
+            33.86303
+          ],
+          "nearby_proxy_m": 45.8708504955725
+        }
+      ],
+      "sha256": "1a39b1647df7910450b4a823a3f182df46743eca334473fd0fa3c62ebfe35deb",
+      "source_way_count": 2296,
+      "data_status": "available"
+    },
+    {
+      "id": "county-candler-05",
+      "file": "walk-data/county-candler-05.json",
+      "center": [
+        -84.28316666666666,
+        33.73161666666667
+      ],
+      "radius_m": 1805,
+      "retrieved_at": "2026-12-19T23:54:39.447Z",
+      "provider": "dekalb",
+      "source_url": "https://www.arcgis.com/home/item.html?id=2bb7001523734166962db77d5da37347",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "DeKalb County GIS · Sidewalk Line Network · public sidewalks, simplified for routing",
+      "source_layer": "https://services2.arcgis.com/IxVN2oUE9EYLSnPE/ArcGIS/rest/services/Sidewalk_Line/FeatureServer/83",
+      "name": "DeKalb public sidewalk lines · Candler Road ART sidewalk area 5",
+      "origins": [
+        {
+          "point": [
+            -84.2859,
+            33.73516
+          ],
+          "nearby_proxy_m": 9.380406805412973
+        },
+        {
+          "point": [
+            -84.28334,
+            33.73191
+          ],
+          "nearby_proxy_m": 14.228236216202356
+        }
+      ],
+      "sha256": "aa899cb185d235925e02352095b10b6bb5e4f4f599d39d5eb141742311a35813",
+      "source_way_count": 1435,
+      "data_status": "available"
+    },
+    {
+      "id": "county-candler-06",
+      "file": "walk-data/county-candler-06.json",
+      "center": [
+        -84.27543666666666,
+        33.7189
+      ],
+      "radius_m": 1767,
+      "retrieved_at": "2026-12-19T23:54:39.447Z",
+      "provider": "dekalb",
+      "source_url": "https://www.arcgis.com/home/item.html?id=2bb7001523734166962db77d5da37347",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "DeKalb County GIS · Sidewalk Line Network · public sidewalks, simplified for routing",
+      "source_layer": "https://services2.arcgis.com/IxVN2oUE9EYLSnPE/ArcGIS/rest/services/Sidewalk_Line/FeatureServer/83",
+      "name": "DeKalb public sidewalk lines · Candler Road ART sidewalk area 6",
+      "origins": [
+        {
+          "point": [
+            -84.27761,
+            33.72269
+          ],
+          "nearby_proxy_m": 2.177979983132336
+        },
+        {
+          "point": [
+            -84.27523,
+            33.71826
+          ],
+          "nearby_proxy_m": 4.361108798205042
+        },
+        {
+          "point": [
+            -84.27347,
+            33.71575
+          ],
+          "nearby_proxy_m": 3.5644956353768658
+        }
+      ],
+      "sha256": "7e0e3cef76ccf11cd9f6e34220ff4cc5d6438a7cb691c2bbbfe87ca66d81062c",
+      "source_way_count": 4103,
+      "data_status": "available"
+    },
+    {
+      "id": "county-candler-07",
+      "file": "walk-data/county-candler-07.json",
+      "center": [
+        -84.270852,
+        33.703628
+      ],
+      "radius_m": 2022,
+      "retrieved_at": "2026-12-19T23:54:39.447Z",
+      "provider": "dekalb",
+      "source_url": "https://www.arcgis.com/home/item.html?id=2bb7001523734166962db77d5da37347",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "DeKalb County GIS · Sidewalk Line Network · public sidewalks, simplified for routing",
+      "source_layer": "https://services2.arcgis.com/IxVN2oUE9EYLSnPE/ArcGIS/rest/services/Sidewalk_Line/FeatureServer/83",
+      "name": "DeKalb public sidewalk lines · Candler Road ART sidewalk area 7",
+      "origins": [
+        {
+          "point": [
+            -84.27181,
+            33.71007
+          ],
+          "nearby_proxy_m": 11.531815139714615
+        },
+        {
+          "point": [
+            -84.27024,
+            33.701
+          ],
+          "nearby_proxy_m": 3.574216494572608
+        },
+        {
+          "point": [
+            -84.27123,
+            33.69747
+          ],
+          "nearby_proxy_m": 3.8758507594144462
+        }
+      ],
+      "sha256": "76b1056239d9184fbec698cac774a87c63bc2a45de3e62ff27d3a91d746c9c5a",
+      "source_way_count": 6592,
+      "data_status": "available"
+    },
+    {
+      "id": "county-candler-08",
+      "file": "walk-data/county-candler-08.json",
+      "center": [
+        -84.27217999999999,
+        33.691975
+      ],
+      "radius_m": 1593,
+      "retrieved_at": "2026-12-19T23:54:39.447Z",
+      "provider": "dekalb",
+      "source_url": "https://www.arcgis.com/home/item.html?id=2bb7001523734166962db77d5da37347",
+      "license": "CC BY 4.0",
+      "license_url": "https://creativecommons.org/licenses/by/4.0/",
+      "attribution": "DeKalb County GIS · Sidewalk Line Network · public sidewalks, simplified for routing",
+      "source_layer": "https://services2.arcgis.com/IxVN2oUE9EYLSnPE/ArcGIS/rest/services/Sidewalk_Line/FeatureServer/83",
+      "name": "DeKalb public sidewalk lines · Candler Road ART sidewalk area 8",
+      "origins": [
+        {
+          "point": [
+            -84.27186,
+            33.69459
+          ],
+          "nearby_proxy_m": 5.466446309408429
+        }
+      ],
+      "sha256": "02e929e4c6fd043cb35516a34c31ef30ec2414d2489a02b6ff0c125702fb160d",
+      "source_way_count": 2973,
+      "data_status": "available"
+    },
+    {
+      "id": "atlanta-campbellton-02",
+      "file": "walk-data/atlanta-campbellton-02.json",
+      "center": [
+        -84.45219,
+        33.708664999999996
+      ],
+      "radius_m": 1847,
+      "retrieved_at": "2026-12-20T00:00:00.728Z",
+      "provider": "atlanta",
+      "source_url": "https://www.arcgis.com/home/item.html?id=1a196d7e40274adaac0e3ba74fc0d6a8",
+      "license": "See City of Atlanta source terms",
+      "attribution": "City of Atlanta · Sidewalks Inventory 2021 · surveyed sidewalk lines simplified for routing",
+      "source_layer": "https://services2.arcgis.com/zLeajbicrDRLQcny/arcgis/rest/services/Sidewalks_Inventory/FeatureServer/2",
+      "name": "Atlanta sidewalk lines · MARTA Rapid Campbellton sidewalk area 2",
+      "origins": [
+        {
+          "point": [
+            -84.44693,
+            33.7109
+          ],
+          "nearby_proxy_m": 7.128987621638561
+        }
+      ],
+      "sha256": "b5dbdd843082e59d04b48e5a7642c09239f5f000e31b7a947b39ca7b12ddf27e",
+      "source_way_count": 117,
+      "data_status": "available"
+    },
+    {
+      "id": "atlanta-campbellton-03",
+      "file": "walk-data/atlanta-campbellton-03.json",
+      "center": [
+        -84.47195500000001,
+        33.702915000000004
+      ],
+      "radius_m": 1996,
+      "retrieved_at": "2026-12-20T00:00:00.728Z",
+      "provider": "atlanta",
+      "source_url": "https://www.arcgis.com/home/item.html?id=1a196d7e40274adaac0e3ba74fc0d6a8",
+      "license": "See City of Atlanta source terms",
+      "attribution": "City of Atlanta · Sidewalks Inventory 2021 · surveyed sidewalk lines simplified for routing",
+      "source_layer": "https://services2.arcgis.com/zLeajbicrDRLQcny/arcgis/rest/services/Sidewalks_Inventory/FeatureServer/2",
+      "name": "Atlanta sidewalk lines · MARTA Rapid Campbellton sidewalk area 3",
+      "origins": [
+        {
+          "point": [
+            -84.46462,
+            33.70427
+          ],
+          "nearby_proxy_m": 7.038116078177292
+        },
+        {
+          "point": [
+            -84.47929,
+            33.70156
+          ],
+          "nearby_proxy_m": 4.326597366407764
+        }
+      ],
+      "sha256": "f133124452684f6df9cc2a6728da86c35d19ece040988e484d645dbe2768dc2f",
+      "source_way_count": 145,
+      "data_status": "available"
+    },
+    {
+      "id": "atlanta-campbellton-04",
+      "file": "walk-data/atlanta-campbellton-04.json",
+      "center": [
+        -84.490305,
+        33.69036
+      ],
+      "radius_m": 1663,
+      "retrieved_at": "2026-12-20T00:00:00.728Z",
+      "provider": "atlanta",
+      "source_url": "https://www.arcgis.com/home/item.html?id=1a196d7e40274adaac0e3ba74fc0d6a8",
+      "license": "See City of Atlanta source terms",
+      "attribution": "City of Atlanta · Sidewalks Inventory 2021 · surveyed sidewalk lines simplified for routing",
+      "source_layer": "https://services2.arcgis.com/zLeajbicrDRLQcny/arcgis/rest/services/Sidewalks_Inventory/FeatureServer/2",
+      "name": "Atlanta sidewalk lines · MARTA Rapid Campbellton sidewalk area 4",
+      "origins": [
+        {
+          "point": [
+            -84.4887,
+            33.69333
+          ],
+          "nearby_proxy_m": 47.296366576057835
+        }
+      ],
+      "sha256": "75fdd57757a193c791b2b3d92c0fadf9631aecf6bcab3434c8284f63bae06566",
+      "source_way_count": 154,
+      "data_status": "available"
+    },
+    {
+      "id": "clayton-southlake-02",
+      "file": "walk-data/clayton-southlake-02.json",
+      "center": [
+        -84.44336,
+        33.615155
+      ],
+      "radius_m": 1955,
+      "retrieved_at": "2026-12-20T00:07:12.983Z",
+      "provider": "clayton",
+      "source_url": "https://www.arcgis.com/home/item.html?id=e0f7328312e942c187bcfa4630376808",
+      "license": "See Clayton County source terms",
+      "attribution": "Clayton County Transportation and Development · SidewalksTND · 2022 sidewalk inventory simplified for routing",
+      "source_layer": "https://services5.arcgis.com/m528W8U8YDYeMPrQ/arcgis/rest/services/SidewalksTND/FeatureServer/0",
+      "name": "Clayton County sidewalk lines · MARTA Rapid B-Line (Southlake) sidewalk area 2",
+      "origins": [
+        {
+          "point": [
+            -84.44966,
+            33.61783
+          ],
+          "nearby_proxy_m": 23.849609361653215
+        }
+      ],
+      "sha256": "0db60aecb590e91e65b4df02ac98157dba774e93befaf75875e81040afe0d3b8",
+      "source_way_count": 89,
+      "data_status": "available"
+    },
+    {
+      "id": "clayton-southlake-03",
+      "file": "walk-data/clayton-southlake-03.json",
+      "center": [
+        -84.432795,
+        33.604845
+      ],
+      "radius_m": 1771,
+      "retrieved_at": "2026-12-20T00:07:12.983Z",
+      "provider": "clayton",
+      "source_url": "https://www.arcgis.com/home/item.html?id=e0f7328312e942c187bcfa4630376808",
+      "license": "See Clayton County source terms",
+      "attribution": "Clayton County Transportation and Development · SidewalksTND · 2022 sidewalk inventory simplified for routing",
+      "source_layer": "https://services5.arcgis.com/m528W8U8YDYeMPrQ/arcgis/rest/services/SidewalksTND/FeatureServer/0",
+      "name": "Clayton County sidewalk lines · MARTA Rapid B-Line (Southlake) sidewalk area 3",
+      "origins": [
+        {
+          "point": [
+            -84.42963,
+            33.60153
+          ],
+          "nearby_proxy_m": 14.202342697942282
+        }
+      ],
+      "sha256": "0095ca168acc3166fc53070dbe98666aa235ceb2129b0c133cb067b8278198c2",
+      "source_way_count": 161,
+      "data_status": "available"
+    },
+    {
+      "id": "clayton-southlake-04",
+      "file": "walk-data/clayton-southlake-04.json",
+      "center": [
+        -84.42081999999999,
+        33.59613
+      ],
+      "radius_m": 1619,
+      "retrieved_at": "2026-12-20T00:07:12.983Z",
+      "provider": "clayton",
+      "source_url": "https://www.arcgis.com/home/item.html?id=e0f7328312e942c187bcfa4630376808",
+      "license": "See Clayton County source terms",
+      "attribution": "Clayton County Transportation and Development · SidewalksTND · 2022 sidewalk inventory simplified for routing",
+      "source_layer": "https://services5.arcgis.com/m528W8U8YDYeMPrQ/arcgis/rest/services/SidewalksTND/FeatureServer/0",
+      "name": "Clayton County sidewalk lines · MARTA Rapid B-Line (Southlake) sidewalk area 4",
+      "origins": [
+        {
+          "point": [
+            -84.42425,
+            33.59634
+          ],
+          "nearby_proxy_m": 5.476066237120487
+        }
+      ],
+      "sha256": "0b0db45db4fcb1e35db546e97a5aa1e2fc4540639d377a6ce5023e060b9c5e91",
+      "source_way_count": 127,
+      "data_status": "available"
+    },
+    {
+      "id": "clayton-southlake-05",
+      "file": "walk-data/clayton-southlake-05.json",
+      "center": [
+        -84.40974,
+        33.58759
+      ],
+      "radius_m": 2014,
+      "retrieved_at": "2026-12-20T00:07:12.983Z",
+      "provider": "clayton",
+      "source_url": "https://www.arcgis.com/home/item.html?id=e0f7328312e942c187bcfa4630376808",
+      "license": "See Clayton County source terms",
+      "attribution": "Clayton County Transportation and Development · SidewalksTND · 2022 sidewalk inventory simplified for routing",
+      "source_layer": "https://services5.arcgis.com/m528W8U8YDYeMPrQ/arcgis/rest/services/SidewalksTND/FeatureServer/0",
+      "name": "Clayton County sidewalk lines · MARTA Rapid B-Line (Southlake) sidewalk area 5",
+      "origins": [
+        {
+          "point": [
+            -84.4116,
+            33.58136
+          ],
+          "nearby_proxy_m": 17.444196747502023
+        }
+      ],
+      "sha256": "1e882c1d6dbdb7b9ed9f3a682554fc492361366ca4ba054b0a9d8ffb4858872f",
+      "source_way_count": 290,
+      "data_status": "available"
+    },
+    {
+      "id": "clayton-southlake-06",
+      "file": "walk-data/clayton-southlake-06.json",
+      "center": [
+        -84.40978750000001,
+        33.566995
+      ],
+      "radius_m": 1978,
+      "retrieved_at": "2026-12-20T00:07:12.983Z",
+      "provider": "clayton",
+      "source_url": "https://www.arcgis.com/home/item.html?id=e0f7328312e942c187bcfa4630376808",
+      "license": "See Clayton County source terms",
+      "attribution": "Clayton County Transportation and Development · SidewalksTND · 2022 sidewalk inventory simplified for routing",
+      "source_layer": "https://services5.arcgis.com/m528W8U8YDYeMPrQ/arcgis/rest/services/SidewalksTND/FeatureServer/0",
+      "name": "Clayton County sidewalk lines · MARTA Rapid B-Line (Southlake) sidewalk area 6",
+      "origins": [
+        {
+          "point": [
+            -84.40919,
+            33.56126
+          ],
+          "nearby_proxy_m": 25.779102793367606
+        }
+      ],
+      "sha256": "69144ca3e79ce2b5f58c0d964627cbbb5fc54b1ef360ce55717f6e39cb2bdf3f",
+      "source_way_count": 333,
+      "data_status": "available"
+    },
+    {
+      "id": "clayton-southlake-08",
+      "file": "walk-data/clayton-southlake-08.json",
+      "center": [
+        -84.36085,
+        33.572630000000004
+      ],
+      "radius_m": 2020,
+      "retrieved_at": "2026-12-20T00:07:12.983Z",
+      "provider": "clayton",
+      "source_url": "https://www.arcgis.com/home/item.html?id=e0f7328312e942c187bcfa4630376808",
+      "license": "See Clayton County source terms",
+      "attribution": "Clayton County Transportation and Development · SidewalksTND · 2022 sidewalk inventory simplified for routing",
+      "source_layer": "https://services5.arcgis.com/m528W8U8YDYeMPrQ/arcgis/rest/services/SidewalksTND/FeatureServer/0",
+      "name": "Clayton County sidewalk lines · MARTA Rapid B-Line (Southlake) sidewalk area 8",
+      "origins": [
+        {
+          "point": [
+            -84.36856,
+            33.57342
+          ],
+          "nearby_proxy_m": 42.675841389764045
+        }
+      ],
+      "sha256": "f47ef8b2b2b23c849d0b1e393988ce8a59d32191f12bcffe3007a1cfb6fda871",
+      "source_way_count": 133,
+      "data_status": "available"
+    },
+    {
       "id": "walk-buford-01",
       "name": "Buford ART sidewalk area 1",
       "center": [
@@ -1840,11 +2279,12 @@
           "nearby_proxy_m": 27.204944192835853
         }
       ],
-      "sha256": "abdbf45b5c506e27fe9132bb23c7ab036b45940c1b97744279319d27fa700c25",
+      "sha256": "0dddc4df9e169a6fce188004d11fc0ee299776475ba214f6e01431e1f1f55ea0",
       "data_status": "available",
-      "source_way_count": 1812,
-      "source_timestamp": "2026-10-27T21:23:59Z",
-      "retrieved_at": "2026-10-28T22:15:47.943Z"
+      "source_way_count": 1810,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
     },
     {
       "id": "walk-buford-02",
@@ -1878,11 +2318,12 @@
           "nearby_proxy_m": 2.251551721517213
         }
       ],
-      "sha256": "29d285479c14a96a7e377669d6539993a77538063ca2a929d6e3f9f66d176041",
+      "sha256": "a59ab58ce441b0eb3bae7a4cb4c425c09f95ed591038c6e4b460817da0c21447",
       "data_status": "available",
-      "source_way_count": 1976,
-      "source_timestamp": "2026-10-27T21:23:59Z",
-      "retrieved_at": "2026-10-28T22:15:47.943Z"
+      "source_way_count": 2101,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
     },
     {
       "id": "walk-buford-03",
@@ -1923,11 +2364,12 @@
           "nearby_proxy_m": 12.125622339413384
         }
       ],
-      "sha256": "af70e98f6d423c7e4ca9d36810eab0defa40cc81c1f5e59f459d9f0dccac0fb9",
+      "sha256": "7a683f54059c8c03fe8c92822cb2f66ccd7cda0c6db88e3461145c9b84be2447",
       "data_status": "available",
-      "source_way_count": 2255,
-      "source_timestamp": "2026-10-27T21:23:59Z",
-      "retrieved_at": "2026-10-28T22:15:47.943Z"
+      "source_way_count": 2386,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
     },
     {
       "id": "walk-buford-04",
@@ -1961,11 +2403,12 @@
           "nearby_proxy_m": 4.242213961914171
         }
       ],
-      "sha256": "63e801feba4301f2afcc375dd53c3aacf5cfb2270ba3fddc7183a651a1d3ba55",
+      "sha256": "eeb20bea35d1d8613c830d032d57bb967797b8030fe4868d68fa198ced994360",
       "data_status": "available",
-      "source_way_count": 2265,
-      "source_timestamp": "2026-10-27T21:23:59Z",
-      "retrieved_at": "2026-10-28T22:15:47.943Z"
+      "source_way_count": 2346,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
     },
     {
       "id": "walk-buford-05",
@@ -1993,24 +2436,18 @@
         },
         {
           "point": [
-            -84.30637,
-            33.86303
-          ],
-          "nearby_proxy_m": 102.69328580854575
-        },
-        {
-          "point": [
             -84.3031,
             33.86599
           ],
           "nearby_proxy_m": 0.042650339537196526
         }
       ],
-      "sha256": "de6c03cb17fdd2b9f866c5315b1571000019ca2e945bcfcc643cd1597abcb711",
+      "sha256": "57661a5d19f6adb1379d25c65491f50b628c944925b8b7a51d6d31b0440cdc11",
       "data_status": "available",
-      "source_way_count": 1849,
-      "source_timestamp": "2026-10-27T21:23:59Z",
-      "retrieved_at": "2026-10-28T22:15:47.943Z"
+      "source_way_count": 1850,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
     },
     {
       "id": "walk-buford-06",
@@ -2044,11 +2481,12 @@
           "nearby_proxy_m": 6.850379323658322
         }
       ],
-      "sha256": "b9f1b52db3b4c2fa38f96108da20f30c082c0bc48e4ec059bc5b24628302e02a",
+      "sha256": "1697450d8c28da7e2f2779355917e4db0bf3c04185243bf06e41ec01e8a1a493",
       "data_status": "available",
       "source_way_count": 2293,
-      "source_timestamp": "2026-10-27T21:23:59Z",
-      "retrieved_at": "2026-10-28T22:15:47.943Z"
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
     },
     {
       "id": "walk-buford-07",
@@ -2089,11 +2527,12 @@
           "nearby_proxy_m": 3.5362970077716067
         }
       ],
-      "sha256": "a86e155e613836500c2341d79ddc71e089cf21aacd77f7db8ff4f44617f45a06",
+      "sha256": "c9958a8497f08ccc0a16cf058768a63cc475133756ed5eff43bc8f1f0924c237",
       "data_status": "available",
       "source_way_count": 2193,
-      "source_timestamp": "2026-10-27T21:23:59Z",
-      "retrieved_at": "2026-10-28T22:15:47.943Z"
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
     },
     {
       "id": "walk-buford-08",
@@ -2120,11 +2559,247 @@
           "nearby_proxy_m": 10.135940744986728
         }
       ],
-      "sha256": "31bc55beebb7d4e1a63dfc4473915f20ef95555b176b4d02800db9623dfddedf",
+      "sha256": "6e6bff814abaca5a051bed5908b2162b7df66fc5126b7674134aa3fc8a032f23",
       "data_status": "available",
       "source_way_count": 1104,
-      "source_timestamp": "2026-10-27T21:23:59Z",
-      "retrieved_at": "2026-10-28T22:15:47.943Z"
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
+    },
+    {
+      "id": "walk-southlake-01",
+      "name": "MARTA Rapid B-Line (Southlake) sidewalk area 1",
+      "center": [
+        -84.44694999999999,
+        33.63477
+      ],
+      "radius_m": 1976,
+      "file": "walk-data/walk-southlake-01.json",
+      "origins": [
+        {
+          "point": [
+            -84.44621,
+            33.64081
+          ],
+          "nearby_proxy_m": 11.56842167395239
+        },
+        {
+          "point": [
+            -84.44769,
+            33.62873
+          ],
+          "nearby_proxy_m": 10.618744330716336
+        }
+      ],
+      "sha256": "424609e48fa42cd0352faa4e24e5586953865abff7310df132c2e5c162b45901",
+      "data_status": "available",
+      "source_way_count": 353,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
+    },
+    {
+      "id": "walk-southlake-02",
+      "name": "MARTA Rapid B-Line (Southlake) sidewalk area 2",
+      "center": [
+        -84.44336,
+        33.615155
+      ],
+      "radius_m": 1955,
+      "file": "walk-data/walk-southlake-02.json",
+      "origins": [
+        {
+          "point": [
+            -84.43706,
+            33.61248
+          ],
+          "nearby_proxy_m": 14.656930562699774
+        }
+      ],
+      "sha256": "0e03b8aaf633c2145d0dd89f7c54960b0be6944529f8d5fcee5608076c5a7f42",
+      "data_status": "available",
+      "source_way_count": 142,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
+    },
+    {
+      "id": "walk-southlake-03",
+      "name": "MARTA Rapid B-Line (Southlake) sidewalk area 3",
+      "center": [
+        -84.432795,
+        33.604845
+      ],
+      "radius_m": 1771,
+      "file": "walk-data/walk-southlake-03.json",
+      "origins": [
+        {
+          "point": [
+            -84.43596,
+            33.60816
+          ],
+          "nearby_proxy_m": 12.45440245151237
+        }
+      ],
+      "sha256": "0ca27cddcf7d939b8aefaa892eaf180e223e801f419c84ce997a255e9baf45aa",
+      "data_status": "available",
+      "source_way_count": 125,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
+    },
+    {
+      "id": "walk-southlake-04",
+      "name": "MARTA Rapid B-Line (Southlake) sidewalk area 4",
+      "center": [
+        -84.42081999999999,
+        33.59613
+      ],
+      "radius_m": 1619,
+      "file": "walk-data/walk-southlake-04.json",
+      "origins": [
+        {
+          "point": [
+            -84.41739,
+            33.59592
+          ],
+          "nearby_proxy_m": 27.843744826426242
+        }
+      ],
+      "sha256": "fbe85ce0697d72df2ec645b9a94a1d6d2797b256ac985f2eb787191f1967ffd4",
+      "data_status": "available",
+      "source_way_count": 93,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
+    },
+    {
+      "id": "walk-southlake-05",
+      "name": "MARTA Rapid B-Line (Southlake) sidewalk area 5",
+      "center": [
+        -84.40974,
+        33.58759
+      ],
+      "radius_m": 2014,
+      "file": "walk-data/walk-southlake-05.json",
+      "origins": [
+        {
+          "point": [
+            -84.40788,
+            33.59382
+          ],
+          "nearby_proxy_m": 17.163324185299064
+        }
+      ],
+      "sha256": "9276ce8630985380c27cc0efda69608c534a20d2a606ab2541afda999a8e5da6",
+      "data_status": "available",
+      "source_way_count": 165,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
+    },
+    {
+      "id": "walk-southlake-06",
+      "name": "MARTA Rapid B-Line (Southlake) sidewalk area 6",
+      "center": [
+        -84.40978750000001,
+        33.566995
+      ],
+      "radius_m": 1978,
+      "file": "walk-data/walk-southlake-06.json",
+      "origins": [
+        {
+          "point": [
+            -84.41254,
+            33.57264
+          ],
+          "nearby_proxy_m": 15.565095496536586
+        },
+        {
+          "point": [
+            -84.41312,
+            33.56652
+          ],
+          "nearby_proxy_m": 7.158132633339341
+        },
+        {
+          "point": [
+            -84.4043,
+            33.56756
+          ],
+          "nearby_proxy_m": 10.560299086312666
+        }
+      ],
+      "sha256": "595c446f8d8097482f92a23f4204c8a202c752e16ad5615f037f8827ff7a09c5",
+      "data_status": "available",
+      "source_way_count": 181,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
+    },
+    {
+      "id": "walk-southlake-07",
+      "name": "MARTA Rapid B-Line (Southlake) sidewalk area 7",
+      "center": [
+        -84.38334,
+        33.579905
+      ],
+      "radius_m": 1681,
+      "file": "walk-data/walk-southlake-07.json",
+      "origins": [
+        {
+          "point": [
+            -84.38723,
+            33.57881
+          ],
+          "nearby_proxy_m": 21.64517062012013
+        },
+        {
+          "point": [
+            -84.37945,
+            33.581
+          ],
+          "nearby_proxy_m": 5.530602423754072
+        }
+      ],
+      "sha256": "4bdb5493c5846e2e80d1cb8de50868040c4e37f7b468f38816752f1fc04b1b3a",
+      "data_status": "available",
+      "source_way_count": 87,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
+    },
+    {
+      "id": "walk-southlake-08",
+      "name": "MARTA Rapid B-Line (Southlake) sidewalk area 8",
+      "center": [
+        -84.36085,
+        33.572630000000004
+      ],
+      "radius_m": 2020,
+      "file": "walk-data/walk-southlake-08.json",
+      "origins": [
+        {
+          "point": [
+            -84.36086,
+            33.57256
+          ],
+          "nearby_proxy_m": 33.646228019569485
+        },
+        {
+          "point": [
+            -84.35313,
+            33.57191
+          ],
+          "nearby_proxy_m": 1.830337500105778
+        }
+      ],
+      "sha256": "0d8e038bfc550f2799df8cef505c6e3e4d2cea3335afd698f5b0b13445c62c71",
+      "data_status": "available",
+      "source_way_count": 309,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
     },
     {
       "id": "walk-campbellton-01",
@@ -2151,11 +2826,12 @@
           "nearby_proxy_m": 40.72975977058584
         }
       ],
-      "sha256": "99c5efce1e1b74d6b8eb28d3c88bc032cb7fb0e759b98d376d4fc3bea04dc50b",
+      "sha256": "6f24f5639660d148d4970510898e0e741abc9ef495f50e83a4bfbdcc3f7acdaf",
       "data_status": "available",
-      "source_way_count": 864,
-      "source_timestamp": "2026-10-27T21:23:59Z",
-      "retrieved_at": "2026-10-28T22:15:47.943Z"
+      "source_way_count": 868,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
     },
     {
       "id": "walk-campbellton-02",
@@ -2169,55 +2845,18 @@
       "origins": [
         {
           "point": [
-            -84.44693,
-            33.7109
-          ],
-          "nearby_proxy_m": 725.6469662507507
-        },
-        {
-          "point": [
             -84.45745,
             33.70643
           ],
           "nearby_proxy_m": 8.455389910457049
         }
       ],
-      "sha256": "8daf5b03472ff8a41704b26213e9574efe02072118945d669da439558bc23ff2",
+      "sha256": "84ae6c9225aebcf3d97426d18b00484f9e1fd9e81dc4bf494c01bda33ee76b42",
       "data_status": "available",
       "source_way_count": 80,
-      "source_timestamp": "2026-10-27T21:23:59Z",
-      "retrieved_at": "2026-10-28T22:15:47.943Z"
-    },
-    {
-      "id": "walk-campbellton-03",
-      "name": "MARTA Rapid Campbellton sidewalk area 3",
-      "center": [
-        -84.47195500000001,
-        33.702915000000004
-      ],
-      "radius_m": 1996,
-      "file": "walk-data/walk-campbellton-03.json",
-      "origins": [
-        {
-          "point": [
-            -84.46462,
-            33.70427
-          ],
-          "nearby_proxy_m": 329.0247314332458
-        },
-        {
-          "point": [
-            -84.47929,
-            33.70156
-          ],
-          "nearby_proxy_m": 860.51649378602
-        }
-      ],
-      "sha256": "f2d6266c84634afab5ae47919ca39f6d63b2d3b2a7819e1cd294511ac6992455",
-      "data_status": "available",
-      "source_way_count": 57,
-      "source_timestamp": "2026-10-27T21:23:59Z",
-      "retrieved_at": "2026-10-28T22:15:47.943Z"
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
     },
     {
       "id": "walk-campbellton-04",
@@ -2231,24 +2870,18 @@
       "origins": [
         {
           "point": [
-            -84.4887,
-            33.69333
-          ],
-          "nearby_proxy_m": 186.6193659798697
-        },
-        {
-          "point": [
             -84.49191,
             33.68739
           ],
-          "nearby_proxy_m": 488.4042049532277
+          "nearby_proxy_m": null
         }
       ],
-      "sha256": "5dd770221f8b8b0d6d68dd49f02375fad40ab9baca0e668f623eacdcb897b816",
+      "sha256": "8cddc5dda63697002c4314d06e3b3da72e0eb73ee52eeb198ab3601fd570bf05",
       "data_status": "available",
       "source_way_count": 30,
-      "source_timestamp": "2026-10-27T21:23:59Z",
-      "retrieved_at": "2026-10-28T22:15:47.943Z"
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
     },
     {
       "id": "walk-candler-01",
@@ -2282,11 +2915,12 @@
           "nearby_proxy_m": 6.860692968344998
         }
       ],
-      "sha256": "828c47086e0f798a61e4847a9761498122a76a79b71281154ebaf7abac27336e",
+      "sha256": "b23057a2a45208e42d3cf570bc4f373df0438e45cb3dd423d335a84c4af22d84",
       "data_status": "available",
-      "source_way_count": 1582,
-      "source_timestamp": "2026-10-27T21:23:59Z",
-      "retrieved_at": "2026-10-28T22:15:47.943Z"
+      "source_way_count": 1584,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
     },
     {
       "id": "walk-candler-02",
@@ -2320,11 +2954,12 @@
           "nearby_proxy_m": 1.303650119848533
         }
       ],
-      "sha256": "4ad3dfe8a3abddca4df9469610b93d6909fe0afec6c3c37bfbdd760d6fc00188",
+      "sha256": "6eb09119d4662aba4f441a0ee1c42e216ba9201558c43ad60e08af9447751b33",
       "data_status": "available",
-      "source_way_count": 1276,
-      "source_timestamp": "2026-10-27T21:23:59Z",
-      "retrieved_at": "2026-10-28T22:15:47.943Z"
+      "source_way_count": 1258,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
     },
     {
       "id": "walk-candler-03",
@@ -2358,11 +2993,12 @@
           "nearby_proxy_m": 4.869858468929421
         }
       ],
-      "sha256": "067c0ef0deed75a5bf3fa52c1c6c30bd282b550ab4a13debaa17f93fb711b81a",
+      "sha256": "ff2051f5bda37c4d79735073088ebd78ed5458df3cabdc0b9aed527015cae75e",
       "data_status": "available",
-      "source_way_count": 698,
-      "source_timestamp": "2026-10-27T21:23:59Z",
-      "retrieved_at": "2026-10-28T22:15:47.943Z"
+      "source_way_count": 653,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
     },
     {
       "id": "walk-candler-04",
@@ -2403,11 +3039,12 @@
           "nearby_proxy_m": 4.527608202625609
         }
       ],
-      "sha256": "de9689ad1256feae5a93b2e7302c28b77113b25fda59a7ca91124dd242b816e0",
+      "sha256": "b4dd53fe27f0a1476a49df13bbd5b1e892af5a5cbf40b3c432d11e3e8a405d81",
       "data_status": "available",
-      "source_way_count": 617,
-      "source_timestamp": "2026-10-27T21:23:59Z",
-      "retrieved_at": "2026-10-28T22:15:47.943Z"
+      "source_way_count": 622,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
     },
     {
       "id": "walk-candler-05",
@@ -2421,69 +3058,18 @@
       "origins": [
         {
           "point": [
-            -84.2859,
-            33.73516
-          ],
-          "nearby_proxy_m": 303.1132826794956
-        },
-        {
-          "point": [
-            -84.28334,
-            33.73191
-          ],
-          "nearby_proxy_m": 107.64004604562427
-        },
-        {
-          "point": [
             -84.28026,
             33.72778
           ],
           "nearby_proxy_m": 3.581088305925737
         }
       ],
-      "sha256": "fca79a636338a8199539415e0d531e1a1809f0bb7a3b7b8c58a097f038d5a60c",
+      "sha256": "85411fcb9ec83d41b77635ea4ed31e011099317aaddc64b028505024b142a9ce",
       "data_status": "available",
-      "source_way_count": 256,
-      "source_timestamp": "2026-10-27T21:23:59Z",
-      "retrieved_at": "2026-10-28T22:15:47.943Z"
-    },
-    {
-      "id": "walk-candler-06",
-      "name": "Candler Road ART sidewalk area 6",
-      "center": [
-        -84.27543666666666,
-        33.7189
-      ],
-      "radius_m": 1767,
-      "file": "walk-data/walk-candler-06.json",
-      "origins": [
-        {
-          "point": [
-            -84.27761,
-            33.72269
-          ],
-          "nearby_proxy_m": 379.4664989853119
-        },
-        {
-          "point": [
-            -84.27523,
-            33.71826
-          ],
-          "nearby_proxy_m": 149.739454768819
-        },
-        {
-          "point": [
-            -84.27347,
-            33.71575
-          ],
-          "nearby_proxy_m": 184.0062367757911
-        }
-      ],
-      "sha256": "1f9746cf6181a04bf1e711831f1617389a1b9c0377563685729bf2ffb66e67e0",
-      "data_status": "available",
-      "source_way_count": 147,
-      "source_timestamp": "2026-10-27T21:23:59Z",
-      "retrieved_at": "2026-10-28T22:15:47.943Z"
+      "source_way_count": 266,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
     },
     {
       "id": "walk-candler-07",
@@ -2497,13 +3083,6 @@
       "origins": [
         {
           "point": [
-            -84.27181,
-            33.71007
-          ],
-          "nearby_proxy_m": 147.48158812916344
-        },
-        {
-          "point": [
             -84.2719,
             33.7072
           ],
@@ -2515,27 +3094,14 @@
             33.7024
           ],
           "nearby_proxy_m": 12.22437200964806
-        },
-        {
-          "point": [
-            -84.27024,
-            33.701
-          ],
-          "nearby_proxy_m": 126.72561178232371
-        },
-        {
-          "point": [
-            -84.27123,
-            33.69747
-          ],
-          "nearby_proxy_m": 450.26516080162287
         }
       ],
-      "sha256": "65ac17ec5dbc26adc99ccda22f25a43f9490c8fdfaeffd21f87054cb81e5a768",
+      "sha256": "7b3cbd2040e569dd08320dd38ec7233d408fde63263621022a923296d4a81c4b",
       "data_status": "available",
       "source_way_count": 170,
-      "source_timestamp": "2026-10-27T21:23:59Z",
-      "retrieved_at": "2026-10-28T22:15:47.943Z"
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
     },
     {
       "id": "walk-candler-08",
@@ -2549,24 +3115,583 @@
       "origins": [
         {
           "point": [
-            -84.27186,
-            33.69459
-          ],
-          "nearby_proxy_m": 515.9489085764375
-        },
-        {
-          "point": [
             -84.2725,
             33.68936
           ],
           "nearby_proxy_m": 64.34515214660313
         }
       ],
-      "sha256": "9bfc3d12402712a69c61d66176ed78d3d3a873f224ea8b9eecd3799672650471",
+      "sha256": "1c3b9111dc06a010c73d95f252f13e24207ee76e0f9926b6726a7f0cb9661606",
       "data_status": "available",
       "source_way_count": 116,
-      "source_timestamp": "2026-10-27T21:23:59Z",
-      "retrieved_at": "2026-10-28T22:15:47.943Z"
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
+    },
+    {
+      "id": "walk-cleveland-01",
+      "name": "Cleveland Ave ART sidewalk area 1",
+      "center": [
+        -84.433565,
+        33.67954666666667
+      ],
+      "radius_m": 1981,
+      "file": "walk-data/walk-cleveland-01.json",
+      "origins": [
+        {
+          "point": [
+            -84.44039,
+            33.67727
+          ],
+          "nearby_proxy_m": 4.8598153423793455
+        },
+        {
+          "point": [
+            -84.43597,
+            33.67969
+          ],
+          "nearby_proxy_m": null
+        },
+        {
+          "point": [
+            -84.4351,
+            33.67923
+          ],
+          "nearby_proxy_m": null
+        },
+        {
+          "point": [
+            -84.43143,
+            33.67993
+          ],
+          "nearby_proxy_m": 28.677618037139393
+        },
+        {
+          "point": [
+            -84.43108,
+            33.67954
+          ],
+          "nearby_proxy_m": 22.78625717730998
+        },
+        {
+          "point": [
+            -84.42742,
+            33.68162
+          ],
+          "nearby_proxy_m": 22.81943819396624
+        }
+      ],
+      "sha256": "05f3d529f127d66c202ced9153045bb79e5d85aca4c4517b0c49d60ea6b6ab62",
+      "data_status": "available",
+      "source_way_count": 655,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
+    },
+    {
+      "id": "walk-cleveland-02",
+      "name": "Cleveland Ave ART sidewalk area 2",
+      "center": [
+        -84.42048571428572,
+        33.68141428571429
+      ],
+      "radius_m": 1910,
+      "file": "walk-data/walk-cleveland-02.json",
+      "origins": [
+        {
+          "point": [
+            -84.42707,
+            33.68128
+          ],
+          "nearby_proxy_m": 0.8269563319080657
+        },
+        {
+          "point": [
+            -84.42281,
+            33.68167
+          ],
+          "nearby_proxy_m": 18.22813227388969
+        },
+        {
+          "point": [
+            -84.42314,
+            33.68104
+          ],
+          "nearby_proxy_m": 29.74379839659057
+        },
+        {
+          "point": [
+            -84.41885,
+            33.68173
+          ],
+          "nearby_proxy_m": 14.573085997785356
+        },
+        {
+          "point": [
+            -84.41998,
+            33.68128
+          ],
+          "nearby_proxy_m": 1.2679333832212332
+        },
+        {
+          "point": [
+            -84.41541,
+            33.6817
+          ],
+          "nearby_proxy_m": 19.24492218841385
+        },
+        {
+          "point": [
+            -84.41614,
+            33.6812
+          ],
+          "nearby_proxy_m": 2.4434505584018
+        }
+      ],
+      "sha256": "af0636119542c0c2fbf37e6a13ca55c849c9913f10484a4459a3048e737451cb",
+      "data_status": "available",
+      "source_way_count": 706,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
+    },
+    {
+      "id": "walk-cleveland-03",
+      "name": "Cleveland Ave ART sidewalk area 3",
+      "center": [
+        -84.40465,
+        33.681255
+      ],
+      "radius_m": 1678,
+      "file": "walk-data/walk-cleveland-03.json",
+      "origins": [
+        {
+          "point": [
+            -84.40813,
+            33.68172
+          ],
+          "nearby_proxy_m": 27.289430840342312
+        },
+        {
+          "point": [
+            -84.40737,
+            33.68095
+          ],
+          "nearby_proxy_m": 20.82336587890046
+        },
+        {
+          "point": [
+            -84.4025,
+            33.68149
+          ],
+          "nearby_proxy_m": 21.418495988821693
+        },
+        {
+          "point": [
+            -84.4006,
+            33.68086
+          ],
+          "nearby_proxy_m": 19.414045331175586
+        }
+      ],
+      "sha256": "b43f71ad406515d563720d80f30e40f45b9118733c1dc3efa3d6d7ecb5421b65",
+      "data_status": "available",
+      "source_way_count": 357,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
+    },
+    {
+      "id": "walk-cleveland-04",
+      "name": "Cleveland Ave ART sidewalk area 4",
+      "center": [
+        -84.38907666666667,
+        33.68112
+      ],
+      "radius_m": 1757,
+      "file": "walk-data/walk-cleveland-04.json",
+      "origins": [
+        {
+          "point": [
+            -84.39317,
+            33.68134
+          ],
+          "nearby_proxy_m": 19.64862259966857
+        },
+        {
+          "point": [
+            -84.39401,
+            33.68103
+          ],
+          "nearby_proxy_m": 0.79767141280716
+        },
+        {
+          "point": [
+            -84.38812,
+            33.68133
+          ],
+          "nearby_proxy_m": 22.836976999788945
+        },
+        {
+          "point": [
+            -84.38914,
+            33.68103
+          ],
+          "nearby_proxy_m": 1.471806176967785
+        },
+        {
+          "point": [
+            -84.38482,
+            33.68127
+          ],
+          "nearby_proxy_m": 19.1563283679614
+        },
+        {
+          "point": [
+            -84.3852,
+            33.68072
+          ],
+          "nearby_proxy_m": 29.549657359551233
+        }
+      ],
+      "sha256": "2b956563cb57fca2cb34e7fed7898b07cb28bb2800b567d2b25022265936665a",
+      "data_status": "available",
+      "source_way_count": 294,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
+    },
+    {
+      "id": "walk-cleveland-05",
+      "name": "Cleveland Ave ART sidewalk area 5",
+      "center": [
+        -84.37424666666666,
+        33.680506666666666
+      ],
+      "radius_m": 1903,
+      "file": "walk-data/walk-cleveland-05.json",
+      "origins": [
+        {
+          "point": [
+            -84.37755,
+            33.68077
+          ],
+          "nearby_proxy_m": 2.6120500551463577
+        },
+        {
+          "point": [
+            -84.37745,
+            33.68013
+          ],
+          "nearby_proxy_m": 29.843349676283527
+        },
+        {
+          "point": [
+            -84.36774,
+            33.68062
+          ],
+          "nearby_proxy_m": 1.1715686340523022
+        }
+      ],
+      "sha256": "2369ac2b3da17b420d67eb18f09c9716789d6d601d04ec1152f9bd192cbec648",
+      "data_status": "available",
+      "source_way_count": 211,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
+    },
+    {
+      "id": "walk-metropolitan-01",
+      "name": "Metropolitan ART sidewalk area 1",
+      "center": [
+        -84.40884714285714,
+        33.73420142857143
+      ],
+      "radius_m": 1860,
+      "file": "walk-data/walk-metropolitan-01.json",
+      "origins": [
+        {
+          "point": [
+            -84.41334,
+            33.73567
+          ],
+          "nearby_proxy_m": 31.31262297505437
+        },
+        {
+          "point": [
+            -84.40856,
+            33.7381
+          ],
+          "nearby_proxy_m": 2.5465120318410075
+        },
+        {
+          "point": [
+            -84.40785,
+            33.73739
+          ],
+          "nearby_proxy_m": 1.0781424514209594
+        },
+        {
+          "point": [
+            -84.4084,
+            33.7342
+          ],
+          "nearby_proxy_m": 17.924029586410953
+        },
+        {
+          "point": [
+            -84.40781,
+            33.73476
+          ],
+          "nearby_proxy_m": 21.35052678418823
+        },
+        {
+          "point": [
+            -84.40829,
+            33.73003
+          ],
+          "nearby_proxy_m": 14.71813150035419
+        },
+        {
+          "point": [
+            -84.40768,
+            33.72926
+          ],
+          "nearby_proxy_m": 5.995007377277817
+        }
+      ],
+      "sha256": "af195b21369f8b330d074e328414e63916e2e6aac18dab3eeaa6a2674444fa4d",
+      "data_status": "available",
+      "source_way_count": 3968,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
+    },
+    {
+      "id": "walk-metropolitan-02",
+      "name": "Metropolitan ART sidewalk area 2",
+      "center": [
+        -84.407905,
+        33.72233666666667
+      ],
+      "radius_m": 1789,
+      "file": "walk-data/walk-metropolitan-02.json",
+      "origins": [
+        {
+          "point": [
+            -84.40823,
+            33.72622
+          ],
+          "nearby_proxy_m": 19.495550182111252
+        },
+        {
+          "point": [
+            -84.40766,
+            33.72603
+          ],
+          "nearby_proxy_m": 17.218829495413836
+        },
+        {
+          "point": [
+            -84.40827,
+            33.72262
+          ],
+          "nearby_proxy_m": 29.307421221882617
+        },
+        {
+          "point": [
+            -84.40757,
+            33.72266
+          ],
+          "nearby_proxy_m": 20.104971086014675
+        },
+        {
+          "point": [
+            -84.40816,
+            33.71795
+          ],
+          "nearby_proxy_m": 19.05356989444256
+        },
+        {
+          "point": [
+            -84.40754,
+            33.71854
+          ],
+          "nearby_proxy_m": 21.47492860771519
+        }
+      ],
+      "sha256": "0c2700ff7e78b8edf54a325f02480e5148b1cd9fa6f6724080dffb321a3bd0a5",
+      "data_status": "available",
+      "source_way_count": 2952,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
+    },
+    {
+      "id": "walk-metropolitan-03",
+      "name": "Metropolitan ART sidewalk area 3",
+      "center": [
+        -84.40795166666666,
+        33.707528333333336
+      ],
+      "radius_m": 1826,
+      "file": "walk-data/walk-metropolitan-03.json",
+      "origins": [
+        {
+          "point": [
+            -84.4082,
+            33.71209
+          ],
+          "nearby_proxy_m": 15.11697313508937
+        },
+        {
+          "point": [
+            -84.40756,
+            33.7121
+          ],
+          "nearby_proxy_m": 24.362245799965688
+        },
+        {
+          "point": [
+            -84.40835,
+            33.70762
+          ],
+          "nearby_proxy_m": 22.510474453976762
+        },
+        {
+          "point": [
+            -84.40762,
+            33.70757
+          ],
+          "nearby_proxy_m": 28.580164333789828
+        },
+        {
+          "point": [
+            -84.40827,
+            33.70281
+          ],
+          "nearby_proxy_m": 10.12613026776718
+        },
+        {
+          "point": [
+            -84.40771,
+            33.70298
+          ],
+          "nearby_proxy_m": 9.46325039932337
+        }
+      ],
+      "sha256": "3738b0ebbc58c18b802d2916324e0ff741f1a1691509d5a095cb1cefe9cf7fd6",
+      "data_status": "available",
+      "source_way_count": 1539,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
+    },
+    {
+      "id": "walk-metropolitan-04",
+      "name": "Metropolitan ART sidewalk area 4",
+      "center": [
+        -84.40805999999999,
+        33.694588333333336
+      ],
+      "radius_m": 1943,
+      "file": "walk-data/walk-metropolitan-04.json",
+      "origins": [
+        {
+          "point": [
+            -84.40838,
+            33.69941
+          ],
+          "nearby_proxy_m": 19.47244807214426
+        },
+        {
+          "point": [
+            -84.40769,
+            33.69955
+          ],
+          "nearby_proxy_m": 29.367642996680722
+        },
+        {
+          "point": [
+            -84.40824,
+            33.69488
+          ],
+          "nearby_proxy_m": 1.0494724099940218
+        },
+        {
+          "point": [
+            -84.40772,
+            33.69552
+          ],
+          "nearby_proxy_m": 29.4519009954624
+        },
+        {
+          "point": [
+            -84.40851,
+            33.68882
+          ],
+          "nearby_proxy_m": 20.165784673218024
+        },
+        {
+          "point": [
+            -84.40782,
+            33.68935
+          ],
+          "nearby_proxy_m": 28.089365851397375
+        }
+      ],
+      "sha256": "890a3350866585c48e6c3c08c31507da63306750103915c2b0c008d35819e7c9",
+      "data_status": "available",
+      "source_way_count": 1068,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
+    },
+    {
+      "id": "walk-metropolitan-05",
+      "name": "Metropolitan ART sidewalk area 5",
+      "center": [
+        -84.4117225,
+        33.681815
+      ],
+      "radius_m": 1707,
+      "file": "walk-data/walk-metropolitan-05.json",
+      "origins": [
+        {
+          "point": [
+            -84.40812,
+            33.68144
+          ],
+          "nearby_proxy_m": 5.994632529919087
+        },
+        {
+          "point": [
+            -84.40733,
+            33.6819
+          ],
+          "nearby_proxy_m": 28.682337495570785
+        },
+        {
+          "point": [
+            -84.41579,
+            33.68301
+          ],
+          "nearby_proxy_m": 15.42589394018394
+        },
+        {
+          "point": [
+            -84.41565,
+            33.68091
+          ],
+          "nearby_proxy_m": 28.70017214326473
+        }
+      ],
+      "sha256": "b329e09f0271cbb50bc4e7d79ddaee5e9d72eaa6c9b7a6540d2624b71a499702",
+      "data_status": "available",
+      "source_way_count": 434,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z",
+      "provider": "osm"
     }
   ],
   "source_extract": {
@@ -2577,6 +3702,31 @@
     "bytes": 358122789,
     "osm_timestamp": "2026-10-27T21:23:59Z"
   },
-  "listed_origin_count": 6,
-  "prepared_at": "2026-12-08T00:16:13.793719+00:00"
+  "listed_origin_count": 135,
+  "prepared_at": "2026-12-20T00:14:44.995Z",
+  "corridor_extract": {
+    "url": "https://download.geofabrik.de/north-america/us/georgia-latest.osm.pbf",
+    "bytes": 359810514,
+    "sha256": "e9e5edf672e869e1e6432b08b4f634633f7f9a3a95443f85bd54b51ed8099046",
+    "retrieved_at": "2026-12-19T23:49:48.427Z",
+    "last_modified": "Sat, 19 Dec 2026 00:43:47 GMT"
+  },
+  "county_source": {
+    "url": "https://www.arcgis.com/home/item.html?id=2bb7001523734166962db77d5da37347",
+    "attribution": "DeKalb County GIS · Sidewalk Line Network · public sidewalks, simplified for routing",
+    "license": "CC BY 4.0",
+    "retrieved_at": "2026-12-19T23:54:39.447Z"
+  },
+  "atlanta_source": {
+    "url": "https://www.arcgis.com/home/item.html?id=1a196d7e40274adaac0e3ba74fc0d6a8",
+    "attribution": "City of Atlanta · Sidewalks Inventory 2021 · surveyed sidewalk lines simplified for routing",
+    "license": "See City of Atlanta source terms",
+    "retrieved_at": "2026-12-20T00:00:00.728Z"
+  },
+  "clayton_source": {
+    "url": "https://www.arcgis.com/home/item.html?id=e0f7328312e942c187bcfa4630376808",
+    "attribution": "Clayton County Transportation and Development · SidewalksTND · 2022 sidewalk inventory simplified for routing",
+    "license": "See Clayton County source terms",
+    "retrieved_at": "2026-12-20T00:07:12.983Z"
+  }
 }

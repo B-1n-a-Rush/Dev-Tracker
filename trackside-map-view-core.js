@@ -64,10 +64,35 @@ function normalize(value){const v=object(value);if(v.v!==1)throw Error('This map
  }
  if(out.study&&bool(f.studyContext))out.filters.studyContext=true;
  const i=object(v.infrastructure||{});
- const q=text(i.search,160),dates=choice(i.dates,['','missing','start','finish','both','invalid','manual','changed','current','under-construction','estimated-current','permit-current','permit-upcoming','starts-next-90','upcoming','timing-unknown','timing-review','overdue','completion-conflict','schedule-conflict','inactive','completed'],'');
- if(q||dates||i.permits===false)out.infrastructure={search:q,dates,...(i.permits===false?{permits:false}:{})};
+ const q=text(i.search,160),dates=choice(i.dates,['','missing','start','finish','both','both-known','start-only','finish-only','invalid','manual','changed','current','under-construction','estimated-current','permit-current','permit-upcoming','starts-next-90','upcoming','timing-unknown','timing-review','overdue','completion-conflict','schedule-conflict','inactive','completed'],'');
+ // Only public controls belong in the link. Revalidate them against the
+ // receiver's inventory after it loads, including the dynamic municipalities.
+ const infra={};
+ for(const key of ['program','municipality','category','jurisdiction']){
+  const value=text(i[key],160);
+  if(value)infra[key]=value;
+ }
+ for(const key of ['start','finish']){
+  const value=text(i[key],10);
+  if(!value)continue;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(value)||!Number.isFinite(Date.parse(value))||
+     new Date(value).toISOString().slice(0,10)!==value)throw Error('Invalid comparison date.');
+  infra[key]=value;
+ }
+ if(i.alignment){
+  const a=object(i.alignment);
+  infra.alignment={kind:choice(a.kind,['rail','rapid'],'rapid'),route:ref(a.route)};
+ }
+ const distance=choice(i.distance,['30.48','76.2','152.4','402.336','804.672'],'76.2');
+ if(distance!=='76.2')infra.distance=distance;
+ for(const key of ['includeComplete','includeLongRange','includePossible','overlapOnly','panel']){
+  if(bool(i[key]))infra[key]=true;
+ }
+ if(!bool(i.permits,true))infra.permits=false;
+ if(q||dates||Object.keys(infra).length)out.infrastructure={search:q,dates,...infra};
  if((out.filters.station!=='all'&&(stationFocus||out.filters.corridor))||(stationFocus&&out.filters.corridor))throw Error('Choose a station or corridor, rather than conflicting geographic filters.');
- if(v.selection){const q=object(v.selection),type=choice(q.type,['project','station','route','sr2t','infrastructure','study','local-bus','reach'],'project');out.selection=type==='route'?{type,kind:choice(q.kind,['rail','rapid','service'],'rapid'),route:ref(q.route)}:type==='study'?{type}:{type,id:text(q.id,200)};if(type!=='route'&&type!=='study'&&!out.selection.id)throw Error('The selected item is missing.');}
+ if(v.selection){const q=object(v.selection),type=choice(q.type,['project','station','route','sr2t','infrastructure','study','local-bus','bus-stop','reach'],'project');out.selection=type==='route'?{type,kind:choice(q.kind,['rail','rapid','service'],'rapid'),route:ref(q.route)}:type==='study'?{type}:type==='bus-stop'?{type,id:text(q.id,160),routeId:text(q.routeId,160)}:{type,id:text(q.id,200)};if(type!=='route'&&type!=='study'&&!out.selection.id)throw Error('The selected item is missing.');}
+ if(out.selection?.type==='bus-stop'&&(!out.selection.id.trim()||!out.selection.routeId.trim()))throw Error('The bus stop and served route are required.');
  if(out.selection?.type==='local-bus'&&out.selection.id!==out.filters.localBusRoute)throw Error('The bus route for this overview is missing.');
  if(out.selection?.type==='reach'&&out.selection.id!==reach)throw Error('The selected Reach zone is missing.');
  if(out.selection?.type==='study'&&!out.study)throw Error('The selected study area is missing.');

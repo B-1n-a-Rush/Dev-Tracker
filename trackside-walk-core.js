@@ -63,7 +63,7 @@ function bandedFeatureCollection(result,{speed=1.2}={}){
      previous.t1=t1;previous.feature.geometry.coordinates[1]=mix(a,z,t1);
      const p=previous.feature.properties;p.walking_distance_m_min=Math.min(p.walking_distance_m_min,min);p.walking_distance_m_max=Math.max(p.walking_distance_m_max,max);p.walking_minutes_min=p.walking_distance_m_min/perMinute;p.walking_minutes_max=p.walking_distance_m_max/perMinute;
     }else{
-     const feature={type:'Feature',properties:{osm_way_id:e.way_id,osm_segment_id:e.id,name:e.tags.name||null,classification:e.tags.highway,footway:e.tags.footway||null,walking_band:band.label,band_color:band.color,walking_minutes_min:min/perMinute,walking_minutes_max:max/perMinute,walking_distance_m_min:min,walking_distance_m_max:max,speed_m_s:speed,basis:'Shortest mapped-path walking estimate from the selected start; field verification required'},geometry:{type:'LineString',coordinates:[mix(a,z,t0),mix(a,z,t1)]}};
+     const feature={type:'Feature',properties:{...(e.tags.county_id!=null?{sidewalk_id:e.tags.county_id,segment_id:e.id}:{osm_way_id:e.way_id,osm_segment_id:e.id}),name:e.tags.name||null,classification:e.tags.highway,footway:e.tags.footway||null,walking_band:band.label,band_color:band.color,walking_minutes_min:min/perMinute,walking_minutes_max:max/perMinute,walking_distance_m_min:min,walking_distance_m_max:max,speed_m_s:speed,basis:'Shortest mapped-path walking estimate from the selected start; field verification required'},geometry:{type:'LineString',coordinates:[mix(a,z,t0),mix(a,z,t1)]}};
      features.push(feature);previous={feature,band,t1};
     }
    }
@@ -105,7 +105,7 @@ function origins(stations,routes,legacy=[]){
  }
  return out;
 }
-function featureCollection(result){return{type:'FeatureCollection',features:result.segments.map(s=>({type:'Feature',properties:{osm_way_id:s.edge.way_id,classification:s.edge.tags.highway,footway:s.edge.tags.footway||null,basis:'Mapped connected pedestrian path; field verification required'},geometry:{type:'LineString',coordinates:s.coordinates}}))};}
+function featureCollection(result){return{type:'FeatureCollection',features:result.segments.map(s=>({type:'Feature',properties:{...(s.edge.tags.county_id!=null?{sidewalk_id:s.edge.tags.county_id}:{osm_way_id:s.edge.way_id}),classification:s.edge.tags.highway,footway:s.edge.tags.footway||null,basis:'Mapped connected pedestrian path; field verification required'},geometry:{type:'LineString',coordinates:s.coordinates}}))};}
 
 const incomingByGraph=new WeakMap();
 function traceToward(graph,projectPoint,seeds,{startGap,endpoint,starts}){

@@ -61,6 +61,61 @@ function preserveSourceBaselines(w,current){
 function changes(w,current){if(w.signature&&w.signature!==current.signature)return{coverageChanged:true,items:[],missing:0,initial:[],errors:[]};const result=[],initial=[],errors=[];let missing=0;for(const [group,g]of Object.entries(current.groups)){if(!g.ok){errors.push({group,error:g.error});continue;}const old=w.baseline?.[group];if(!old){initial.push(group);continue;}const before=new Map(old.items.map(r=>[r.key,r])),after=new Set();for(const r of g.items){after.add(r.key);const a=before.get(r.key);if(!a){if(group==='overlaps'&&r.sourceGroups?.some(k=>!w.baseline?.[k]))continue;result.push({key:group+'|'+r.key,group,record:r,kind:r.type==='news'?'new-coverage':r.type==='overlap'?'new-overlap':r.createdAt&&Date.parse(r.createdAt)>Date.parse(old.at)?'new-record':'new-in-watch',fields:[],checkedAt:g.at,baselineAt:old.at});continue;}const fields=Object.keys(labels).filter(k=>JSON.stringify(a.values[k]??null)!==JSON.stringify(r.values[k]??null)).map(k=>({key:k,label:labels[k],before:a.values[k]??null,after:r.values[k]??null}));if(fields.length)result.push({key:group+'|'+r.key,group,record:r,kind:'updated',fields,checkedAt:g.at,baselineAt:old.at});}for(const r of group==='projects'?current.departures||[]:[]){if(!before.has(r.key)||after.has(r.key))continue;after.add(r.key);result.push({key:group+'|'+r.key,group,record:r,kind:'left-area',fields:[],checkedAt:g.at,baselineAt:old.at});}missing+=[...before.keys()].filter(k=>!after.has(k)).length;}return{coverageChanged:false,items:result,initial,errors,missing};}
 function reviewed(w,current,keys=null){if(w.scope.projectsOnly&&!current.groups.projects?.ok)throw Error('The published project check did not finish. Your baseline was retained.');if(w.signature&&w.signature!==current.signature&&keys)throw Error('Review the changed watch coverage first.');const out=structuredClone(w);out.baseline=w.signature&&w.signature!==current.signature?{}:out.baseline||{};for(const[group,g]of Object.entries(current.groups))if(g.ok){if(!keys){const items=g.items.map(cleanRecord);if(w.scope.projectsOnly&&group==='projects'&&w.signature===current.signature){const observed=new Set([...items,...(current.departures||[])].map(r=>r.key));for(const prior of out.baseline[group]?.items||[])if(!observed.has(prior.key))items.push(prior);}out.baseline[group]={at:g.at,items};continue;}const prior=out.baseline[group];if(!prior)continue;const selected=new Set(keys),items=new Map(prior.items.map(r=>[r.key,r]));for(const r of g.items)if(selected.has(group+'|'+r.key))items.set(r.key,cleanRecord(r));if(group==='projects')for(const r of current.departures||[])if(selected.has(group+'|'+r.key))items.delete(r.key);out.baseline[group]={at:prior.at,items:[...items.values()]};}out.signature=current.signature;out.reviewedAt=new Date().toISOString();return out;}
 
+// The weekly view is an index of pending comparisons, never part of a review baseline.
+const dayMs=86400000;
+function weekOf(today){
+ const start=today-((new Date(today).getUTCDay()+6)%7)*dayMs;
+ return {start,end:start+7*dayMs};
+}
+function observationId(change,watchId){
+ return stable([watchId,change.key,change.kind,change.fields.length?change.fields:change.record.values]);
+}
+function observeUpdates(watchUpdates,previous,today){
+ const seen=new Map();
+ for(const {watch,delta} of watchUpdates){
+  for(const change of delta?.items||[]){
+   const id=observationId(change,watch.id),prior=previous.get(id);
+   change.observedDay=Number.isFinite(prior)&&prior>0&&prior<=today?prior:today;
+   seen.set(id,change.observedDay);
+  }
+ }
+ // Keep dates through partial and failed checks, without keeping any watch contents.
+ if(watchUpdates.some(({delta})=>!delta||delta.coverageChanged||delta.errors.length||delta.initial.length)){
+  for(const [key,value] of previous)if(!seen.has(key))seen.set(key,value);
+ }
+ return seen;
+}
+function isScheduleChange(change){
+ return ['infrastructure','sr2t','schedule'].includes(change.record.type)&&
+  change.fields.some(f=>['start','finish','windows','timing','certainty'].includes(f.key));
+}
+function isUpcoming(change,today){
+ const {type,values:v}=change.record;
+ if(!['schedule','infrastructure','sr2t'].includes(type)||change.kind==='left-area')return false;
+ if([v.status,v.phase].some(x=>/\b(?:complete|completed|closed|closeout|cancelled|canceled|postponed|deferred|suspended|on hold)\b/i.test(x||'')))return false;
+ const windows=type==='infrastructure'?(v.windows||[]):[{start:v.start,finish:v.finish,scope:'construction'}];
+ return Array.isArray(windows)&&windows.some(w=>{
+  if(!['construction','permit'].includes(w?.scope))return false;
+  const start=G.dateRange(w.start),end=G.dateRange(w.finish);
+  return !!start&&start.first>today&&start.last<today+91*dayMs&&(!end||end.last>=start.first);
+ });
+}
+function matchesUpdate(change,filter,today){
+ switch(filter){
+ case 'all':return true;
+ case 'schedule-change':return isScheduleChange(change);
+ case 'new-infrastructure':return change.record.type==='infrastructure'&&['new-record','new-in-watch'].includes(change.kind);
+ case 'upcoming':return isUpcoming(change,today);
+ default:return change.record.type===filter;
+ }
+}
+function weeklySummary(entries,today){
+ const {start,end}=weekOf(today);
+ const recent=entries.filter(({change:c})=>c.observedDay>=start&&c.observedDay<end);
+ return {start,end,updates:recent.length,watches:new Set(recent.flatMap(e=>e.watches.map(w=>w.id))).size,
+  schedules:recent.filter(e=>isScheduleChange(e.change)).length,
+  upcoming:recent.filter(e=>isUpcoming(e.change,today)).length};
+}
 function projectFieldUpdate(change){
  return change.group==='projects'&&change.record.type==='project'&&change.kind==='updated'&&change.fields.length>0;
 }
@@ -144,5 +199,6 @@ function syncBookmarks(input,ids,published=[],at=new Date().toISOString()){
  return{watches:next,pending,changed:JSON.stringify(next)!==JSON.stringify(input)};
 }
 function scopeIds(ids){const result=[...new Set((ids||[]).map(x=>txt(x,160)).filter(Boolean))].sort();if(result.length>500)throw Error('Automatic following supports up to 500 saved projects. Existing watches were retained.');return result;}
-return{storageKey,savedWatchId,customLimit,limit,maxBytes,labels,scope,sourceOptional,sameArea,preserveSourceBaselines,project,reach,news,infrastructure,site,schedule,near,snapshot,changes,reviewed,groupUpdates,reviewUpdateCard,watch,read,write,parse,stable,cleanRecord,syncBookmarks};
+return{storageKey,savedWatchId,customLimit,limit,maxBytes,labels,scope,sourceOptional,sameArea,preserveSourceBaselines,project,reach,news,infrastructure,site,schedule,near,snapshot,changes,reviewed,groupUpdates,reviewUpdateCard,watch,read,write,parse,stable,cleanRecord,syncBookmarks,
+ observeUpdates,isScheduleChange,matchesUpdate,weeklySummary};
 });

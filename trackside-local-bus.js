@@ -310,7 +310,7 @@ async function addStopSites(footer,stopId,fingerprint,refit){
   }
   if(sites.length)refit();
 }
-function stopPopup(stop,hit,refit){
+function stopPopup(stop,hit,refit,onMainMap){
   const card=N('div','bus-stop-popup');
   const name=stop.stop_name||'Local bus stop',stopId='Stop ID '+stop.stop_id;
   const details=[name,stopId];
@@ -325,6 +325,23 @@ function stopPopup(stop,hit,refit){
     details.push(served);
   }
   if(hit)card.append(N('span','bus-stop-impact','Potential construction impact'));
+  const overview=B('Stop overview',async()=>{
+    overview.disabled=true;
+    try {
+      const bus=window.TracksideBusProjectFilter;
+      await bus.load();
+      const preferred=onMainMap ? mainRouteId||bus.route?.id : selectedRoute()?.line_id;
+      const served=bus.routesAtStop(stop.stop_id);
+      const match=served.find(entry=>entry.route.id===preferred)||served[0];
+      if(!match)throw Error('Stop is unavailable in the active network.');
+      if(!onMainMap){close();if(dialog.open)return;}
+      window.TracksideStopOverview.open(match.stop,match.route.id);
+    }catch{
+      overview.textContent='Retry stop overview';
+      refit();
+    }finally{overview.disabled=false;}
+  });
+  card.append(overview);
   const [lng,lat]=stop.geometry.coordinates;
   if(Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180){
     const coordinates=lat+','+lng;
@@ -365,7 +382,7 @@ function updateStopMarkers(layer,markers,stops,bounds,appearance,stopMap=map){
       const popup=dot.getPopup?.();
       if(card?.isConnected&&popup?.isOpen())popup.update();
     };
-    dot.bindPopup(()=>card??=stopPopup(stop,hit,refit),{
+    dot.bindPopup(()=>card??=stopPopup(stop,hit,refit,stopMap===map),{
       className:'bus-stop-card',maxWidth:300,
       maxHeight:Math.max(100,Math.min(300,(stopMap.getSize?.().y??420)-118)),
       autoPanPaddingTopLeft:[12,70],autoPanPaddingBottomRight:[12,12]
@@ -479,12 +496,13 @@ function canReuseScreen(line){
 function updateExportButtons(){
  $('busExport').disabled=$('busExportShapefile').disabled=screening||!lastScope||!visible.length;
 }
-async function scan(force=false,preparedSources=null){if(dirty){message('Finish or discard your unsaved coordination changes before refreshing.');return;}if(!network||!routeChoice.value){baseFindings=[];visible=[];selected=null;lastScope='';ui.set({busy:false,error:''});render();return;}const token=++scanGeneration,line=routeChoice.value;const restore=lastScope===line?{selected,page}:null;screening=true;baseFindings=[];visible=[];selected=null;page=0;lastScope='';ui.set({busy:true,rows:[],timeline:null,stats:[],selected:null,completed:false,error:''});clearDetailOverlays();renderDetail();updateExportButtons();message('Loading construction sources and screening full alignments and related stops…');$('busRefresh').disabled=true;try{loadingSources=true;if(preparedSources){const error=await preparedSources;if(error)throw error;}else await A.loadInfrastructure(force);loadingSources=false;if(token!==scanGeneration)return;if(!A.sourceResults.some(s=>s.ok))throw Error('Infrastructure sources are unavailable; no zero-impact conclusion can be drawn.');const rows=A.infrastructureRows,cacheKey=screeningKey(line),cached=screenCache.get(cacheKey);let result;if(!force&&cached?.rows===rows){result=cached.result;}else{message('Screening full route alignments and related stops against construction locations…');result=await calculate(rows,{route:line,distanceMeters:Number(distanceChoice.value)});screenCache.set(cacheKey,{rows,result});while(screenCache.size>8)screenCache.delete(screenCache.keys().next().value);}if(token!==scanGeneration)return;baseFindings=result.findings;selected=restore?.selected||null;page=restore?.page||0;lastScanAt=Date.now();lastScope=line;message('Loading coordination decisions…');await loadReviews();if(token!==scanGeneration)return;if(admin()&&network.is_active&&!screenCache.get(cacheKey)?.synchronized){try{await api.syncLocalBusFindings(network.fingerprint,line,result.findings,A.sourceResults.every(s=>s.ok&&!s.truncated));const entry=screenCache.get(cacheKey);if(entry?.result===result)entry.synchronized=true;}catch(e){reviewReady=false;reviewError='Screening could not be synchronized: '+e.message;}}if(token!==scanGeneration)return;message(screeningMessage(result.coverage));renderCoverage(result.coverage);screening=false;render();}catch(e){if(token===scanGeneration){baseFindings=[];visible=[];lastScope='';message('Screening unavailable: '+e.message);ui.set({error:'Screening unavailable. Results cannot establish that the route is unaffected.'});render();}}finally{loadingSources=false;if(token===scanGeneration){screening=false;ui.set({busy:false});$('busRefresh').disabled=false;updateExportButtons();if(!dirty)renderDetail();}}}
+async function scan(force=false,preparedSources=null){if(dirty){message('Finish or discard your unsaved coordination changes before refreshing.');return;}if(!network||!routeChoice.value){baseFindings=[];visible=[];selected=null;lastScope='';ui.set({busy:false,error:''});render();return;}const token=++scanGeneration,line=routeChoice.value;const restore=lastScope===line?{selected,page}:null;screening=true;baseFindings=[];visible=[];selected=null;page=0;lastScope='';ui.set({busy:true,rows:[],timeline:null,stats:[],selected:null,completed:false,error:''});clearDetailOverlays();renderDetail();updateExportButtons();message('Loading construction sources and screening full alignments and related stops…');$('busRefresh').disabled=true;try{loadingSources=true;if(preparedSources){const error=await preparedSources;if(error)throw error;}else await A.loadInfrastructure(force);loadingSources=false;if(token!==scanGeneration)return;if(!A.sourceResults.some(s=>s.ok||s.cached))throw Error('Infrastructure sources are unavailable; no zero-impact conclusion can be drawn.');const rows=A.infrastructureRows,cacheKey=screeningKey(line),cached=screenCache.get(cacheKey);let result;if(!force&&cached?.rows===rows){result=cached.result;}else{message('Screening full route alignments and related stops against construction locations…');result=await calculate(rows,{route:line,distanceMeters:Number(distanceChoice.value)});screenCache.set(cacheKey,{rows,result});while(screenCache.size>8)screenCache.delete(screenCache.keys().next().value);}if(token!==scanGeneration)return;baseFindings=result.findings;selected=restore?.selected||null;page=restore?.page||0;lastScanAt=Date.now();lastScope=line;message('Loading coordination decisions…');await loadReviews();if(token!==scanGeneration)return;if(admin()&&network.is_active&&!screenCache.get(cacheKey)?.synchronized){try{await api.syncLocalBusFindings(network.fingerprint,line,window.TracksideInfrastructureCache.currentFindings(result.findings,rows,A.sourceResults),A.sourceResults.every(s=>s.ok&&!s.truncated));const entry=screenCache.get(cacheKey);if(entry?.result===result)entry.synchronized=true;}catch(e){reviewReady=false;reviewError='Screening could not be synchronized: '+e.message;}}if(token!==scanGeneration)return;message(screeningMessage(result.coverage));renderCoverage(result.coverage);screening=false;render();}catch(e){if(token===scanGeneration){baseFindings=[];visible=[];lastScope='';message('Screening unavailable: '+e.message);ui.set({error:'Screening unavailable. Results cannot establish that the route is unaffected.'});render();}}finally{loadingSources=false;if(token===scanGeneration){screening=false;ui.set({busy:false});$('busRefresh').disabled=false;updateExportButtons();if(!dirty)renderDetail();}}}
 function screeningMessage(coverage){
  const notes=['Potential impacts require review.'];
  const partial=A.sourceResults.filter(s=>!s.ok||s.truncated);
  if(partial.some(s=>s.source?.id==='atl-utility'))notes.push('Atlanta utility permit coverage is incomplete.');
- if(partial.some(s=>s.source?.id!=='atl-utility'))notes.push('Some infrastructure sources are incomplete.');
+ const other=partial.filter(s=>s.source?.id!=='atl-utility');
+ if(other.length)notes.push(window.TracksideInfrastructureCache?.warning(other)||'Some infrastructure sources are incomplete.');
  if(coverage.unmapped||coverage.invalidGeometry)notes.push('Some records lack usable locations. See Sources & method.');
  if(reviewError)notes.push('Staff saves unavailable: '+reviewError);
  return notes.join(' ');
@@ -494,7 +512,7 @@ function renderCoverage(coverage){
  root.replaceChildren(P('Screened '+new Date().toLocaleString()+'. '+A.infrastructureRows.length+' records across all sources.'),
   P(coverage.unmapped+' unmapped and '+coverage.invalidGeometry+' unsupported locations could not be screened for proximity to any route.'),
   P(coverage.excluded+' completed, long-range, duplicate or high-capacity alignment records were excluded.'));
- for(const s of A.sourceResults)root.append(P(s.source.name+': '+(s.ok?s.count+' records'+(s.truncated?' · capped / incomplete':''):'Unavailable: '+s.error)));
+ for(const s of A.sourceResults)root.append(P(!s.ok&&window.TracksideInfrastructureCache?window.TracksideInfrastructureCache.warning([s]):s.source.name+': '+(s.ok?s.count+' records'+(s.truncated?' · capped / incomplete':''):'Unavailable: '+s.error)));
  root.append(link('MARTA GTFS route reference · checked '+reference.checked_at,reference.source_url),P('GTFS reference service effective date: '+(reference.effective_date||'Not provided')));
 }
 function setChoices(select,values,label){const previous=select.value;select.replaceChildren(new Option(label,''));for(const v of [...new Set(values.filter(Boolean))].sort())select.add(new Option(v,v));if([...select.options].some(o=>o.value===previous))select.value=previous;}
@@ -529,6 +547,7 @@ function render(){const r=selectedRoute();ui.set({staff:!!admin()});if(!r){visib
     const row=rows.get(f.project_id)||{sourceStatus:f.source_status};
     const timing=dateTools.constructionOutlook(row,today);
     timingByFinding.set(f,timing);
+    if(Object.hasOwn(dateTools.dateLabels,schedule))return dateTools.dateKind(row)===schedule;
     return !schedule||dateTools.matchesOutlook(timing,schedule);
    }).map(f=>({f,priority:findingPriority(f,today)}))
     .sort((a,b)=>a.priority.group-b.priority.group||a.priority.start-b.priority.start)
@@ -582,7 +601,7 @@ function selectFinding(id,pan=true){
   if(id!==selected){if(!canLeave())return;dirty=false;selected=id;const index=visible.findIndex(f=>f.project_id===id);if(index>=0)page=Math.floor(index/20);renderList();renderDetail();updateTimelineSelection(previous);paintDetail();}
   const index=visible.findIndex(f=>f.project_id===id),targetPage=index>=0?Math.floor(index/20):page;if(targetPage!==page){page=targetPage;renderList();}const f=visible.find(f=>f.project_id===id);if(pan&&f?.anchor)busMap.setView([f.anchor[1],f.anchor[0]],Math.max(busMap.getZoom(),14),{animate:false});
 }
-function phaseTiming(w){if(w.kind==='start-only'||w.kind==='finish-only')return 'Timing incomplete';if(w.kind==='invalid')return 'Dates need review';return 'Timing unknown';}
+function phaseTiming(w){if(w.kind==='start-only'||w.kind==='finish-only')return window.TracksideInfrastructureDates.dateLabels[w.kind];if(w.kind==='invalid')return 'Dates need review';return 'Timing unknown';}
 function manualDates(f){
  const row=A.infrastructureRows.find(row=>row.id===f.project_id);
  return row?.constructionPhases?.length||row?.phases?.length?null:row?.manualSchedule;

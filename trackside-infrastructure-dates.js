@@ -84,6 +84,10 @@
   function scheduleSummary(row){
     if(row.permit)return 'Permitted utility work · '+land.dateLabel(row.start)+' – '+land.dateLabel(row.finish);
     if(row.gdotSchedule&&!row.manualSchedule)return gdotSummary(row.gdotSchedule);
+    const kind=dateKind(row);
+    if(kind==='finish-only')return 'Finish only · '+endpointLabel(row,'finish');
+    if(kind==='start-only')return 'Start only · '+endpointLabel(row,'start');
+    if(kind==='both')return 'No construction dates published';
     return endpointLabel(row,'start')+' → '+endpointLabel(row,'finish');
   }
   function gdotDetails(row){
@@ -181,6 +185,34 @@
     };
   }
 
+  // Date availability is separate from the published phase. An overdue
+  // finish is a review flag within these records, never another project.
+  const dateLabels = Object.freeze({
+    'both-known':'Start and finish','start-only':'Start only',
+    'finish-only':'Finish only',both:'Neither date',invalid:'Invalid dates'
+  });
+  function dateKind(row) {
+    if(row.permit)return 'permit';
+    const dates=coverage(row);
+    if(dates.invalid)return 'invalid';
+    if(dates.missingStart)return dates.missingFinish?'both':'finish-only';
+    return dates.missingFinish?'start-only':'both-known';
+  }
+  function scheduleCounts(rows,today=atlantaDay()){
+    const dates=Object.fromEntries(Object.keys(dateLabels).map(key=>[key,0]));
+    const overdue=[],issues=[];
+    let permits=0,overlaps=0;
+    for(const row of rows){
+      if(row.screen==='overlap')overlaps++;
+      if(row.permit){permits++;continue;}
+      dates[dateKind(row)]++;
+      const status=constructionOutlook(row,today);
+      if(status.issue==='overdue')overdue.push(row.id);
+      if(status.group==='timing-review'&&!row.possibleMatches?.length)issues.push(row.id);
+    }
+    return {dates,permits,overlaps,overdue,issues};
+  }
+
   function atlantaDay(now = new Date()) {
     const parts = new Intl.DateTimeFormat('en-US', {
       timeZone: 'America/New_York', year: 'numeric', month: 'numeric', day: 'numeric'
@@ -213,7 +245,8 @@
     inactive: 'On hold or canceled',
     completed: 'Completed'
   });
-  const impactFilters=Object.entries(outlookLabels).filter(([key])=>!['completed','inactive'].includes(key));
+  const impactFilters=[...Object.entries(outlookLabels).filter(([key])=>!['completed','inactive'].includes(key)),
+    ...Object.entries(dateLabels).map(([key,label])=>[key,'Dates · '+label])];
   // A permit authorizes a window. Its dates do not establish construction status.
   // Capital comparison filters use the selected window regardless of its source.
   function timingAllowed(value,category='',program=''){
@@ -315,13 +348,12 @@
     if (Object.hasOwn(outlookLabels,filter)) return matchesOutlook(constructionOutlook(row,today??atlantaDay()),filter);
     if (filter === 'manual') return Boolean(row.manualSchedule);
     if (filter === 'changed') return agencyChanged(row);
+    if (Object.hasOwn(dateLabels,filter)) return dateKind(row)===filter;
     const dates = coverage(row);
     switch (filter) {
       case 'missing': return dates.missingStart || dates.missingFinish;
       case 'start': return dates.missingStart;
       case 'finish': return dates.missingFinish;
-      case 'both': return dates.missingStart && dates.missingFinish;
-      case 'invalid': return dates.invalid;
       default: return true;
     }
   }
@@ -413,5 +445,5 @@
     return record;
   }
 
-  return {segmentsDisagree, eligible, apply, verifiedReview, endpointLabel, gdotSummary, gdotDetails, scheduleSummary, routeEndpointLabel, routeConstructionLabel, projectDateSources, routeDateSources, agencyChanged, reviewSnapshot, reviewNeeded, coverage, atlantaDay, permitCoverage, outlookLabels, reviewPriority, reviewActions, impactFilters, timingAllowed, constructionOutlook, matchesOutlook, matchesFilter, matchesSearch, validate, findingSchedule, verifiedSchedule, certainty};
+  return {segmentsDisagree, eligible, apply, verifiedReview, endpointLabel, gdotSummary, gdotDetails, scheduleSummary, routeEndpointLabel, routeConstructionLabel, projectDateSources, routeDateSources, agencyChanged, reviewSnapshot, reviewNeeded, coverage, dateLabels, dateKind, scheduleCounts, atlantaDay, permitCoverage, outlookLabels, reviewPriority, reviewActions, impactFilters, timingAllowed, constructionOutlook, matchesOutlook, matchesFilter, matchesSearch, validate, findingSchedule, verifiedSchedule, certainty};
 });

@@ -1,5 +1,9 @@
 # Share this map view
 
+When public infrastructure is visible, **Share view** saves the selected program, jurisdiction, municipality, type, search text, timing filter, alignment and distance, comparison dates, overlap setting, permit visibility, and inclusion of completed work, long-range plans and possible duplicates. It also restores the open public infrastructure panel. The recipient sees the latest available records for those filters. When a selected option is unavailable, the Tracker leaves the layer off and explains why. Saved recovery data carries a warning. Staff reviews and notes stay private.
+
+At a local bus stop, **Share view** includes the exact stop ID and the route being previewed. The recipient sees the same quarter-mile circle and nearby work from the available public feeds. The active project route filter stays independent until the recipient opens the previewed route. If the route no longer serves that stop, the Tracker reports the missing connection.
+
 Choose the small **Share view** link beside **Hide panel** at the top of the tools panel, then **Copy link**. A coworker can open the public view without creating an account. A received view waits for the current project and route library, then restores display settings and any required optional layers.
 
 The link includes the map center and zoom; development status, search, type, station/corridor, station radius, residential-unit range, verification-date range, county, recent-update and DRI filters; pin clustering; rail, route, project, infrastructure, boundary, parcel, local-bus/stop and SR2T visibility; local-bus map search; SR2T map filters; a completed custom study buffer/polygon; and a selected public project, station, route, infrastructure item or SR2T site when applicable. Route references use stable uploaded IDs, with names for built-in rail references. Camera positions may differ by a fraction of a screen pixel when Leaflet fits a different screen size.

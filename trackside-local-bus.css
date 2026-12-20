@@ -153,3 +153,33 @@
   .bus-workspace-actions .land-button, .bus-export-actions .land-button { padding: 6px 9px; font-size: 12px; }
   #busWindowsSection > summary { padding-block: 4px; }
 }
+
+.bus-stop-picker{margin:10px 0;font-size:13px;color:#174a83}
+.bus-stop-picker summary,.stop-overview summary{font-weight:700;cursor:pointer;color:#174a83;padding:6px 0}
+.bus-stop-picker select,.stop-route select{width:100%;min-width:0;padding:8px;background:white;border:1px solid #c7d8ed;border-radius:6px;color:#122e54;font:600 13px "DM Sans",sans-serif}
+.stop-overview{padding:16px 20px 30px;color:#182b43;font:14px/1.45 "DM Sans",sans-serif;overflow-wrap:anywhere}
+.stop-overview .stop-eyebrow{font-size:12px;text-transform:uppercase;letter-spacing:.065em;font-weight:700;color:#50627b}
+.stop-overview h2,.stop-overview h3{color:#122e54;font:700 26px/1.16 Fraunces,Georgia,serif;margin:8px 0 12px}
+.stop-overview h2{font-size:25px;text-wrap:balance}
+.leaflet-tooltip.stop-overview-label{width:max-content;max-width:min(220px,55vw);white-space:normal;overflow-wrap:break-word;text-align:center;color:#122e54;font-size:12px;line-height:1.25}
+.stop-overview h3{font-size:19px;margin:0 0 5px}
+.stop-route{display:flex;align-items:center;gap:10px;padding:8px 10px;background:#f4f7fc;border:1px solid #d7e0ed;border-radius:8px}
+.stop-route:before{content:'';width:20px;border-top:4px solid var(--stop-route);flex:none}
+.stop-preview-label{display:block;font-size:12px;font-weight:700;color:#405978;margin:0 0 5px}
+.stop-route-box .stop-note{margin:6px 0 0}
+.stop-upcoming .stop-retry{margin-top:6px;font-size:12px}
+.stop-actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 16px}
+.stop-actions .area-view-button{font-size:13px;line-height:22px;text-decoration:none}
+.stop-actions a.area-view-button{background:#174a83;color:white}
+.stop-actions a.area-view-button:hover{background:#122e54}
+.stop-upcoming{border-radius:9px;background:#eaf2fc;padding:12px 14px;font-size:13px}
+.stop-upcoming strong{display:block;color:#122e54;font-size:15px;margin-bottom:3px}
+.stop-group{margin-top:19px}
+.stop-group p,.stop-upcoming p{margin:3px 0}
+.stop-group .stop-note,.stop-upcoming .stop-note{font-size:12px;line-height:1.42;color:#50627b}
+.stop-entry{padding:9px 0;border-bottom:1px solid #d7e0ed}
+.stop-entry .stop-record{background:none;border:0;color:#12375e;font:700 14px/1.4 "DM Sans",sans-serif;text-align:left;cursor:pointer;overflow-wrap:anywhere;padding:0}
+.stop-record:hover,.stop-record:focus-visible{text-decoration:underline;text-underline-offset:3px}
+.stop-entry .stop-note{margin-left:17px}
+.stop-overview :is(button,a,summary,select):focus-visible,.bus-stop-picker :focus-visible{outline:2px solid #174a83;outline-offset:3px}
+@media(max-width:620px){.stop-overview{padding:12px 16px 30px}.stop-actions .area-view-button{min-height:44px;line-height:28px}}

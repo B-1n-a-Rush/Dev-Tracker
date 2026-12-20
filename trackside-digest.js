@@ -68,7 +68,7 @@ async function sources(targets,force){
  if(spatial){
   if(out.routes.status==='fulfilled'){try{const schedules=await api.listDigestSchedules(routeCatalog.filter(r=>!TracksideTransitCatalog.existing(r)).map(r=>r.id));groups.schedules={ok:true,items:schedules.map(r=>C.schedule(r,routeCatalog.find(x=>String(x.id)===String(r.route_id)))),at:new Date().toISOString()};}catch(e){groups.schedules={ok:false,error:e.message,at};}}else groups.schedules={ok:false,error:'Published transit routes are unavailable.',at};
   if(out.sr2t.status==='fulfilled'){try{const sites=out.sr2t.value,meta=sites.length?(await api.listLocalBusNetworks()).find(n=>n.is_active):null;if(sites.length&&!meta)throw Error('No active stop reference is available for published SR2T locations.');groups.sr2t={ok:true,items:sites.map(r=>C.site(r,meta?.fingerprint)),at};}catch(e){groups.sr2t={ok:false,error:e.message,at};}}else groups.sr2t={ok:false,error:out.sr2t.reason.message,at};
-  const coverage=A.sourceResults||[];for(const r of coverage){if(r.source.kind==='utility-permit')continue;const rows=(A.infrastructureRows||[]).filter(row=>(row.identitySourceId||row.source.id)===r.source.id&&!G.isImportedRapidTransit(row)&&!row.possibleMatches?.length&&!row.longRange);groups['infra:'+r.source.id]={ok:out.infrastructure?.status==='fulfilled'&&r.ok&&!r.truncated,error:out.infrastructure?.status==='rejected'?'Infrastructure refresh failed; previous baseline retained.':r.truncated?'Source is capped; review baseline retained.':r.error||'',items:rows.map(C.infrastructure),at:A.loadedAt?new Date(A.loadedAt).toISOString():at};}
+  const coverage=A.sourceResults||[];for(const r of coverage){ const rows=(A.infrastructureRows||[]).filter(row=>(row.identitySourceId||row.source.id)===r.source.id&&!G.isImportedRapidTransit(row)&&!row.possibleMatches?.length&&!row.longRange);groups['infra:'+r.source.id]={ok:out.infrastructure?.status==='fulfilled'&&r.ok&&!r.truncated,error:out.infrastructure?.status==='rejected'?'Infrastructure refresh failed; previous baseline retained.':r.truncated?'Source is capped; review baseline retained.':r.error||'',items:rows.map(C.infrastructure),at:A.loadedAt?new Date(A.loadedAt).toISOString():at};}
   if(!coverage.length)groups['infra:unavailable']={ok:false,error:'Official infrastructure coverage is unavailable.',at};
  }
  for(const g of Object.values(groups))for(const r of g.items||[])recordMap.set(r.key,r);
@@ -130,27 +130,66 @@ async function followArea(seed){
  }catch(e){if(run===generation)say(e.message,true);}
  finally{if(run===generation){busy=false;render();}}
 }
+function startMissing(w,current,groups){
+ if(busy)return;
+ try{
+  const latest=C.read(localStorage),stored=latest.find(entry=>entry.id===w.id);
+  if(!stored||stored.signature!==w.signature||current.signature!==w.signature)throw Error('Watch changed. Check for updates before starting new sources.');
+  for(const key of groups){
+   const group=current.groups[key];
+   if(group?.ok&&!stored.baseline[key])stored.baseline[key]={at:group.at,items:group.items.map(C.cleanRecord)};
+  }
+  commit(latest);
+  render();
+  say('New sources added. Pending updates are unchanged.');
+ }catch(error){say(error.message,true);}
+}
 function selectedWatch(){return watches.find(w=>w.id===selection);}
 function delta(w){const r=results.get(w.id);return r&&!r.error?C.changes(w,r):null;}
+const observationKey='trackside-following-observed-v1';
+let observations=new Map(),observationWarning=false;
+function firstSeen(){
+ if(storageError||busy)return;
+ const today=window.TracksideInfrastructureDates.atlantaDay();
+ try{
+  const saved=localStorage.getItem(observationKey);
+  if(saved)observations=new Map(JSON.parse(saved));
+  observations=C.observeUpdates(watchUpdates,observations,today);
+  const json=JSON.stringify([...observations]);
+  if(json.length>240000)throw Error('Too many pending comparisons');
+  if(saved!==json&&watches.length)localStorage.setItem(observationKey,json);
+  else if(!watches.length&&saved)localStorage.removeItem(observationKey);
+  observationWarning=false;
+ }catch{
+  observations=C.observeUpdates(watchUpdates,observations,today);
+  observationWarning=true;
+ }
+}
 function render(){
  for(const id of ['digestAdd','digestSaved','digestCheck','digestImport'])$(id).disabled=busy||!!storageError||id==='digestCheck'&&!watches.length;$('digestExport').disabled=!watches.length||!!storageError;$('digestImport').disabled=busy;
  const list=$('digestWatches');list.replaceChildren();
  if(selection&&!selectedWatch())selection='';
  watchUpdates=watches.map(watch=>({watch,delta:delta(watch)}));
+ firstSeen();
  allUpdates=C.groupUpdates(watchUpdates);
+ allUpdates.sort((a,b)=>(b.change.observedDay||0)-(a.change.observedDay||0));
  if(!watches.length)list.append(P('No watches yet. Save a project, or choose Add a watch to follow a station, route or drawn study area.'));
- else list.append(watchButton('','All watches',allUpdates.length+' '+(allUpdates.length===1?'update':'updates')));
+ else list.append(watchButton('','All watches','All pending updates',allUpdates.length));
  for(const {watch:w,delta:d} of watchUpdates){
   const count=d?.items.length||0;
   const summary=scopeLabel(w.scope)+' · '+(results.get(w.id)?count+' '+(count===1?'update':'updates'):'check needed');
-  list.append(watchButton(w.id,w.name,summary));
+  list.append(watchButton(w.id,w.name,summary,d?count:null));
  }
  badge.textContent=String(allUpdates.length);badge.hidden=!allUpdates.length;renderFollowingTab();window.TracksideDigestMapReview?.refresh();
 }
-function watchButton(id,title,summary){
+function watchButton(id,title,summary,count){
  const b=B('',()=>{if(!mayLeave())return;hideForm();selection=id;filter='all';page=1;render();});
  b.className='digest-watch';b.setAttribute('aria-pressed',String(id===selection));
- b.append(N('strong','',title),N('small','',summary));
+ b.append(N('strong','',title));
+ b.title=summary;
+ if(count!=null)b.append(N('span','digest-watch-count',String(count)));
+ else b.append(N('small','','Check needed'));
+ b.setAttribute('aria-label',title+' · '+(count!=null?count+' pending':'Check needed'));
  return b;
 }
 function watchedStationName(scope){
@@ -175,7 +214,7 @@ function scopeLabel(s){
  else area=(s.type==='route'?'Transit route':'Station')+' · '+radiusLabel(s.radius)+' proximity';
  return area+' · '+watchCoverage(s);
 }
-function showValue(value,key,before=false){if(key==='reach_boundary'&&value)return before?'Previous imported boundary':'Updated imported boundary';if(value===null||value===undefined||value==='')return 'Not supplied';if(key==='location'&&typeof value==='string')return before?'Previously recorded geometry':'Updated published geometry';if(typeof value==='number')return value.toLocaleString();if(key==='windows'&&Array.isArray(value))return value.map(w=>(w.phase||'Published timing')+': '+(w.start||'Start unknown')+' → '+(w.finish||'Finish unknown')+' ('+(w.scope==='construction'?'construction':'project context; construction timing unknown')+'; '+w.certainty+')').join('\n');if(Array.isArray(value))return value.map(v=>typeof v==='object'?Object.entries(v).filter(([,x])=>x!==''&&x!==null).map(([k,x])=>k+': '+x).join(' · '):String(v)).join('\n')||'None recorded';if(typeof value==='object')return JSON.stringify(value);return String(value);}
+function showValue(value,key,before=false){if(key==='reach_boundary'&&value)return before?'Previous imported boundary':'Updated imported boundary';if(value===null||value===undefined||value==='')return 'Not supplied';if(key==='location'&&typeof value==='string')return before?'Previously recorded geometry':'Updated published geometry';if(key==='start'||key==='finish')return G.dateLabel(value);if(typeof value==='number')return value.toLocaleString();if(key==='windows'&&Array.isArray(value))return value.map(windowDescription).join('\n');if(Array.isArray(value))return value.map(v=>typeof v==='object'?Object.entries(v).filter(([,x])=>x!==''&&x!==null).map(([k,x])=>k+': '+x).join(' · '):String(v)).join('\n')||'None recorded';if(typeof value==='object')return JSON.stringify(value);return String(value);}
 function typeName(type){return {reach:'MARTA Reach zone',project:'Development',infrastructure:'Infrastructure',schedule:'Transit schedule',sr2t:'SR2T',news:'Approved coverage',overlap:'Potential simultaneous window'}[type]||type;}
 function card(change,w,{mapReview=false,watchNames=null,review=()=>ack(w,[change.key])}={}){const r=change.record,el=N('article','digest-card');const area=w.scope.projectsOnly&&r.type==='project';
  const projectReason=change.kind==='left-area'?'No longer matches this area':['new-record','new-in-watch'].includes(change.kind)?'New to this area':change.fields.some(f=>f.key==='status')?'Status changed':'Project details changed';
@@ -200,43 +239,143 @@ function card(change,w,{mapReview=false,watchNames=null,review=()=>ack(w,[change
 function renderResult(w){const root=$('digestResults');root.replaceChildren();if(!w&&watches.length){renderAllWatches(root);return;}if(!w){const e=N('div','digest-empty');e.append(N('h3','','Follow the places that matter'),P('Watch a station, route, Reach zone or study area. Return here to compare current published values with your reviewed baseline.'),P('A first watch establishes a starting point; it does not label every existing project as new.'));root.append(e);return;}
  root.append(N('h3','',w.name),P(scopeLabel(w.scope)),N('p','digest-meta','Watch started '+date(w.createdAt)+'. Last review action '+date(w.reviewedAt)+'.'));
  const actions=N('div','digest-actions');actions.append(B('Manage this watch',()=>selectFollowingTab('manage')));if(w.scope.type!=='projects')actions.append(B('Show watched area',()=>showArea(w)));root.append(actions);
- const current=results.get(w.id),d=delta(w);if(!current){root.append(P('Choose Check live sources to compare against this watch’s saved baseline.'));return;}if(current.error){root.append(N('p','digest-warning',current.error));return;}
+ const current=results.get(w.id),d=watchUpdates.find(item=>item.watch.id===w.id)?.delta;if(!current){root.append(P('Choose Check live sources to compare against this watch’s saved baseline.'));return;}if(current.error){root.append(N('p','digest-warning',current.error));return;}
  if(w.scope.projectsOnly&&!current.groups.projects?.ok){root.append(N('p','digest-warning','Published projects could not be checked. Your last reviewed baseline was retained.'));return;}
  if(d.coverageChanged){const reset=B('Use updated coverage & start baseline',()=>ack(w));reset.disabled=busy;root.append(N('p','digest-warning','This watch’s coverage changed. Counts from different alignments, areas or selections are not comparable. Inspect the updated coverage, then deliberately establish a new baseline.'),reset);return;}
  if(w.scope.projectsOnly&&w.scope.type!=='reach'&&d.items.length&&window.TracksideDigestMapReview&&$('workspacePanel')){const review=B('Review on map',()=>openMapReview(w.id));review.disabled=busy;actions.prepend(review);}
- const header=N('div','digest-filterbar');header.append(N('strong','',d.items.length+(w.scope.projectsOnly?' project changes':' changed records')));if(!w.scope.projectsOnly)header.append(changeTypeFilter(w));const markAll=B(d.initial.length?'Start missing baselines':'Mark all available updates reviewed',()=>ack(w));markAll.disabled=busy;header.append(markAll);root.append(header);
- if(d.errors.length)root.append(N('p','digest-warning',d.errors.length+' source checks are incomplete. Their saved baselines are retained; they cannot establish that nothing changed.'));
- if(d.initial.length)root.append(P(d.initial.length+' newly available source groups need a first baseline; existing records from those groups are not labeled new.'));
+ const header=N('div','digest-filterbar');header.append(N('strong','',d.items.length+(w.scope.projectsOnly?' project changes':' changed records')));if(!w.scope.projectsOnly)root.append(filterBar(w,d.items));const markAll=B('Mark all available updates reviewed',()=>ack(w));markAll.disabled=busy;header.append(markAll);root.append(header);
+ if(d.errors.length)root.append(N('p','digest-warning',coverageWarning(d.errors)));
+ if(d.initial.length){
+  const permit=d.initial.some(name=>A.sourceResults.some(s=>s.source.kind==='utility-permit'&&name==='infra:'+s.source.id));
+  const start=B('Start missing baselines',()=>startMissing(w,current,d.initial));start.disabled=busy;
+  root.append(P((permit?'Atlanta utility permits are now available. ':'')+'Set a starting point for newly available sources without reviewing other changes.'),start);
+ }
  if(d.missing)root.append(P(d.missing+' previously seen records are absent from the current covered selection. This does not establish completion, cancellation or removal from the source.'));
- const visible=d.items.filter(c=>w.scope.projectsOnly||filter==='all'||c.record.type===filter);if(!visible.length){const empty=N('div','digest-empty');empty.append(N('h3','',d.errors.length?'Some sources could not be compared':d.initial.length?'Start your comparison baseline':filter==='all'?'You’re up to date with available checks':'No changes of this type'),P(d.initial.length?'Existing records in newly available sources need a starting baseline before future changes can be compared. Your earlier review history is retained.':'A check does not mark records reviewed. Net field changes will stay here until you mark them reviewed.'));root.append(empty);}for(const c of visible.slice(0,page*35))root.append(card(c,w));if(visible.length>page*35)root.append(B('Show more changes',()=>{page++;renderResult(w);}));
+ const today=window.TracksideInfrastructureDates.atlantaDay();
+ const visible=d.items.filter(c=>w.scope.projectsOnly||C.matchesUpdate(c,filter,today));if(!visible.length){const empty=N('div','digest-empty');empty.append(N('h3','',d.errors.length?'Some sources could not be compared':d.initial.length?'Start your comparison baseline':filter==='all'?'You’re up to date with available checks':'No changes of this type'),P(d.initial.length?'Existing records in newly available sources need a starting baseline before future changes can be compared. Your earlier review history is retained.':'A check does not mark records reviewed. Net field changes will stay here until you mark them reviewed.'));root.append(empty);}for(const c of visible.slice(0,page*35))root.append(feedCard({change:c,watches:[w]},w));if(visible.length>page*35)root.append(B('Show more changes',()=>{page++;renderResult(w);}));
  renderCoverage(root,current.groups.news,w);
  const inventory=N('details','digest-inventory');inventory.append(N('summary','','Preview watched published records'));let count=0;for(const[group,g]of Object.entries(current.groups))if(g.ok&&group!=='overlaps')for(const r of g.items){if(count++<100)inventory.append(P(typeName(r.type)+' · '+r.title));}inventory.append(P(count+' records in available source groups'+(count>100?' · first 100 listed':'')+'.'));root.append(inventory);
  const coverage=N('details','digest-coverage');coverage.append(N('summary','','Check coverage & limits'));for(const[group,g]of Object.entries(current.groups))coverage.append(P(group+' · '+(g.ok?g.items.length+' matched records · data retrieved '+date(g.at)+(g.partial?' · '+g.error:''):g.error)));
  if(w.scope.projectsOnly){root.append(coverage);return;}
  coverage.append(P('Infrastructure inventories may be incomplete. Long-range plans and possible duplicate imports are excluded. Missing locations cannot be assigned to an area. Potential simultaneous windows use complete construction-phase dates within the coming five years; project-context dates and missing endpoints are excluded. A shared route or area does not establish physical overlap, a detour or a service interruption.'));if(w.scope.type==='bus')coverage.append(P('Local bus geometry comes from the active imported network. Its operational verification status is '+(busNetwork?.verification_status||'unavailable')+'; modes use the existing verified code/name reference.'));root.append(coverage);
 }
-function changeTypeFilter(w){
+const dayLabel=day=>new Date(day).toLocaleDateString('en-US',{timeZone:'UTC',month:'short',day:'numeric'});
+function formatWeek({start,end}){
+ return new Intl.DateTimeFormat('en-US',{timeZone:'UTC',month:'short',day:'numeric',year:'numeric'}).formatRange(new Date(start),new Date(end-86400000));
+}
+function showWeek(root,today){
+ const summary=C.weeklySummary(allUpdates,today);
+ const heading=N('div','digest-week');
+ heading.append(N('h3','','This week'),N('span','',formatWeek(summary)));
+ root.append(heading);
+ const n=summary.updates,w=summary.watches;
+ let line=n+' pending update'+(n===1?'':'s')+' first seen this week';
+ if(w)line+=' across '+w+(w===1?' watch':' watches');
+ line+='.';
+ if(summary.schedules)line+=' '+summary.schedules+' schedule change'+(summary.schedules===1?'':'s')+'.';
+ if(summary.upcoming)line+=' '+summary.upcoming+' with starts in the next 90 days.';
+ const earlier=allUpdates.length-n;
+ if(earlier)line+=' '+earlier+' earlier update'+(earlier===1?'':'s')+' pending.';
+ root.append(N('p','digest-week-summary',busy?'Checking watches…':line));
+ if(observationWarning)root.append(N('p','digest-warning','This browser could not save first-seen dates. Weekly counts may reset on reload.'));
+}
+function filterBar(w,items){
+ const bar=N('div','digest-quick-filters');
+ bar.setAttribute('role','group');bar.setAttribute('aria-label','Filter updates');
+ const options=[['all','All '+items.length],['project','Development'],['schedule-change','Schedule changes'],
+  ['new-infrastructure','New infrastructure'],['upcoming','Upcoming work']];
+ const pick=key=>{
+  filter=key;page=1;renderResult(w);
+  $('digestResults').querySelector('[data-update-filter][aria-pressed=true],.digest-quick-filters select')?.focus({preventScroll:true});
+ };
+ for(const [key,label] of options){
+  const item=B(label,()=>pick(key));
+  item.dataset.updateFilter=key;
+  item.setAttribute('aria-pressed',String(filter===key));
+  bar.append(item);
+ }
  const kinds=N('select');kinds.setAttribute('aria-label','Digest record type');
- for(const [value,label] of [['all','All changes'],['project','Development'],['news','Approved coverage'],['infrastructure','Infrastructure'],['schedule','Transit schedules'],['sr2t','SR2T'],['overlap','Potential overlaps']])kinds.add(new Option(label,value));
- kinds.value=filter;
- kinds.addEventListener('change',()=>{filter=kinds.value;page=1;renderResult(w);kinds.blur();$('digestResults').querySelector('select')?.focus({preventScroll:true});});
- return kinds;
+ for(const [value,label] of [['','More types'],['news','Approved coverage'],['infrastructure','All infrastructure'],['schedule','Transit schedules'],['sr2t','SR2T'],['overlap','Potential overlaps'],['reach','Reach zones']])kinds.add(new Option(label,value));
+ kinds.value=options.some(([key])=>key===filter)?'':filter;
+ kinds.addEventListener('change',()=>pick(kinds.value||'all'));
+ bar.append(kinds);
+ if(filter==='upcoming')bar.append(P('Updates with a published start in the next 90 days. Permit windows do not confirm field work.'));
+ if(filter==='new-infrastructure')bar.append(P('Infrastructure newly seen in a watch. A project may have been published earlier.'));
+ return bar;
+}
+function windowDescription(win){
+ const text=[win.start?G.dateLabel(win.start):'Start unknown',win.finish?G.dateLabel(win.finish):'Finish unknown'].join(' – ');
+ if(win.scope==='permit')return 'Permit window · '+text+' · Field work unconfirmed';
+ const label=win.scope==='construction'?(win.phase||'Construction'):'Project dates, construction unconfirmed';
+ return label+' · '+text+' · '+(win.certainty||'Certainty unknown');
+}
+function timingChange(field){
+ if(field.key!=='windows'||field.before?.length!==1||field.after?.length!==1)return field;
+ const old=field.before[0],next=field.after[0];
+ if(old.scope!==next.scope||next.scope==='project-context')return field;
+ const keys=['start','finish'].filter(k=>old[k]!==next[k]);
+ if(keys.length!==1)return field;
+ const key=keys[0],end=key==='start'?'start':'finish';
+ const label=next.scope==='permit'?'Permit '+end+' (work unconfirmed)':(next.certainty==='confirmed'?'Confirmed ':'Estimated ')+end;
+ return {key,label,before:old[key],after:next[key]};
+}
+function feedCard(entry,w){
+ const {change:c,watches:matches}=entry,r=c.record,v=r.values;
+ const el=N('article','digest-feed-row'),body=N('div','digest-feed-body');
+ const names=w?[]:matches.map(m=>m.name);
+ const kind=C.isScheduleChange(c)?'Schedule change':C.matchesUpdate(c,'new-infrastructure')?'New infrastructure':typeName(r.type);
+ const meta=[kind,...names,c.observedDay?'First seen '+dayLabel(c.observedDay):''].filter(Boolean);
+ body.append(N('div','digest-feed-type',meta.join(' · ')),N('h4','',r.title));
+ const priority=['windows','start','finish','status','units','phase'];
+ const first=priority.map(key=>c.fields.find(x=>x.key===key)).find(Boolean)||c.fields[0];
+ const field=first&&timingChange(first);
+ if(field){
+  const line=N('p','digest-change-line');
+  const format=(value,prior)=>showValue(value,field.key,prior);
+  line.append(document.createTextNode(field.label+' · '+format(field.before,true)+' → '),N('strong','',format(field.after,false)));
+  body.append(line);
+ }else if(v.windows?.length)body.append(N('p','digest-change-line',showValue(v.windows,'windows')));
+ else{
+  const reason={'new-record':'New published record','new-in-watch':'New in this watch','new-coverage':'New approved article','new-overlap':'Potential simultaneous work','left-area':'No longer in this area'}[c.kind];
+  body.append(N('p','digest-change-line',[reason,v.status||v.phase,v.start&&G.dateLabel(v.start),v.finish&&G.dateLabel(v.finish)].filter(Boolean).join(' · ')));
+ }
+ const review=w?()=>ack(w,[c.key]):()=>ackUpdateCard(entry);
+ const detail=card(c,w||matches[0],{review,watchNames:names.length>1?names:null});
+ const mark=detail.querySelector('.digest-actions button:last-child');
+ mark.classList.add('digest-reviewed');
+ if(matches.length===1)mark.textContent='Reviewed';
+ mark.setAttribute('aria-label','Mark '+r.title+' reviewed'+(matches.length>1?' in '+matches.length+' watches':''));
+ const expand=N('details','digest-more');
+ expand.append(N('summary','',c.fields.length>1?'Details · '+c.fields.length+' changes':'Details & source'),detail);
+ body.append(expand);
+ el.append(body,mark);
+ return el;
+}
+function coverageWarning(errors){
+ const groups=new Set(errors.map(e=>e.group));
+ const affected=(A.sourceResults||[]).filter(r=>groups.has('infra:'+r.source.id));
+ const named=window.TracksideInfrastructureCache?.warning(affected);
+ const count=groups.size===1?'1 source check is incomplete.':groups.size+' source checks are incomplete.';
+ return [named,count,'Previous comparisons are preserved. Use Check for updates to retry.'].filter(Boolean).join(' ');
 }
 function renderAllWatches(root){
- root.append(N('h3','','All watches'));
- const header=N('div','digest-filterbar');
- header.append(N('strong','',allUpdates.length+' '+(allUpdates.length===1?'update':'updates')),changeTypeFilter());
- root.append(header);
+ const today=window.TracksideInfrastructureDates.atlantaDay();
+ showWeek(root,today);
+ root.append(filterBar(null,allUpdates));
  const pending=watchUpdates.filter(({delta:d})=>!d||d.coverageChanged||d.errors.length||d.initial.length).length;
- if(pending)root.append(N('p','digest-warning',pending+' '+(pending===1?'watch needs':'watches need')+' a check or coverage review. Select a watch for details.'));
- const entries=allUpdates.filter(({change})=>filter==='all'||change.record.type===filter);
+ if(pending&&!busy){
+  const errors=watchUpdates.flatMap(({delta})=>delta?.errors||[]);
+  const info=errors.length?coverageWarning(errors):'Select a watch for details.';
+  root.append(N('p','digest-warning',pending+' '+(pending===1?'watch needs':'watches need')+' a check or coverage review. '+info));
+ }
+ const entries=allUpdates.filter(({change})=>C.matchesUpdate(change,filter,today));
  if(!entries.length){
   const empty=N('div','digest-empty');
-  empty.append(P(pending?'No updates to show from the available checks.':filter==='all'?'You’re up to date.':'No changes of this type.'));
+  empty.append(P(busy?'Waiting for the latest checks…':pending?'No matching updates from available checks.':filter==='all'?'You’re up to date.':'No changes of this type.'));
   root.append(empty);
  }
  for(const entry of entries.slice(0,page*35)){
-  root.append(card(entry.change,entry.watches[0],{watchNames:entry.watches.map(w=>w.name),review:()=>ackUpdateCard(entry)}));
+  root.append(feedCard(entry));
  }
  if(entries.length>page*35)root.append(B('Show more changes',()=>{page++;renderResult();}));
 }
@@ -400,7 +539,13 @@ function setupFollowing(){
  const scroll=dialog.querySelector('.digest-scroll'),oldActions=scroll.querySelector('.digest-actions'),grid=scroll.querySelector('.digest-grid'),formHost=$('digestFormHost');
  const tabs=N('div','following-tabs');tabs.setAttribute('role','tablist');tabs.setAttribute('aria-label','Following sections');
  for(const[key,title]of [['updates','Updates'],['saved','Saved projects'],['manage','Manage watches']]){const tab=B(title,()=>selectFollowingTab(key));tab.id='followingTab_'+key;tab.setAttribute('role','tab');tab.setAttribute('aria-controls','followingPanel_'+key);tab.addEventListener('keydown',e=>{const keys=['updates','saved','manage'],i=keys.indexOf(key);let next;if(e.key==='ArrowRight')next=keys[(i+1)%3];if(e.key==='ArrowLeft')next=keys[(i+2)%3];if(e.key==='Home')next=keys[0];if(e.key==='End')next=keys[2];if(next){e.preventDefault();if(selectFollowingTab(next))$('followingTab_'+next).focus();}});tabs.append(tab);const panel=N('section','following-panel');panel.id='followingPanel_'+key;panel.setAttribute('role','tabpanel');panel.setAttribute('aria-labelledby',tab.id);followingPanels[key]=panel;}
- dialog.querySelector('.digest-head').after(tabs);const updateActions=N('div','digest-actions');updateActions.append($('digestCheck'),B('Add a watch',()=>form()),B('Manage watches',()=>selectFollowingTab('manage')));followingPanels.updates.append(updateActions,grid);
+ dialog.querySelector('.digest-head').after(tabs);
+ const watchHead=grid.querySelector('aside h3');
+ watchHead.className='digest-watch-head';
+ watchHead.append(B('Add a watch',()=>form()));
+ const updateActions=N('div','digest-actions digest-update-actions');
+ updateActions.append($('digestCheck'));
+ followingPanels.updates.append(updateActions,grid);
  const savedHead=N('h3','','Saved projects');followingPanels.saved.append(savedHead,P('Saved projects are followed automatically.'));
  const savedStatus=N('p','digest-message');savedStatus.id='followingSavedStatus';savedStatus.setAttribute('role','status');const savedList=N('div','following-saved-list');savedList.id='followingSavedList';const retryFollows=B('Retry pending follows',()=>syncSavedProjects());retryFollows.id='followingRetryFollows';followingPanels.saved.append(savedStatus,retryFollows,savedList);
  const manageList=N('div','following-management-list');manageList.id='followingManageList';followingPanels.manage.append(oldActions,formHost,manageList);oldActions.querySelector('#digestSaved').textContent='Manage saved projects';

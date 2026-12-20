@@ -33,6 +33,8 @@ test('Changed source IDs retain the watch key while replacing geometry, directio
   assert.equal(data.directions[0].properties.line_id, 'new');
   const [profile] = proximity.fromImportedNetwork(version, ref);
   assert.equal(profile.id, 'old');
+  assert.equal(profile.number, '78');
+  assert.equal(profile.name, '78 Cleveland Avenue');
   assert.deepEqual(profile.alignments, [after.data.directions[0].geometry]);
   assert.equal(proximity.nearestStop(bus.project([-84.4, 33.7]), profile.stops), null);
   assert.equal(proximity.nearestStop(bus.project([-84.5, 33.7]), profile.stops).stop.id, '001');

@@ -13,6 +13,17 @@ const drawerOpen=()=>shell.classList.contains('detail-open');
 const shown=panel=>!!panel?.getClientRects().length;
 const profileVisible=id=>drawerOpen()&&shown($(id));
 let stationProfile,corridorProfile,trail=null,revision=0;
+let stopReturn=null;
+function openStopWork(record){
+ const stop=window.TracksideStopOverview.area();
+ const center=map.getCenter(),zoom=map.getZoom(),scroll=detail.scrollTop;
+ window.TracksideLand.focusInfrastructure(record);
+ stopReturn={stop,center,zoom,scroll,id:record.id};
+ paintBack();
+}
+function returningToStop(){
+ return stopReturn&&profileVisible('infrastructureProfile')&&window.TracksideLand.selectedInfrastructureId===stopReturn.id;
+}
 
 const openStation=showStationOverview,openCorridor=showCorridorOverview,openProject=show;
 showStationOverview=function(station,...args){
@@ -25,6 +36,7 @@ showCorridorOverview=function(corridor,...args){
 };
 
 function currentArea(){
+ if(profileVisible('busStopDetail'))return window.TracksideStopOverview.area();
  if(profileVisible('stationDetail')&&stationProfile){
   const station=stationProfile;
   return {panel:$('stationDetail'),label:$('stationDetailName').textContent,open:()=>showStationOverview(station)};
@@ -70,6 +82,8 @@ function capture(area,id){
 }
 
 function backLabel(){
+ if(profileVisible('busStopDetail'))return window.TracksideStopOverview.backLabel();
+ if(returningToStop())return 'Back to '+stopReturn.stop.label;
  return trail&&profileVisible('detail')?'Back to '+trail.label:'Back to results';
 }
 function paintBack(){
@@ -156,6 +170,15 @@ async function restore(state,token){
  requestAnimationFrame(()=>requestAnimationFrame(placeView));
 }
 function back(){
+ if(profileVisible('busStopDetail'))return window.TracksideStopOverview.back();
+ if(returningToStop()){
+  const {stop,center,zoom,scroll}=stopReturn;
+  stopReturn=null;
+  stop.open();
+  map.stop().setView(center,zoom,{animate:false});
+  detail.scrollTop=scroll;
+  return true;
+ }
  if(!trail||!profileVisible('detail'))return false;
  const state=trail,token=++revision;
  trail=null;
@@ -181,5 +204,5 @@ async function undoFilters(state,restoreArea){
  }
  render();
 }
-window.TracksideAreaNavigation={back,backLabel,captureFilters,undoFilters,currentArea};
+window.TracksideAreaNavigation={back,backLabel,captureFilters,undoFilters,currentArea,openStopWork,clearStopReturn(){stopReturn=null;}};
 })();

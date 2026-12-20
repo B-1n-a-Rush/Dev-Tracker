@@ -27,6 +27,12 @@ Expand **route-wide combined construction windows** to inspect intervals involvi
 
 The map keeps the original route color. White-edged dashed portions identify source alignment segments near work; orange stop outlines identify related stops near work. Purple project points indicate lower-confidence representative locations. Highlighted source segments are screening candidates, not measured work limits or approved detour geometry.
 
+## Route briefs and individual stops
+
+Open a local route and select **Open brief**. The development table respects current project filters and links each match to its nearest stop served by the selected route. Distances are straight-line estimates rounded to 10 feet. The PDF includes the full development list and expandable details.
+
+Select a stop in the brief, use **Explore stops** on the route, or select **Stop overview** from a stop popup. The stop overview includes all published developments within a quarter mile, regardless of Explore filters. It checks mapped infrastructure, utility permits, and Safe Routes to Transit sites independently. The 90-day summary separates estimated dates and permit windows from reported construction. Nearby work can prompt a review of access but does not establish a closure or detour.
+
 ## Import or refresh a network
 
 1. Sign in with an existing tracker administrator account.

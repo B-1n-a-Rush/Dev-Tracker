@@ -10,7 +10,14 @@ function create({storage,now=()=>Date.now()}={}){
  function save(){try{storage?.setItem(key,JSON.stringify({version:1,rows:[...records.values()].map(r=>({id:r.id,lastSuccess:r.lastSuccess||'',meta:metadata(r.meta)}))}));}catch{}}
  function begin(id){if(!validId(id))throw Error('Invalid source ID');const prior=records.get(id)||{id,available:false,loadedThisSession:false};const token=++serial;records.set(id,{...prior,token,lastAttempt:date(now()),state:'loading'});emit();return{id,token};}
  function success(ticket,meta={}){const old=records.get(ticket.id);if(!old||old.token!==ticket.token)return false;records.set(ticket.id,{...old,state:'ready',lastSuccess:date(now()),meta:metadata(meta),available:true,loadedThisSession:true,retained:false});save();emit();return true;}
- function failure(ticket,{retained=false}={}){const old=records.get(ticket.id);if(!old||old.token!==ticket.token)return false;records.set(ticket.id,{...old,state:'error',available:retained===true&&old.loadedThisSession,retained:retained===true&&old.loadedThisSession});emit();return true;}
+ function failure(ticket,{retained=false,savedAt}={}){
+  const old=records.get(ticket.id);
+  if(!old||old.token!==ticket.token)return false;
+  const copy=ticket.id.startsWith('infra:')&&retained?date(savedAt):'';
+  const available=retained===true&&(old.loadedThisSession||!!copy);
+  records.set(ticket.id,{...old,state:'error',available,retained:available,savedAt:copy});
+  emit();return true;
+ }
  async function observe(id,load,summarize=()=>({})){const token=begin(id);try{const result=await load();success(token,summarize(result));return result;}catch(e){failure(token,{retained:records.get(id)?.available});throw e;}}
  function get(id){return structuredClone(records.get(id)||{id,state:'idle',available:false,loadedThisSession:false,meta:{}});}
  return{begin,success,failure,observe,get,subscribe(fn){listeners.add(fn);return()=>listeners.delete(fn);}};

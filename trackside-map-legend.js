@@ -87,6 +87,19 @@ function mainState(){const projectRows=projectsShownOnMap();const bus=window.Tra
 function update(){scheduled=false;for(const [id,p]of panels){let model;try{model=p.read();}catch{continue;}const key=JSON.stringify(model);if(key===p.key)continue;p.key=key;const old=new Map([...p.box.querySelectorAll('details[data-key-group]')].map(d=>[d.dataset.keyGroup,d.open]));const main=id==='adaptiveMapKey';if(main)updateQuickKey(p.summary,model);const body=content(model,false,main);p.box.querySelector('.ts-key-body')?.remove();p.box.append(body);for(const d of body.querySelectorAll('details[data-key-group]'))d.open=old.get(d.dataset.keyGroup)||printing;if(!main){p.summary.textContent=model.title+' · '+model.groups.length;p.summary.setAttribute('aria-label',model.title+', '+model.groups.length+' groups');}}}
 function refresh(){if(scheduled)return;scheduled=true;requestAnimationFrame(update);}
 function updateQuickKey(summary, model){
+ const quick=summary.querySelector('.ts-map-mini');
+ const stop=model.groups.find(group=>group.id==='stop-overview');
+ if(stop){
+  quick.replaceChildren();
+  quick.dataset.stop='true';
+  for(const row of stop.rows){
+   const item=N('span','ts-map-mini-item');
+   item.append(swatch(row),N('span','',row.label));
+   quick.append(item);
+  }
+  return;
+ }
+ if(quick.dataset.stop)mountQuickKey();
  const bus=summary.querySelector('.ts-map-mini-bus');
  bus.hidden=!model.groups.some(group=>group.id==='bus'&&group.rows.length>0);
 }
@@ -107,8 +120,13 @@ function mountQuickKey(){
  summary.setAttribute('aria-describedby',quick.id);
  summary.append(N('span','ts-key-title','Legend'),quick);
 }
-function discover(){mount(document.querySelector('.map-area'),'adaptiveMapKey',()=>C.main(mainState()));mountQuickKey();mount($('walkMap'),'adaptiveWalkingKey',()=>C.walking(window.TracksideWalkingAccess?.legendState||{}));mount($('busImpactMap'),'adaptiveBusKey',()=>C.bus(window.TracksideLocalBus?.legendState?.detail||{}));mount($('coordinationHotspotMap'),'adaptiveHotspotKey',()=>C.hotspots(window.TracksideHotspots?.legendState||{}));}
-window.TracksideMapLegend={refresh,elementFor,get model(){return C.main(mainState());}};
+function discover(){mount(document.querySelector('.map-area'),'adaptiveMapKey',mainLegend);mountQuickKey();mount($('walkMap'),'adaptiveWalkingKey',()=>C.walking(window.TracksideWalkingAccess?.legendState||{}));mount($('busImpactMap'),'adaptiveBusKey',()=>C.bus(window.TracksideLocalBus?.legendState?.detail||{}));mount($('coordinationHotspotMap'),'adaptiveHotspotKey',()=>C.hotspots(window.TracksideHotspots?.legendState||{}));}
+function mainLegend(){
+ const model=C.main(mainState()),rows=window.TracksideStopOverview?.legendRows;
+ if(rows?.length)model.groups.unshift({id:'stop-overview',title:'Stop coordination',rows});
+ return model;
+}
+window.TracksideMapLegend={refresh,elementFor,get model(){return mainLegend();}};
 discover();document.querySelector('.ws-map-key')?.remove();document.querySelector('.ws-walk-map-key')?.setAttribute('hidden','');document.querySelector('.hotspot-legend')?.setAttribute('hidden','');
 map.on('layeradd layerremove zoomend',refresh);document.addEventListener('change',refresh);document.addEventListener('input',refresh);window.addEventListener('trackside:infrastructure-loaded',refresh);
 for(const id of ['mapRouteOptions','mapLrtRouteOptions','mapExistingRouteOptions','walkLegend','walkInventoryStatus','walkStatus','localBusWorkspace','walkingAccessDialog','coordinationHotspotsWorkspace']){const e=$(id);if(e)new MutationObserver(refresh).observe(e,{childList:id.startsWith('map')||id==='walkLegend'||id==='walkInventoryStatus'||id==='walkStatus',subtree:id==='walkLegend'||id==='walkInventoryStatus'||id==='walkStatus',attributes:true,attributeFilter:['open']});}

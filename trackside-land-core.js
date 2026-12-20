@@ -566,7 +566,7 @@
     if(outside)return 'outside';
     if(loading)return 'loading';
     if(!results.length)return 'idle';
-    if(!results.some(r=>r.ok))return 'failed';
+    if(!results.some(r=>r.ok||r.cached))return 'failed';
     return results.some(r=>!r.ok||r.truncated)?'partial':'covered';
   }
   return {coverageState,text,pick,numeric,http,parcel,groupParcels,dateRange,dateLabel,schedule,constructionDates,category,completeStatus,infrastructurePhase,infrastructure,permitInventory,applyAtlantaProjectPage,applyGdotSchedule,gdotExportValues,joinFulton,geometryDistance,prepareIntersector,arcJurisdictions,officialIdentifiers,reconcileInfrastructure,isImportedRapidTransit};

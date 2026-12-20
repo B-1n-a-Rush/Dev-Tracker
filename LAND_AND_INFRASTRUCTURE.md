@@ -1,5 +1,17 @@
 # Parcel profiles and infrastructure coordination
 
+## Reading construction schedules
+
+The date counts split mapped results into projects with both dates, start only, finish only, neither, or invalid dates. Select a count to filter the map and select it again to clear that filter. The same choices appear under Timing in Local bus construction impacts and in the Capital construction impacts filter. Agency-specific field meanings and reviewed overrides apply before counting. Permit windows are counted separately.
+
+Overdue finishes are a subset of the results. A past finish prompts verification and never changes the published phase. Choose a valid comparison window before reading the overlap count. Staff can open the current timing issues in Infrastructure Review, filter by transit proximity, and clear the map selection to return to the full queue. Possible duplicates remain outside the review count pending reconciliation.
+
+## Public source recovery
+
+The Tracker retries failed agency downloads once and saves complete public results by source in this browser. Staff edits and the separately reviewed Atlanta inventory stay outside that cache. During a failure the Tracker names the source and shows the saved date. Saved results do not replace Following comparisons or shared bus findings.
+
+For first visits during an outage, ship `trackside-infrastructure-cache.js` and `trackside-fulton-snapshot.json` with the app. Rebuild the snapshot with `scripts/build-fulton-fallback.cjs` from a paired Fulton County project and point download and its actual capture time. Rows without a reliable location stay in the inventory and out of proximity counts.
+
 Implemented locally October 23–24, 2026. Phase 2 connects Fulton and Clayton programs; the ARC expansion adds MTP/TIP planning records only for Atlanta, Fulton, DeKalb and Clayton. GitHub Pages is unchanged until this build is published.
 
 ## Parcel profiles
