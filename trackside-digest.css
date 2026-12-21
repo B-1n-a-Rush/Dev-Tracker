@@ -72,6 +72,12 @@
 .digest-watch:hover,.digest-quick-filters .land-button:hover{background:#eaf2fc}
 .digest-watch-count{flex:none;min-width:22px;text-align:center;color:#174a83}
 .digest-results{min-width:0}
+.digest-new-sources{margin:12px 0;padding:14px;border:1px solid var(--line);border-radius:10px;background:#f2f7fd;overflow-wrap:anywhere}
+.digest-new-sources summary{font-size:14px;font-weight:700;color:var(--brand-blue,#174a83);cursor:pointer}
+.digest-new-sources summary:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.digest-new-sources ul{margin:8px 0;padding-left:18px;font-size:13px}
+.digest-new-sources li span{display:block;margin:3px 0 7px;color:var(--muted)}
+.digest-new-sources p{margin:8px 0 12px;font-size:13px;line-height:1.45}
 .digest-week{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 16px;color:#526881}
 .digest-results .digest-week h3{margin:0;color:#122e54;font-size:26px}
 .digest-week-summary{margin:8px 0 14px;font-size:14px;line-height:1.5}

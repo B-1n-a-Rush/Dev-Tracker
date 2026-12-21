@@ -92,7 +92,7 @@ function screen(opts){
   if(row.source?.kind==='arc'||/ARC/i.test(row.geometryBasis||''))warnings.push('ARC geometry is a planning area; construction dates are not supplied by ARC.');
   if(row.possibleMatches?.length)warnings.push('Possible duplicate included; related scopes may overlap.');
   if(row.arcReferences?.some(a=>a.complete!==row.complete))warnings.push('Local and ARC status disagree.');
-  if(!row.complete&&work.finish&&work.finish.last<Date.now())warnings.push('Recorded finish has passed; confirm the current schedule.');
+  if(opts.isOverdue?.(row))warnings.push('Construction finish has passed. Confirm the current schedule.');
   result.push({row,distance,...assessment,warnings});
  }
  const rank={'service-work':0,overlap:0,unknown:1,'reference-needed':1,invalid:2,outside:3};result.sort((a,b)=>rank[a.state]-rank[b.state]||a.distance-b.distance||a.row.name.localeCompare(b.row.name));

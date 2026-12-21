@@ -47,6 +47,7 @@
   }
 
   function endpointLabel(row, endpoint) {
+    if(row.reviewedActivity)return land.dateLabel(row[endpoint])+' (reviewed work window)';
     const value = land.constructionDates(row)[endpoint];
     if (!land.dateRange(value)) return missingDate(value) ? 'Not published' : 'Needs review';
     const date = land.dateLabel(value);
@@ -82,6 +83,7 @@
   }
 
   function scheduleSummary(row){
+    if(row.reviewedActivity)return row.scheduleType+' · '+row.start+' – '+row.finish;
     if(row.permit)return 'Permitted utility work · '+land.dateLabel(row.start)+' – '+land.dateLabel(row.finish);
     if(row.gdotSchedule&&!row.manualSchedule)return gdotSummary(row.gdotSchedule);
     const kind=dateKind(row);
@@ -272,6 +274,13 @@
     'schedule-conflict':'Compare the original source dates and phase. Request agency confirmation if they disagree.'
   };
   function constructionOutlook(row, today = atlantaDay()) {
+    if(row.reviewedActivity){
+      const a=row.reviewedActivity,active=a.status==='active',future=Date.parse(a.start)>today;
+      if(Date.parse(a.recheck)<=today||Date.parse(a.finish)<today)return {group:'timing-review',issue:'overdue',label:'Recheck work limits',reason:'The reviewed window has expired.'};
+      return {group:active?'under-construction':future?'starts-next-90':'estimated-current',
+        label:active?'Active work · reviewed segment':'Scheduled segment · start unconfirmed',
+        reason:a.limits+' · '+a.start+' – '+a.finish+' · Recheck by '+a.recheck};
+    }
     const result = (group,reason) => ({group,label:outlookLabels[group],reason});
     const flag=(issue,reason)=>({group:'timing-review',issue,label:outlookLabels[issue],reason,action:reviewActions[issue]});
     const conflict=reason=>flag('schedule-conflict',reason);

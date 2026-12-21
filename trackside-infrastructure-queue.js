@@ -77,7 +77,32 @@
     return label;
   }
 
-  function mount(host, openMap, loadContext) {
+  const localPilot=['127.0.0.1','localhost','[::1]'].includes(window.location?.hostname);
+  const connectedPilot=window.location?.origin==='http://127.0.0.1:4219';
+  async function localActivity(body,signal){
+    const session=await window.tracksideSupabase.getSession();
+    if(signal?.aborted||!connectedPilot||!session?.access_token)throw Error('Sign in as a Tracker administrator.');
+    const response=await fetch('/__trackside/infrastructure/activity',{
+      headers:{'X-Trackside-Review':'1','Content-Type':'application/json',Authorization:'Bearer '+session.access_token},
+      method:body?'POST':'GET',body:body?JSON.stringify(body):undefined,redirect:'error',cache:'no-store',signal
+    });
+    if(!response.ok)throw Error(response.status===409?'Decision changed. Refresh the queue.':'Local pilot unavailable. Refresh to retry.');
+    return response.json();
+  }
+  async function countActivity(){
+    const activity=window.TracksideActivity,api=window.tracksideSupabase;
+    if(!activity||!connectedPilot&&!api?.activityEnabled)return null;
+    const rows=connectedPilot?(await localActivity()).items:await api.activityRecords(true);
+    const land=window.TracksideLand,index=land?.loadedAt&&activity.projectIndex(land.infrastructureRows);
+    return rows.filter(row=>{
+      const state=activity.state(row);
+      if(state!=='approved'||!index)return state==='pending';
+      const project=index.get(row.infrastructure_id);
+      return !project||!activity.shapeMatches(project,row.activity)||!activity.cadence(project);
+    }).length;
+  }
+
+  function mount(host, openMap, loadContext, activityOnly=false) {
     const controller=loadContext?new AbortController():null;
     let inspection,contextError='';
     const api = window.tracksideSupabase;
@@ -96,8 +121,9 @@
 
     const header = node('header','proposal-heading infra-review-head');
     const title = node('div');
-    title.append(node('h3','','Infrastructure Review'),
-      node('p','','Compare agency evidence and publish verified phase and construction date decisions.'));
+    title.append(node('h3','',activityOnly?'Construction activity':'Infrastructure Review'),
+      node('p','',activityOnly?'Check notices against the map before confirming where and when work is happening.':
+        'Compare agency evidence and publish verified phase and construction date decisions.'));
     const refreshButton = button('Refresh', () => refresh(true));
     const headerActions = node('div','infra-review-header-actions');
     const mapButton = openMap && button('Review on map', () => openMap(filteredRows()));
@@ -114,12 +140,20 @@
     const filter = node('select');
     filter.setAttribute('aria-label','Filter infrastructure findings');
     filter.add(new Option('Needs review','pending'));
-    filter.add(new Option('Needs agency confirmation','agency_confirmation'));
-    filter.add(new Option('Open source conflicts','conflicts'));
-    filter.add(new Option('Reviewed','reviewed'));
-    filter.add(new Option('All findings','all'));
-    filter.add(new Option('Verified only','verified_update'));
-    filter.add(new Option('Kept current only','keep_current'));
+    if(activityOnly){
+      filter.setAttribute('aria-label','Filter construction activity');
+      filter.add(new Option('Deferred','agency_confirmation'));
+      filter.add(new Option('Approved','verified_update'));
+      filter.add(new Option('Rejected','keep_current'));
+      filter.add(new Option('All findings','all'));
+    }else{
+      filter.add(new Option('Needs agency confirmation','agency_confirmation'));
+      filter.add(new Option('Open source conflicts','conflicts'));
+      filter.add(new Option('Reviewed','reviewed'));
+      filter.add(new Option('All findings','all'));
+      filter.add(new Option('Verified only','verified_update'));
+      filter.add(new Option('Kept current only','keep_current'));
+    }
     const list = node('div','proposal-list infra-review-list');
     controls.append(search,filter);
     const exposure=node('select'),agency=node('select'),scope=node('div','infra-checks');
@@ -143,7 +177,7 @@
       filter.focus();
     }
     if(loadContext){
-      filter.add(new Option('Current schedule checks','schedule'));
+      if(!activityOnly)filter.add(new Option('Current schedule checks','schedule'));
       agency.setAttribute('aria-label','Filter by responsible agency or source');
       agency.add(new Option('All agencies',''));
       exposure.setAttribute('aria-label','Filter by proximity to transit');
@@ -151,8 +185,9 @@
         exposure.add(new Option(label,key));
       controls.append(agency,exposure);
       scope.append(checkFilters,checkStatus,checkWarning);
-      controls.append(scope);
-      search.placeholder='Project, agency, route, stop or site';
+      if(!activityOnly)controls.append(scope);
+      search.placeholder=activityOnly?'Search projects, roads or notices':'Project, agency, route, stop or site';
+      if(activityOnly)search.setAttribute('aria-label','Search construction activity');
     }
     const checkRows=()=>inspection?.problems.map(({project,timing})=>({
       id:'check:'+project.id,infrastructure_id:project.id,project_name:project.name,source_name:project.source.name,
@@ -160,7 +195,7 @@
     }))||[];
     function updateSources(){
       const value=agency.value;
-      const names=new Set([...rows,...checkRows()].map(sourceOf).filter(Boolean));
+      const names=new Set((activityOnly?rows:[...rows,...checkRows()]).map(sourceOf).filter(Boolean));
       agency.replaceChildren(new Option('All agencies',''));
       for(const name of [...names].sort())agency.add(new Option(name,name));
       if(names.has(value))agency.value=value;
@@ -195,7 +230,185 @@
       checkStatus.textContent=note+stats.checked.toLocaleString()+' projects checked · '+stats.unlocated+' without geometry · '+stats.held+' possible duplicates excluded.';
       checkWarning.textContent=warnings.join(' ');
     }
-    host.append(header,message,controls,list);
+    const activity=window.TracksideActivity;
+    let pilot=[],reportNote='',activityError='';
+    const pilotTools=node('div','activity-tools'),reportStatus=node('p','history-meta');
+    const upload=node('input');
+    const expandedNotices=new Set();
+    const approved=()=>pilot.filter(row=>activity.state(row)==='approved');
+    function activityRows(){
+      return pilot.map(raw=>{
+        const project=getRecord(raw)?.project;
+        let state=activity.state(raw);
+        if(state==='approved'&&(!project||!activity.shapeMatches(project,raw.activity)||!activity.cadence(project)))state='pending';
+        return {...raw,kind:'activity',reason:raw.evidence.match,activityState:state,
+          decision:({pending:'pending',deferred:'agency_confirmation',approved:'verified_update',rejected:'keep_current'})[state]};
+      });
+    }
+    function showActivity(){
+      upload.disabled=loading||saving||!loaded;
+      reportStatus.textContent=activityError||reportNote||(connectedPilot?'Local pilot':localPilot?'Local preview · Open the activity report to review findings in this tab.':'Only approved segments are public.');
+    }
+    if(activityOnly){
+      upload.type='file';upload.accept='.json,application/json';upload.hidden=true;
+      upload.addEventListener('change',async()=>{
+        const file=upload.files[0];upload.value='';
+        if(!file||saving||loading||!active)return;
+        try{
+          if(file.size>5000000)throw Error('This activity report is too large.');
+          const report=JSON.parse(await file.text()),items=activity.parseReport(report);
+          if(!active||saving||loading)return;
+          const errors=[...(report.warnings||[]),...(report.coverage||[]).filter(c=>c.error).map(c=>c.source)];
+          const status=(report.projects?.length||0)+' projects checked · '+items.length+' leads · '+(report.checked_at||'')+
+            (errors.length?' · Incomplete coverage · '+errors.join(', '):'');
+          if(localPilot){
+            const seen=new Set(pilot.map(r=>r.id));
+            pilot.push(...items.filter(r=>!seen.has(r.id)).map(r=>({...r,decision:'pending',review_version:0})));
+          }else{
+            saving=true;updateHeader();
+            try{await api.importActivity(report);}finally{saving=false;}
+          }
+          reportNote=status+(localPilot?' · Local only. Reload or sign out to clear decisions.':'');
+          activityError='';filter.value='pending';search.value=agency.value=exposure.value='';
+          await refresh();
+        }catch(e){activityError='Could not import report. '+e.message;if(active)updateHeader();}
+      });
+      if(connectedPilot)pilotTools.append(reportStatus);
+      else pilotTools.append(button(localPilot?'Open activity report':'Import activity report',()=>upload.click()),upload,reportStatus);
+      host.append(header,pilotTools,message,controls,list);
+    }else host.append(header,message,controls,list);
+
+    function activityCard(row,mapReview,expanded){
+      const project=getRecord(row)?.project,lines=activity.parts(project?.geometry);
+      const raw=pilot.find(r=>r.id===row.id);
+      const e=row.evidence,previous=row.activity||{},now=activity.today();
+      const card=node('details','proposal-item infra-review-item activity-card');
+      const summary=node('summary','proposal-title-row'),name=node('span','data-health-project proposal-title',row.project_name);
+      const expired=e.finish&&e.finish<now;
+      const claim=expired?'Notice window ended':({verify:'Verify match',scheduled:'Scheduled work',active:'Reported in progress'})[e.claim];
+      const displayDate=stamp=>new Date(stamp+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'America/New_York'});
+      const windowLabel=activity.validDate(e.start)&&activity.validDate(e.finish)?' · Work window '+displayDate(e.start)+' – '+displayDate(e.finish):' · Verify work dates';
+      name.append(node('span','data-health-meta',e.limits),node('span','data-health-meta activity-publisher',row.source_name+' · Published '+displayDate(e.published)+windowLabel));
+      summary.append(name,node('span','data-health-badge',claim+' · '+e.confidence+' confidence'),
+        node('span','data-health-badge activity-decision '+row.activityState,({pending:'Needs review',approved:'Approved',rejected:'Rejected',deferred:'Deferred'})[row.activityState]+(row.recheck_on?' · '+row.recheck_on:'')));
+      const content=node('div','activity-detail');
+      card.append(summary,content);
+      if(!mapReview)card.addEventListener('toggle',()=>{
+        if(card.isConnected){if(card.open)expandedNotices.add(row.id);else expandedNotices.delete(row.id);}
+      });
+      if(loading){
+        content.append(node('p','history-meta','Checking the map and nearby transit…'));
+        card.open=expandedNotices.has(row.id);
+        return card;
+      }
+      const near=e.near||{};
+      content.append(node('strong','',row.source_name+' · '+e.published+' · '+row.infrastructure_id),
+        node('p','history-meta',e.match+' · '+(e.timing||'Timing unknown')+' · '+(e.schedule||'Dates unavailable')),
+        node('blockquote','',e.excerpt),sourceLink(row.source_url,'Read the notice ↗'),
+        node('p','history-meta',Object.entries(typeNames).map(([k,label])=>label+' '+(near[k]??'unchecked')).join(' · ')+' near the full project.'));
+      if(row.activityState==='pending'&&row.recheck_on)content.append(node('p','land-banner','Recheck due. Verify the latest evidence and alignment before renewing.'));
+      if(expired)content.append(node('p','land-banner','The reported window has ended. A newer dated source is needed to extend these limits.'));
+      if(e.blocked||e.confidence==='Low')content.append(node('p','land-banner','Uncertain match or conflicting notice. A separate dated source is required.'));
+      content.append(node('p','', 'Approval applies only to the selected segment and time window. The project phase and dates stay unchanged.'));
+      const preview=node('div','activity-map'),hint=node('p','history-meta');
+      hint.setAttribute('role','status');
+      const initial='Click the mapped line at the start and end of the work. Both points must be on the same piece.';
+      let selected=activity.shapeMatches(project||{},previous)?previous:null;
+      let mini,first,highlight,marker;
+      const reset=button('Clear limits',()=>{
+        selected=first=null;highlight?.remove();marker?.remove();hint.textContent=initial;
+      });
+      function draw(){
+        highlight?.remove();marker?.remove();
+        highlight=L.geoJSON(selected.geometry,{style:{color:'#cc5400',weight:7,opacity:1},interactive:false}).addTo(mini);
+        hint.textContent='Selected limits in orange · Piece '+(selected.part+1)+' of '+lines.length;
+      }
+      function pick(part,point){
+        const t=activity.projectClick(lines[part],[point.lng,point.lat]);
+        if(!first){
+          selected=null;highlight?.remove();marker?.remove();
+          first={part,t};marker=L.circleMarker(point,{color:'#cc5400',radius:5,interactive:false}).addTo(mini);
+          hint.textContent='Now select the other end on this same line.';return;
+        }
+        if(first.part!==part){hint.textContent='Choose the same piece or clear the limits to start over.';return;}
+        try{selected=activity.selection(project,part,first.t,t);first=null;draw();}
+        catch(err){hint.textContent=err.message;}
+      }
+      function mountMap(){
+        if(!active||!card.open||!card.isConnected||!lines.length||!preview.clientWidth)return;
+        if(mini){mini.invalidateSize();return;}
+        if(!window.L){hint.textContent='Map unavailable. Defer until the alignment can be checked.';return;}
+        mini=L.map(preview,{scrollWheelZoom:false,preferCanvas:true,maxZoom:20});
+        if(typeof cartoBasemapUrl==='string')L.tileLayer(cartoBasemapUrl,{attribution:'© OpenStreetMap contributors © CARTO',maxZoom:20}).addTo(mini);
+        const base=L.featureGroup().addTo(mini);
+        lines.forEach((line,i)=>L.polyline(line.map(([x,y])=>[y,x]),{color:'#18578f',weight:8,opacity:.76})
+          .on('click',ev=>pick(i,ev.latlng)).addTo(base));
+        mini.fitBounds(base.getBounds(),{padding:[20,20],maxZoom:17});
+        if(selected)draw();
+      }
+      if(lines.length){
+        hint.textContent=initial;content.append(preview,hint,reset);
+        card.addEventListener('toggle',()=>{if(card.open)requestAnimationFrame(mountMap);});
+        if(expanded||mapReview)requestAnimationFrame(mountMap);
+      }else content.append(node('p','land-banner','No current line available. Defer or reject until the work can be located.'));
+      const grid=node('div','activity-fields');
+      const input=(label,value,type='text')=>{
+        const el=node('input');el.type=type;el.value=value||'';grid.append(fieldLabel(label,el));return el;
+      };
+      const status=node('select');
+      status.add(new Option('Select status',''));status.add(new Option('Scheduled · unconfirmed start','scheduled'));status.add(new Option('Active work','active'));
+      status.value=previous.status||(e.claim==='scheduled'?'scheduled':'');
+      grid.append(fieldLabel('Reviewed status',status));
+      const limits=input('Work limits · from / to',previous.limits||e.limits);
+      const start=input('Work starts',previous.start||e.start,'date'),finish=input('Work ends',previous.finish||e.finish,'date');
+      const url=input('Evidence URL',previous.url||row.source_url,'url'),published=input('Published',previous.published||e.published,'date');
+      const excerpt=node('textarea');excerpt.rows=3;excerpt.value=previous.excerpt||e.excerpt;
+      grid.append(fieldLabel('Supporting excerpt',excerpt));
+      const recheck=input('Recheck on',activity.add(now,1),'date');
+      const verified=node('input'),field=node('input');
+      verified.type=field.type='checkbox';
+      const confirm=(box,label)=>{const wrap=node('label','activity-confirm');wrap.append(box,node('span','',label));return wrap;};
+      const activeCheck=confirm(field,'The dated source explicitly confirms work in progress here.');
+      const sync=()=>{activeCheck.hidden=status.value!=='active';};
+      sync();status.addEventListener('change',sync);
+      const feedback=node('p','land-message');feedback.setAttribute('role','status');
+      const actions=node('div','infra-review-header-actions');
+      const approve=button('Approve activity',()=>save('approved'));
+      approve.disabled=!lines.length;
+      actions.append(approve,button('Reject finding',()=>save('rejected')),button('Defer for recheck',()=>save('deferred')));
+      content.append(grid,confirm(verified,'I verified the project, work limits and dates against this source.'),activeCheck,feedback,actions);
+      async function save(decision){
+        if(!active||saving||loading)return;
+        saving=true;updateHeader();actions.inert=true;
+        try{
+          if(!raw||raw.review_version!==row.review_version||!pilot.includes(raw))throw Error('Refresh before reviewing this finding.');
+          const changes={decision,activity:null,recheck_on:decision==='rejected'?null:recheck.value};
+          if(decision==='deferred'&&(!activity.validDate(recheck.value)||recheck.value<=activity.today()||recheck.value>activity.add(activity.today(),30)))
+            throw Error('Choose a recheck date within 30 days.');
+          if(decision==='approved'){
+            const current=activity.projectIndex(window.TracksideLand?.infrastructureRows||[]).get(row.infrastructure_id);
+            changes.activity=activity.validate(current,row,{...selected,limits:limits.value.trim(),url:url.value.trim(),published:published.value,
+              start:start.value,finish:finish.value,status:status.value,verified:verified.checked,fieldConfirmed:field.checked,
+              recheck:recheck.value,excerpt:excerpt.value.trim()});
+          }
+          const saved=connectedPilot?await localActivity({id:raw.id,version:raw.review_version,changes},controller.signal):localPilot?{...changes,review_version:raw.review_version+1}:await api.saveActivityDecision(raw.id,raw.review_version,changes);
+          if(!active)return;
+          Object.assign(raw,saved);
+          expandedNotices.delete(row.id);
+          rows=activityRows();
+          window.dispatchEvent(new CustomEvent('trackside:admin-review-changed',{detail:{section:'adminConstructionActivity'}}));
+          if(localPilot)window.TracksideLand.setActivityPreview(approved().length?approved():null);
+          else await window.TracksideLand.loadInfrastructure(true);
+          if(!active)return;
+          notice=(localPilot?'Local pilot · ':'')+row.project_name+' · '+decision+'.';
+          currentId=null;render(true);
+          mapReview?.onSaved(filteredRows(),filteredRows()[0]);
+        }catch(error){feedback.textContent=error.message;feedback.dataset.state='error';}
+        finally{saving=false;actions.inert=false;if(active)updateHeader();}
+      }
+      card.open=!!(expanded||mapReview);
+      return card;
+    }
     for (const [control,event] of [[search,'input'],[filter,'change'],[agency,'change'],[exposure,'change']]) {
       control.addEventListener(event, () => {
         if(control===filter){issue='';mapChecks=null;}
@@ -218,7 +431,7 @@
       if(kind==='priority'?!priority(row).priority:kind==='unknown'?near&&!near.unmapped:kind&&!near?.[kind]?.length)return false;
       if(!q)return true;
       const matches=v=>String(v??'').toLowerCase().includes(q);
-      return [row.project_name,row.source_name,row.infrastructure_id,row.reason,sourceOf(row),info?.timing.label].some(matches)||
+      return [row.project_name,row.source_name,row.infrastructure_id,row.reason,row.evidence?.limits,row.evidence?.excerpt,sourceOf(row),info?.timing.label].some(matches)||
         Object.keys(typeNames).some(key=>near?.[key]?.some(v=>matches(v.name)||matches(v.id)));
     }
 
@@ -231,19 +444,21 @@
         if (filter.value === 'conflicts') return row.kind === 'discrepancy' && !reviewed(row);
         return row.decision === filter.value;
       });
-      if(inspection)selected.sort((a,b)=>priority(b).rank-priority(a).rank);
+      if(inspection)selected.sort((a,b)=>priority(b).rank-priority(a).rank||(b.priority||0)-(a.priority||0));
       return selected;
     }
 
     function updateHeader() {
       refreshButton.disabled = loading || saving;
       search.disabled = filter.disabled = agency.disabled = exposure.disabled = saving;
-      showChecks();
-      if (mapButton) mapButton.disabled = loading || saving || !filteredRows().some(row => inspection?getRecord(row)?.project.geometry:row.infrastructure_id);
-      if (loading) message.textContent = 'Loading infrastructure findings…';
+      if(activityOnly)showActivity();else showChecks();
+      if (mapButton) mapButton.disabled = loading || saving || activityOnly&&!inspection||!filteredRows().some(row => inspection?getRecord(row)?.project.geometry:row.infrastructure_id);
+      if (loading) message.textContent = activityOnly?(loaded?'Checking work limits and nearby transit…':'Loading construction notices…'):'Loading infrastructure findings…';
       else if (loadError) message.textContent = loadError;
       else {
-        const counts = live()?filteredRows().length+' current schedule checks':rows.filter(pending).length+' to review · '+rows.filter(awaitingAgency).length+' awaiting agency confirmation · '+rows.filter(reviewed).length+' reviewed';
+        const counts = activityOnly?rows.filter(pending).length+' to review · '+rows.filter(awaitingAgency).length+' deferred · '+
+          rows.filter(row=>row.activityState==='approved').length+' approved · '+rows.filter(row=>row.activityState==='rejected').length+' rejected':
+          live()?filteredRows().length+' current schedule checks':rows.filter(pending).length+' to review · '+rows.filter(awaitingAgency).length+' awaiting agency confirmation · '+rows.filter(reviewed).length+' reviewed';
         message.textContent = notice ? notice+' '+counts : counts;
       }
     }
@@ -319,6 +534,7 @@
     }
 
     function finding(row, mapReview, expanded = false) {
+      if(row.kind==='activity')return activityCard(row,mapReview,expandedNotices.has(row.id));
       const card = node('details','proposal-item infra-review-item');
       const summary = node('summary','proposal-title-row');
       const names = node('span','data-health-project proposal-title',row.project_name);
@@ -686,10 +902,10 @@
       const selected = displayed.findIndex(row => row.id === currentId);
       if (selected >= limit) limit = selected + 1;
       if (selected < 0) currentId = displayed[0]?.id;
-      const cards = displayed.slice(0,limit).map(row => finding(row,null,row.id === currentId));
+      const cards = displayed.slice(0,limit).map(row => finding(row,null,!activityOnly&&row.id === currentId));
       list.replaceChildren(...cards);
-      if (!displayed.length && loaded) {
-        const empty=live()&&!inspection?'Schedule checks unavailable.':live()||rows.length?'No findings match this view.':'No infrastructure findings have been recorded.';
+      if (!displayed.length && loaded&&!loadError&&!loading) {
+        const empty=activityOnly?(rows.length?'No construction notices match these filters.':'No notices in this report. Construction may still be happening.') : live()&&!inspection?'Schedule checks unavailable.':live()||rows.length?'No findings match this view.':'No infrastructure findings have been recorded.';
         list.append(node('p','history-details',empty));
       }
       if (limit < displayed.length) list.append(button('Show more findings',() => { limit += pageSize; render(); }));
@@ -706,20 +922,33 @@
       loadError = '';
       updateHeader();
       try {
-        const next = await api.listInfrastructureSourceFindings();
+        const next=activityOnly?[]:await api.listInfrastructureSourceFindings();
+        if(activityOnly&&connectedPilot){
+          const data=await localActivity(null,controller.signal);
+          if(!active)return;
+          pilot=data.items;
+          reportNote=data.note.replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/,stamp=>new Date(stamp).toLocaleString('en-US',{timeZone:'America/New_York',dateStyle:'medium',timeStyle:'short'})+' ET');
+          window.TracksideLand.setActivityPreview(approved().length?approved():null);
+        }else if(activityOnly&&!localPilot)pilot=await api.activityRecords(true);
         if (!active) return;
+        if(activityOnly){
+          rows=activityRows();
+          loaded=true;activityError='';
+          render();
+        }
         if(loadContext){
-          message.textContent='Checking schedules and transit proximity…';
+          message.textContent=activityOnly?'Checking work limits and nearby transit…':'Checking schedules and transit proximity…';
           try{
-            inspection=await loadContext(next,force,controller.signal);
+            inspection=await loadContext(pilot.length?next.concat(pilot):next,force,controller.signal);
             contextError='';
           }catch{
             inspection=null;
             contextError='Schedule checks unavailable. Showing saved findings in source order.';
+            if(activityOnly)activityError='Map data unavailable. Refresh before approving any work limits.';
           }
           if(!active)return;
         }
-        rows = next;
+        rows = pilot.length?next.concat(activityRows()):next;
         if(loadContext)updateSources();
         loaded = true;
         for (const [id,draft] of drafts) {
@@ -727,14 +956,15 @@
         }
       } catch (error) {
         if (active) loadError = error.status === 401 || error.status === 403 ?
-          'Administrator sign-in is required to view these findings.' : 'Infrastructure findings could not load. Refresh to retry.';
+          'Administrator sign-in is required to view these findings.' : activityOnly?
+          'Construction activity could not load. '+(loaded?'Showing the previous report. ':'')+'Refresh to retry.':'Infrastructure findings could not load. Refresh to retry.';
       } finally {
         loading = false;
         if (active) render();
       }
     }
     void refresh();
-    return {refresh,showScheduleChecks,mapCard:finding,destroy(){active=false;controller?.abort();host.replaceChildren();}};
+    return {refresh,showScheduleChecks,mapCard:finding,destroy(){active=false;if(activityOnly&&localPilot)window.TracksideLand?.setActivityPreview(null);pilot=[];controller?.abort();host.replaceChildren();}};
   }
-  window.TracksideInfrastructureQueue = {mount};
+  window.TracksideInfrastructureQueue = {mount,countActivity,localPilot};
 })();

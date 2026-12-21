@@ -72,6 +72,12 @@ function bandedFeatureCollection(result,{speed=1.2}={}){
  return{type:'FeatureCollection',features};
 }
 function projectAccess(result,projects,{connectorMeters=30,speed=1.2}={}){if(!Number.isFinite(speed)||speed<=0||!Number.isFinite(connectorMeters)||connectorMeters<0||connectorMeters>100)throw Error('Invalid access settings.');return projects.map(p=>{const point=[p.lng,p.lat];if(!valid(point))return{project:p,kind:'location_unknown'};let best=null;for(const s of result.segments){const hit=project(point,...s.coordinates);if(hit.distance>connectorMeters)continue;const t=s.t0+(s.t1-s.t0)*hit.t,cost=costAt(result,s.edge,t)+hit.distance;if(cost<=result.budget&&(!best||cost<best.meters))best={meters:cost,connector_m:hit.distance,way_id:s.edge.way_id,point:hit.point};}return{project:p,kind:best?'near_reachable_path':'access_unresolved',...(best||{}),minutes:best?best.meters/speed/60:null};});}
+function maxWalkDistance(bands){
+ return bands.features.reduce((m,f)=>Math.max(m,f.properties.walking_distance_m_max),0);
+}
+function limitedCoverage(distanceMeters,budget){
+ return Number.isFinite(distanceMeters)&&distanceMeters<budget*.25;
+}
 function origins(stations,routes,legacy=[]){
  const out=stations.map(s=>({
   id:'rail:'+s[0],label:s[0]+' Station',
@@ -223,5 +229,5 @@ function localBusStops(data,classifiedRoutes){
   routes:[...routesByStop.get(stop.stop_id)].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))
  }));
 }
-return{valid,distance,project,railEntranceAccess,busStopAccess,busStopAssessment,localBusStops,permittedWay,blockedNode,build,nearest,entranceCandidates,reach,projectAccess,featureCollection,bandedFeatureCollection,timeBands,origins};
+return{valid,distance,project,railEntranceAccess,busStopAccess,busStopAssessment,localBusStops,permittedWay,blockedNode,build,nearest,entranceCandidates,reach,projectAccess,featureCollection,bandedFeatureCollection,timeBands,origins,maxWalkDistance,limitedCoverage};
 });

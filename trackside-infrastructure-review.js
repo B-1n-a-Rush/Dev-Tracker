@@ -4,7 +4,9 @@
   const section = document.getElementById('adminInfrastructureReview');
   const host = document.getElementById('adminInfrastructureReviewHost');
   if (!section || !host) return;
-  let queue, unmount, pending = false, generation = 0;
+  const activitySection=document.getElementById('adminConstructionActivity');
+  const activityHost=document.getElementById('adminConstructionActivityHost');
+  let queue, activityQueue, unmount, pending = false, generation = 0;
   let reviewMap = null;
   let selected = false;
 
@@ -82,7 +84,7 @@
     return {data:network.data,reference:window.TRACKSIDE_BUS_MODE_REFERENCE,overrides:current.mode_overrides??network.mode_overrides};
   }
 
-  async function reviewContext(findings,force,signal) {
+  async function reviewContext(findings,force,signal,activityOnly=false) {
     const land=window.TracksideLand,dates=window.TracksideInfrastructureDates;
     const [inventory,network,locations]=await Promise.allSettled([
       land.loadInfrastructure(force),activeNetwork(),Promise.resolve().then(()=>window.TracksideSR2T.publicLocations(force))
@@ -120,7 +122,7 @@
       if(project.possibleMatches?.length){stats.held++;continue;}
       stats.checked++;
       if(!project.geometry)stats.unlocated++;
-      if(timing.issue){problems.push(record);linked.add(record);}
+      if(!activityOnly&&timing.issue){problems.push(record);linked.add(record);}
     }
     for(const row of findings){
       const item=byId.get(row.infrastructure_id);
@@ -137,7 +139,9 @@
     return {byId,problems,warnings,stats};
   }
 
-  async function openMap(findings, requested) {
+  async function openMap(findings, requested, activityOnly=false) {
+    const page=activityOnly?'adminConstructionActivity':'adminInfrastructureReview';
+    const owner=activityOnly?activityQueue:queue;
     if (section.hidden) return;
     closeMap();
     if (typeof TracksideDiscoveryReview !== 'undefined') TracksideDiscoveryReview.stopReviewMap();
@@ -154,7 +158,7 @@
     function returnToQueue() {
       closeMap();
       openAuthModal();
-      const tab = document.querySelector('[data-ws-admin="adminInfrastructureReview"]');
+      const tab = document.querySelector('[data-ws-admin="'+page+'"]');
       tab?.click();
       tab?.focus();
     }
@@ -219,7 +223,7 @@
         panel.setAttribute('aria-label','Review infrastructure source evidence');
         panel.tabIndex = -1;
         session.panel = panel;
-        const card = queue.mapCard(row,{panel,onStale:returnToQueue,onSaved(rows,next) {
+        const card = owner.mapCard(row,{panel,onStale:returnToQueue,onSaved(rows,next) {
           if (reviewMap !== session || session.panel !== panel) return;
           setFindings(rows);
           const target = entries.find(item => item.id === next?.id) || entries.find(item => item.id !== id);
@@ -296,23 +300,39 @@
     get mapOpen() { return Boolean(reviewMap); },
     sync(active) {
       section.hidden = !active;
+      if(activitySection)activitySection.hidden=!active||!(window.tracksideSupabase?.activityEnabled||window.TracksideInfrastructureQueue?.localPilot);
       if (active) return;
       closeMap();
       selected = false;
       generation++;
       pending = false;
       queue?.destroy();
+      activityQueue?.destroy();
+      activityQueue=null;
+      activityHost?.replaceChildren();
       unmount?.();
       queue = unmount = null;
       host.replaceChildren();
     },
-    select(showing) {
+    select(showing,showActivity=false) {
+      if(showActivity&&!section.hidden&&activitySection&&!activitySection.hidden){
+        if(selected==='activity')return;
+        selected='activity';
+        if(!window.TracksideActivity){
+          const link=element('a','Open the local pilot ↗');
+          link.href='http://127.0.0.1:4219/';link.target='_blank';link.rel='noopener noreferrer';link.className='land-link';
+          activityHost.replaceChildren(element('h3','Construction activity'),element('p','The activity report is available in the local pilot. Sign in there and choose Construction activity in Admin.'),link);
+        }else if(activityQueue)void activityQueue.refresh();
+        else activityQueue=window.TracksideInfrastructureQueue.mount(activityHost,
+          (rows,requested)=>openMap(rows,requested,true),(rows,force,signal)=>reviewContext(rows,force,signal,true),true);
+        return;
+      }
       if (!showing || section.hidden) {
         selected = false;
         return;
       }
-      if (selected) return;
-      selected = true;
+      if (selected==='projects') return;
+      selected = 'projects';
       if (queue) {
         void queue.refresh();
         return;

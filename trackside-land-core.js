@@ -84,7 +84,7 @@
   }
   function constructionDates(row) {
     // The manual schedule has already been merged with the eligible agency dates.
-    if(row.manualSchedule)return {start:row.start??null,finish:row.finish??null};
+    if(row.reviewedActivity||row.manualSchedule)return {start:row.start??null,finish:row.finish??null};
     const kind=row.source?.kind;
     let start=row.start??null,finish=row.finish??null;
     if(kind==='fulton'||kind==='clayton')start=null;
@@ -97,6 +97,16 @@
     // record intact but treat the field as missing in every screening tool.
     const optional=v=>/^(?:not applicable|n\/?a|not (?:currently )?published|not available|none|unknown|tbd|tba|not set|pending|0|[-–—])$/i.test(text(v))?null:v;
     return {start:optional(start),finish:optional(finish)};
+  }
+  // Overall project dates are context only, even when a reviewed construction window exists.
+  function projectDates(row) {
+    const p=row.raw||{},kind=row.source?.kind;
+    if(kind==='fulton')return {start:p.estimated_start_date_for??null,finish:null};
+    if(kind==='splost'||kind==='watershed')return {
+      start:pick(p,['DateStart','start','AnticipatedStartDate','FIRST_AnticipatedStartDate']),
+      finish:pick(p,['DateFinish','finish'])
+    };
+    return {start:null,finish:null};
   }
   function category(value) {
     const v=text(value).toLowerCase();
@@ -569,5 +579,5 @@
     if(!results.some(r=>r.ok||r.cached))return 'failed';
     return results.some(r=>!r.ok||r.truncated)?'partial':'covered';
   }
-  return {coverageState,text,pick,numeric,http,parcel,groupParcels,dateRange,dateLabel,schedule,constructionDates,category,completeStatus,infrastructurePhase,infrastructure,permitInventory,applyAtlantaProjectPage,applyGdotSchedule,gdotExportValues,joinFulton,geometryDistance,prepareIntersector,arcJurisdictions,officialIdentifiers,reconcileInfrastructure,isImportedRapidTransit};
+  return {coverageState,text,pick,numeric,http,parcel,groupParcels,dateRange,dateLabel,schedule,constructionDates,projectDates,category,completeStatus,infrastructurePhase,infrastructure,permitInventory,applyAtlantaProjectPage,applyGdotSchedule,gdotExportValues,joinFulton,geometryDistance,prepareIntersector,arcJurisdictions,officialIdentifiers,reconcileInfrastructure,isImportedRapidTransit};
 });

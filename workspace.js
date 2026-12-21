@@ -343,6 +343,7 @@ const adminGroups=[
   ['Review',[
     ['adminProposals','Suggested changes','chart-bar',true],
     ['adminInfrastructureReview','Infrastructure Review','path',true],
+    ['adminConstructionActivity','Construction activity','map-trifold',true],
     ['adminReports','Public reports','bookmark-simple',true],
     ['adminNewsReview','News review','newspaper',true]
   ]],
@@ -413,7 +414,11 @@ async function refreshAdminCount(id){
   const request=Symbol();
   countRequests.set(id,request);
   let count=null;
-  try{count=await window.tracksideSupabase.countAdminReviewQueue(id);}
+  try{
+    count=id==='adminConstructionActivity'
+      ?await window.TracksideInfrastructureQueue?.countActivity()
+      :await window.tracksideSupabase.countAdminReviewQueue(id);
+  }
   catch{/* An unavailable count must not look like an empty queue. */}
   if(adminOpen&&countRequests.get(id)===request)setAdminCount(id,count);
 }
@@ -502,7 +507,7 @@ function syncAdmin(){
   }
   if(!active)for(const id of reviewBadges.keys())setAdminCount(id,null);
   syncAdminMenu();
-  window.TracksideInfrastructureReview?.select(open&&activeAdminModule==='adminInfrastructureReview');
+  window.TracksideInfrastructureReview?.select(open&&activeAdminModule==='adminInfrastructureReview',open&&activeAdminModule==='adminConstructionActivity');
   window.TracksideOwnerTools?.select(open&&activeAdminModule==='adminOwnerTools');
 }
 const adminObserver=new MutationObserver(syncAdmin);

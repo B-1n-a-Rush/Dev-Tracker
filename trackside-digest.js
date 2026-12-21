@@ -100,7 +100,16 @@ async function build(w,data){const input={at:data.at,groups:data.groups,geometry
   input.groups={...input.groups,projects:{...input.groups.projects,items}};
  }else if(w.scope.projectsOnly&&input.groups.projects?.ok)input.projectMatchIds=areaProjectMatchIds(w,input.geometry,input.groups.projects.items);
  const active=getWorker();if(active){const result=await new Promise((resolve,reject)=>{const id=++workerId,timer=setTimeout(()=>{jobs.delete(id);reject(Error('The comparison exceeded its time limit. Narrow the watch; its baseline was retained.'));},45000);jobs.set(id,{resolve,reject,timer});try{active.postMessage({id,watch:w,data:input});}catch{clearTimeout(timer);jobs.delete(id);resolve(null);}});if(result)return result;}return C.snapshot(w,input,tick);}
-async function check(force=true,targets=watches){if(busy||!targets.length)return;const run=++generation;busy=true;render();say(targets.every(w=>w.scope.projectsOnly)?'Checking published projects in your followed areas…':'Checking published projects, approved coverage, route schedules, SR2T sites and connected infrastructure sources…');try{await window.tracksideAppReady;if(run!==generation)return;const data=await sources(targets,force);for(const w of targets){if(run!==generation)return;try{const current=await build(w,data);if(run!==generation)return;results.set(w.id,current);}catch(e){if(run!==generation)return;results.set(w.id,{error:e.message});}await tick();}if(run===generation)say('Check finished. Opening this digest has not marked any changes as reviewed.');}catch(e){if(run===generation)say('Check failed: '+e.message+'. Stored baselines were retained.',true);}finally{if(run===generation){busy=false;render();}}}
+async function check(force=true,targets=watches){if(busy||!targets.length)return;const run=++generation;busy=true;render();say(targets.every(w=>w.scope.projectsOnly)?'Checking published projects in your followed areas…':'Checking published projects, approved coverage, route schedules, SR2T sites and connected infrastructure sources…');try{await window.tracksideAppReady;if(run!==generation)return;const data=await sources(targets,force);for(const w of targets){if(run!==generation)return;try{const current=await build(w,data);if(run!==generation)return;results.set(w.id,current);}catch(e){if(run!==generation)return;results.set(w.id,{error:e.message});}await tick();}if(run===generation)say('Check finished. Opening this digest has not marked any changes as reviewed.');}catch(e){
+ if(run===generation){
+  // Retain pending updates, but never offer a new baseline from a stale check.
+  for(const w of targets){
+   const prior=results.get(w.id);
+   if(prior)results.set(w.id,{...prior,incomplete:true});
+  }
+  say('Check failed: '+e.message+'. Stored baselines were retained.',true);
+ }
+}finally{if(run===generation){busy=false;render();}}}
 async function followArea(seed){
  if(busy)return;
  const scope=C.scope(seed),same=w=>scope.type==='bus'?w.scope.type==='bus'&&w.scope.key===scope.key:C.stable(w.scope)===C.stable(scope);
@@ -130,19 +139,41 @@ async function followArea(seed){
  }catch(e){if(run===generation)say(e.message,true);}
  finally{if(run===generation){busy=false;render();}}
 }
-function startMissing(w,current,groups){
- if(busy)return;
+function startMissing(requests){
+ if(busy||storageError)return;
  try{
-  const latest=C.read(localStorage),stored=latest.find(entry=>entry.id===w.id);
-  if(!stored||stored.signature!==w.signature||current.signature!==w.signature)throw Error('Watch changed. Check for updates before starting new sources.');
-  for(const key of groups){
-   const group=current.groups[key];
-   if(group?.ok&&!stored.baseline[key])stored.baseline[key]={at:group.at,items:group.items.map(C.cleanRecord)};
-  }
-  commit(latest);
+  const next=C.startMissingSources(C.read(localStorage),requests);
+  if(next.updated)commit(next.watches);
+  else read();
   render();
-  say('New sources added. Pending updates are unchanged.');
+  say(next.updated?'Started tracking new sources for '+next.updated+(next.updated===1?' watch.':' watches.')+' Pending updates are unchanged.':'These sources are already being tracked.');
  }catch(error){say(error.message,true);}
+}
+function sourceTitle(key){
+ const names={projects:'Development',news:'Approved news',sr2t:'Safe Routes to Transit',schedules:'Route schedules',reach:'Reach zones',overlaps:'Schedule overlaps'};
+ return names[key]||(A.sourceResults||[]).find(r=>'infra:'+r.source.id===key)?.source.name||key;
+}
+function offerMissingSources(root,targets){
+ if(busy||storageError)return;
+ const ready=[];
+ for(const watch of targets){
+  const current=results.get(watch.id),groups=C.missingSources(watch,current);
+  if(groups.length)ready.push({watch,current,groups});
+ }
+ if(!ready.length)return;
+ const box=N('section','digest-new-sources');
+ const details=N('details');
+ details.append(N('summary','',ready.length===1?'New sources for '+ready[0].watch.name:'New sources for '+ready.length+' watches'));
+ const list=N('ul');
+ for(const {watch,groups} of ready){
+  const row=N('li');
+  row.append(N('strong','',watch.name),N('span','',groups.map(sourceTitle).join(' · ')));
+  list.append(row);
+ }
+ details.append(list);
+ const start=B(ready.length===1?'Start tracking new sources':'Start tracking for all '+ready.length+' watches',()=>startMissing(ready));
+ box.append(details,P('Use the latest complete check as the starting point for new sources only. Pending updates and review history stay unchanged.'),start);
+ root.append(box);
 }
 function selectedWatch(){return watches.find(w=>w.id===selection);}
 function delta(w){const r=results.get(w.id);return r&&!r.error?C.changes(w,r):null;}
@@ -245,14 +276,10 @@ function renderResult(w){const root=$('digestResults');root.replaceChildren();if
  if(w.scope.projectsOnly&&w.scope.type!=='reach'&&d.items.length&&window.TracksideDigestMapReview&&$('workspacePanel')){const review=B('Review on map',()=>openMapReview(w.id));review.disabled=busy;actions.prepend(review);}
  const header=N('div','digest-filterbar');header.append(N('strong','',d.items.length+(w.scope.projectsOnly?' project changes':' changed records')));if(!w.scope.projectsOnly)root.append(filterBar(w,d.items));const markAll=B('Mark all available updates reviewed',()=>ack(w));markAll.disabled=busy;header.append(markAll);root.append(header);
  if(d.errors.length)root.append(N('p','digest-warning',coverageWarning(d.errors)));
- if(d.initial.length){
-  const permit=d.initial.some(name=>A.sourceResults.some(s=>s.source.kind==='utility-permit'&&name==='infra:'+s.source.id));
-  const start=B('Start missing baselines',()=>startMissing(w,current,d.initial));start.disabled=busy;
-  root.append(P((permit?'Atlanta utility permits are now available. ':'')+'Set a starting point for newly available sources without reviewing other changes.'),start);
- }
+ if(d.initial.length)offerMissingSources(root,[w]);
  if(d.missing)root.append(P(d.missing+' previously seen records are absent from the current covered selection. This does not establish completion, cancellation or removal from the source.'));
  const today=window.TracksideInfrastructureDates.atlantaDay();
- const visible=d.items.filter(c=>w.scope.projectsOnly||C.matchesUpdate(c,filter,today));if(!visible.length){const empty=N('div','digest-empty');empty.append(N('h3','',d.errors.length?'Some sources could not be compared':d.initial.length?'Start your comparison baseline':filter==='all'?'You’re up to date with available checks':'No changes of this type'),P(d.initial.length?'Existing records in newly available sources need a starting baseline before future changes can be compared. Your earlier review history is retained.':'A check does not mark records reviewed. Net field changes will stay here until you mark them reviewed.'));root.append(empty);}for(const c of visible.slice(0,page*35))root.append(feedCard({change:c,watches:[w]},w));if(visible.length>page*35)root.append(B('Show more changes',()=>{page++;renderResult(w);}));
+ const visible=d.items.filter(c=>w.scope.projectsOnly||C.matchesUpdate(c,filter,today));if(!visible.length){const empty=N('div','digest-empty');empty.append(N('h3','',d.errors.length?'Some sources could not be compared':d.initial.length?'No matching updates from available checks':filter==='all'?'You’re up to date with available checks':'No changes of this type'),P(d.initial.length?'Only sources with a complete check can be added.':'A check does not mark records reviewed. Net field changes will stay here until you mark them reviewed.'));root.append(empty);}for(const c of visible.slice(0,page*35))root.append(feedCard({change:c,watches:[w]},w));if(visible.length>page*35)root.append(B('Show more changes',()=>{page++;renderResult(w);}));
  renderCoverage(root,current.groups.news,w);
  const inventory=N('details','digest-inventory');inventory.append(N('summary','','Preview watched published records'));let count=0;for(const[group,g]of Object.entries(current.groups))if(g.ok&&group!=='overlaps')for(const r of g.items){if(count++<100)inventory.append(P(typeName(r.type)+' · '+r.title));}inventory.append(P(count+' records in available source groups'+(count>100?' · first 100 listed':'')+'.'));root.append(inventory);
  const coverage=N('details','digest-coverage');coverage.append(N('summary','','Check coverage & limits'));for(const[group,g]of Object.entries(current.groups))coverage.append(P(group+' · '+(g.ok?g.items.length+' matched records · data retrieved '+date(g.at)+(g.partial?' · '+g.error:''):g.error)));
@@ -362,11 +389,13 @@ function renderAllWatches(root){
  const today=window.TracksideInfrastructureDates.atlantaDay();
  showWeek(root,today);
  root.append(filterBar(null,allUpdates));
+ offerMissingSources(root,watches);
  const pending=watchUpdates.filter(({delta:d})=>!d||d.coverageChanged||d.errors.length||d.initial.length).length;
- if(pending&&!busy){
+ const review=watchUpdates.filter(({watch,delta:d})=>!d||d.coverageChanged||d.errors.length||d.initial.length>C.missingSources(watch,results.get(watch.id)).length).length;
+ if(review&&!busy){
   const errors=watchUpdates.flatMap(({delta})=>delta?.errors||[]);
   const info=errors.length?coverageWarning(errors):'Select a watch for details.';
-  root.append(N('p','digest-warning',pending+' '+(pending===1?'watch needs':'watches need')+' a check or coverage review. '+info));
+  root.append(N('p','digest-warning',review+' '+(review===1?'watch needs':'watches need')+' a check or coverage review. '+info));
  }
  const entries=allUpdates.filter(({change})=>C.matchesUpdate(change,filter,today));
  if(!entries.length){

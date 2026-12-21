@@ -458,6 +458,33 @@
     if(!Array.isArray(rows)||rows.length!==1)throw new Error('Another administrator changed this record. Refresh the watchlist before saving again.');
     return rows[0];
   }
+  // Opt in only after the activity migration. A local pilot never writes shared decisions.
+  const activityEnabled=config?.activityEnabled===true&&!['127.0.0.1','localhost','[::1]'].includes(window.location?.hostname);
+  async function activityRecords(privateQueue){
+    if(!activityEnabled)return [];
+    const table=privateQueue?'infrastructure_activity_findings':'infrastructure_activity_segments',items=[];
+    for(let i=0;;i+=200){
+      const page=await dataRequest(table+'?select=*&order=id&limit=200&offset='+i,{cache:'no-store'},privateQueue);
+      if(!Array.isArray(page))throw Error('Could not read construction activity.');
+      items.push(...page);
+      if(page.length<200)return items;
+    }
+  }
+  async function importActivity(report){
+    if(!activityEnabled)throw Error('Shared activity review is disabled.');
+    const items=window.TracksideActivity.parseReport(report);
+    if(items.length)await dataRequest('infrastructure_activity_findings?on_conflict=id',{
+      method:'POST',headers:{'Content-Type':'application/json',Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify(items)
+    },true);
+  }
+  async function saveActivityDecision(id,version,changes){
+    if(!activityEnabled||!/^[a-f0-9]{64}$/.test(id)||!Number.isSafeInteger(version))throw Error('Invalid review.');
+    const rows=await dataRequest('infrastructure_activity_findings?id=eq.'+id+'&review_version=eq.'+version,{
+      method:'PATCH',headers:{'Content-Type':'application/json',Prefer:'return=representation'},body:JSON.stringify(changes)
+    },true);
+    if(rows?.length!==1)throw Error('This finding changed. Refresh and verify the latest decision.');
+    return rows[0];
+  }
   async function listInfrastructureSourceFindings() {
     const rows = [];
     for (let offset = 0; ; offset += 200) {
@@ -1176,6 +1203,7 @@
     changeOwnerRoute,
     listRouteSchedules,
     countAdminReviewQueue,
+    activityEnabled,activityRecords,importActivity,saveActivityDecision,
     listInfrastructureSourceFindings,
     saveInfrastructureSourceReview,
     publishInfrastructureSourceDates,

@@ -80,11 +80,12 @@ async function prepare(sources,results,memory,at,loadFulton,storage=access){
 }
 function warning(results){
  return results.filter(r=>!r.ok||r.truncated).map(r=>{
-  const name=r.source.name||r.source.id;
+  const name=r.source?.name||r.source?.id||'Infrastructure source';
   if(r.ok)return name+' is incomplete.';
   if(!r.cached)return name+' unavailable.';
-  const date=new Date(r.lastSuccess).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'America/New_York'});
-  return name+' unavailable. Showing records saved '+date+'.';
+  const time=Date.parse(r.lastSuccess);
+  const date=Number.isFinite(time)?new Date(time).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'America/New_York'}):'';
+  return name+' unavailable. Showing '+(r.truncated?'partial ':'')+'records '+(date?'saved '+date:'from a saved copy (date unknown)')+'.';
  }).join(' ');
 }
 // Saved records are useful on the map, but must not overwrite shared staff findings.

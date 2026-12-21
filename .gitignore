@@ -8,7 +8,11 @@ node_modules/
 .pnpm-store/
 work/pnpm-store/
 
+# Supabase CLI project cache
+/supabase/.temp/
+
 # Local infrastructure source reports and review backups
 /work/infrastructure-refresh/
+/work/static-release-manifest.json
 /work/before-infrastructure-review-*/
 /work/local-bus-preview/

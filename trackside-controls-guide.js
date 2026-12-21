@@ -28,8 +28,8 @@ const topics={
  ['Walking access — what can be reached along mapped paths?','Select a station or mapped ART/BRT stop, review the walking start, then choose a time and speed. Results follow connected mapped paths. Missing paths, crossings or entrances leave access uncertain.'],
  ['Interpret a walking estimate','A distance circle and a walking network answer different questions. Walking results are planning estimates; they do not certify ADA accessibility, current conditions, opening hours or a safe journey.']]},
  coordination:{label:'Coordinate construction',title:'Review potential construction impacts',intro:'Coordination tools bring together published infrastructure, route geometry and available construction dates.',items:[
- ['Public infrastructure','Choose All projects, Under construction now, or Starting in the next 90 days. Use route and date filters to compare nearby work with a MARTA construction window.'],
- ['Infrastructure search and date gaps','Search by project name, street, or project ID. Open More date filters to find missing starts or finishes. Open a project profile to check the source behind its dates.'],
+ ['Public infrastructure','Use Construction dates to show current work or starts in the next 90 days. Open Filters & comparison dates to choose a route and compare nearby work with a MARTA construction window.'],
+ ['Infrastructure search and date gaps','Search by project name, street, or project ID. Use Construction dates to find missing starts or finishes. Open a project profile to check the source behind its dates.'],
  ['Capital construction impacts','Review nearby work and follow-up items. Open Schedule coverage or Hotspot map from the tool header.'],
  ['Construction date coverage','See which routes have recorded construction start and finish dates and where schedule information is missing. Missing dates are a data gap, not evidence of no conflict.'],
  ['Coordination hotspot map','Find concentrations of nearby work with overlapping or unresolved timing. Inspect individual records to understand each potential coordination need.'],

@@ -1,8 +1,11 @@
+.infra-source-notice:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 10px;padding:10px 12px;margin:10px 0;border:1px solid #e4c58c;background:#fff7e7;color:#66430b;border-radius:9px;font-size:13px;line-height:1.45}
+.infra-source-notice span{grid-column:1/-1;overflow-wrap:anywhere}
+.infra-source-notice .land-button{padding:6px 9px;font-size:12px}
 .land-profile{padding:24px 20px 32px;overflow-wrap:anywhere}.land-profile[hidden]{display:none!important}.land-profile h2{font:600 27px/1.12 Fraunces,serif;letter-spacing:-.7px;margin:8px 0}.land-profile h3{font-size:14px;margin:16px 0 9px}.land-subtitle{color:var(--muted);font-size:12px;line-height:1.5;margin:0 0 17px}.land-banner{border:1px solid var(--brand-blue-line,#c7d8ed);background:#eaf2fc;color:var(--brand-blue,#174a83);border-radius:10px;padding:11px;font-size:11px;line-height:1.5;margin:12px 0 18px}.land-note{font-size:11px;line-height:1.6;color:var(--muted);margin:8px 0}.land-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px 12px;margin:18px 0}.land-facts>div{min-width:0}.land-facts dt{font:9px/1.5 'DM Mono',monospace;text-transform:uppercase;color:var(--muted);letter-spacing:.035em}.land-facts dd{font-size:12px;line-height:1.55;font-weight:600;margin:3px 0 0}.land-actions{display:flex;flex-wrap:wrap;gap:9px;margin:15px 0}.land-link{font-size:11px;font-weight:600;color:var(--green);text-underline-offset:3px;display:inline-block;margin:5px 8px 5px 0}.land-link:focus-visible,.land-button:focus-visible,.land-project-name:focus-visible{outline:3px solid var(--brand-blue-strong-line,#86a9ce);outline-offset:3px}.land-button{border:1px solid var(--brand-blue-line,#c7d8ed);background:var(--cream,#f3f6fb);color:var(--green);border-radius:8px;padding:9px 11px;font-size:11px;font-weight:700;cursor:pointer}.land-button:hover{background:var(--brand-blue-soft,#eaf2fc)}.land-button:disabled{opacity:.55;cursor:default}.land-wide{width:100%;margin-top:6px}.land-controls{display:grid;gap:12px}.land-field{display:grid;gap:5px;font-size:10px;color:var(--muted);font-weight:600}.land-field input,.land-field select{width:100%;min-width:0;min-height:38px;background:#f8faff;border:1px solid var(--line);border-radius:7px;padding:8px;color:var(--ink);font:12px 'DM Sans',sans-serif}.land-field input:focus,.land-field select:focus{outline:2px solid var(--brand-blue-strong-line,#86a9ce);outline-offset:1px}.land-control-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}.land-window{display:grid;grid-template-columns:1fr 1fr;gap:8px;border:1px solid var(--line,#d7e0ed);border-radius:10px;padding:12px;margin:2px 0}.land-window legend{font-size:11px;font-weight:700;color:var(--green)}.land-window p{grid-column:1/-1;font-size:10px;line-height:1.5;margin:2px 0;color:var(--muted)}.land-check{display:flex;align-items:center;gap:8px;font-size:11px;line-height:1.4}.land-check input{accent-color:var(--green)}.land-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:14px 0}.land-stats>div{background:var(--brand-blue-soft,#eaf2fc);border:1px solid var(--line,#d7e0ed);border-radius:9px;padding:11px 8px}.land-stats strong{display:block;font:600 24px Fraunces,serif;color:var(--green)}.land-stats span{display:block;font-size:9px;line-height:1.4;color:var(--muted);margin-top:4px}.land-message{font-size:11px;line-height:1.5;color:var(--muted,#53657b)}.land-project-list{display:grid;gap:10px;margin:14px 0}.land-project{padding:12px;border:1px solid var(--line);border-radius:10px;background:#fffefa}.land-project-name{border:0;padding:0;background:none;text-align:left;font:700 13px/1.5 'DM Sans',sans-serif;color:var(--green);cursor:pointer}.land-badge{display:inline-block;border-radius:20px;padding:4px 8px;background:#f3f6fb;color:var(--muted,#53657b);font-size:9px;font-weight:700}.land-badge.overlap{background:#fff1cf;color:#8b5913}.land-badge.unknown,.land-badge.invalid{background:#f5e8ef;color:#8a4668}.land-raw{border-top:1px solid var(--line);margin-top:18px;padding-top:12px}.land-raw summary{font-size:11px;font-weight:700;color:var(--green);cursor:pointer}.land-raw .land-facts{grid-template-columns:1fr}.land-source{margin:12px 0}.land-selected{border:2px solid var(--brand-blue-strong-line,#86a9ce);border-radius:11px;padding:12px;background:var(--cream,#f3f6fb);margin:16px 0}.land-selected h3{margin-top:0}.land-planning{margin:16px 0;border-top:1px solid var(--line);padding-top:5px}.land-planning .land-facts{margin:10px 0}.land-planning details{margin:6px 0}.map-layers-panel .land-button{font-family:inherit}#parcelLayerHelp,#infrastructureLayerHelp{max-width:240px}
 @media(max-width:700px){.land-profile{padding:24px 18px 28px}.land-profile h2{font-size:25px}.land-facts{gap:13px}.land-button{min-height:40px}.land-field input,.land-field select{min-height:42px;font-size:14px}.land-check{min-height:32px}.land-window{padding:10px}.land-project-name{font-size:14px}.land-window input{font-size:12px}}
 .land-arc-reference{border-top:1px solid var(--line,#d7e0ed);margin-top:16px;padding-top:2px}.land-arc-reference .land-facts{margin:12px 0}.land-badge+.land-badge{margin-left:5px}
 
-#adminInfrastructureReviewHost{display:grid;gap:11px;min-width:0}
+#adminInfrastructureReviewHost,#adminConstructionActivityHost{display:grid;gap:11px;min-width:0}
 .infra-review-head{align-items:center}
 .infra-review-source{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}
 .infra-review-source strong{flex-basis:100%}
@@ -61,30 +64,35 @@
 .infra-preview-records{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .infra-preview-records pre{margin:5px 0;max-height:210px;overflow:auto;background:#fffefa;padding:8px;font-size:11px}
 @media(max-width:520px){.infra-preview-records{grid-template-columns:minmax(0,1fr)}}
-.infra-quick-views {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  margin: 12px 0;
+.infra-search-tools {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) auto;
+  align-items:end;
+  gap:8px;
+  margin:12px 0;
 }
-.infra-quick-views .land-button {
-  min-height: 36px;
+.infra-search-tools .land-field:last-child{grid-column:1/-1}
+.infra-search-tools .land-field,.infra-options .land-field,.infra-options .land-control-row{min-width:0}
+.infra-search-tools .land-button{min-height:38px;padding:6px 10px}
+.infra-options{border-block:1px solid var(--line);padding:0 2px}
+.infra-options summary{
+  padding:10px 0;
+  color:var(--brand-blue,#174a83);
+  font-size:13px;
+  font-weight:700;
+  cursor:pointer;
 }
-.infra-quick-views .land-button[aria-pressed="true"] {
-  color: #fffefa;
-  background: var(--brand-blue, #174a83);
-  border-color: var(--brand-blue, #174a83);
-}
-.infra-date-filters summary {
-  padding: 8px 0;
-  color: var(--brand-blue, #174a83);
-  font-size: 12px;
-  font-weight: 700;
-  cursor: pointer;
-}
+.infra-options summary:focus-visible{outline:2px solid currentColor;outline-offset:1px}
+.infra-options .land-controls{gap:9px;padding:3px 0 12px;grid-template-columns:minmax(0,1fr)}
+#infraBreakdown + .land-actions{gap:6px;margin:10px 0}
+#infraBreakdown + .land-actions .land-button{padding:7px 9px}
+#infrastructureList > :is(.land-project-list,.land-actions){margin:0}
+#infrastructureList > nav.land-actions{align-items:center;justify-content:space-between;gap:4px}
+#infrastructureList > nav.land-actions .land-note{margin:0}
+@media(max-width:650px){.infra-search-tools .land-button{min-height:42px}}
 
 /* Match Suggested Changes while allowing the same review card on the map. */
-#adminInfrastructureReviewHost .proposal-list{max-height:none;overflow:visible;padding:0}
+#adminInfrastructureReviewHost .proposal-list,#adminConstructionActivityHost .proposal-list{max-height:none;overflow:visible;padding:0}
 .infra-review-item > .proposal-title-row{flex-wrap:wrap}
 .infra-review-item > .proposal-title-row .proposal-title-tools{justify-content:flex-start}
 .infra-review-schedule > .infra-review-date + .infra-review-date{margin-top:8px}
@@ -110,6 +118,34 @@
 .infra-review-item .infra-near summary{display:list-item;font-size:12px;font-weight:600;color:#1b4d7a}
 .infra-review-context .proposal-section-label{display:block;margin-top:8px}
 .infra-review-item .data-health-meta{white-space:normal;overflow-wrap:anywhere}
+.activity-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#adminConstructionActivity .infra-review-head h3{font-size:18px}
+#adminConstructionActivity .infra-review-head p,#adminConstructionActivity .data-health-empty{font-size:13px}
+#adminConstructionActivity .data-health-empty{color:var(--brand-blue,#174a83);font-weight:600}
+.infra-review .activity-card .data-health-meta{font:400 13px/1.45 'DM Sans',sans-serif}
+.infra-review .activity-card .activity-publisher{color:#50677f;font-size:12px}
+.infra-review .activity-card .data-health-badge{font:600 11px/1.4 'DM Sans',sans-serif;text-transform:none;letter-spacing:0;padding:4px 8px}
+.activity-card .activity-decision.pending{background:#fff3ce;color:#654200}
+.activity-card .activity-decision.approved{background:#d7f2e5;color:#114d39}
+.activity-card .activity-decision.deferred{background:#e5eefb;color:#17477d}
+.activity-card .data-health-badge{white-space:normal;max-width:100%}
+#adminConstructionActivity .activity-card .proposal-title{flex:1 1 285px;min-width:0}
+@media(max-width:520px){#adminConstructionActivity .activity-card .proposal-title{flex-basis:auto}}
+.activity-detail .infra-review-header-actions button:first-child{background:#154b82;color:white;border-color:#154b82}
+.activity-tools[hidden],.activity-confirm[hidden],.infra-checks[hidden]{display:none}
+.activity-tools .history-meta{margin:0;flex:1 1 230px}
+.activity-detail{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;font-size:13px;overflow-wrap:anywhere;padding:12px 2px 4px}
+.activity-detail p,.activity-detail blockquote{margin:0}
+.activity-detail blockquote{border-left:3px solid #476e99;padding:8px 12px;background:#edf4fb}
+.activity-detail>button,.activity-detail>a{justify-self:start}
+.activity-map{height:clamp(210px,32vh,340px);width:100%;isolation:isolate;position:relative;border-radius:8px;background:#e5ecf2}
+.activity-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:10px}
+.activity-fields :is(input,select,textarea){box-sizing:border-box;width:100%;min-width:0;margin-top:4px;border:1px solid #b9cadd;border-radius:6px;padding:8px;font:inherit;color:#143a61;background:white}
+.activity-fields label{min-width:0}
+.activity-confirm{display:flex;align-items:flex-start;gap:6px}
+.activity-confirm input{flex:0 0 auto;width:auto;margin:3px}
+.activity-detail :focus-visible,.activity-card>summary:focus-visible{outline:3px solid #166cb1;outline-offset:2px}
+.activity-detail .land-message[data-state=error]{color:#992c1c;font-weight:600}
 .infra-review :is(button,summary,select,input):focus-visible{outline:3px solid #1679b7;outline-offset:2px}
 #infraStats{grid-template-columns:repeat(3,minmax(0,1fr))}
 #infraStats .land-stat-action{min-width:0;text-align:left;border:1px solid #d4aa5e;border-radius:9px;padding:11px 8px;background:#fff6e5;cursor:pointer}

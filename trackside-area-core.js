@@ -90,6 +90,12 @@ function summarize(input,getStatus=project=>project.status){
  }
  return totals;
 }
+function walkHousing(projects){
+ const {known,units,unknown,masterPlans}=summarize(projects);
+ const notes=masterPlans.map(row=>row.project.name+' · '+(row.units===null?'district total unknown':number(row.units)+' homes district-wide')+' · excluded from the individual project total.');
+ if(unknown)notes.push(number(unknown)+(unknown===1?' housing project has':' housing projects have')+' no reported home count.');
+ return {units:known?units:null,notes};
+}
 function projectScale(project){
  const units=housing(project),aff=affordability(project),{kind}=scope(project);
  if(units!==null)return [number(units),aff?.units===units&&units>0?'affordable homes':'homes',kind==='master-plan'?'· district-wide':kind==='phase'?'· individual phase':''].filter(Boolean).join(' ');
@@ -132,5 +138,5 @@ function matchesRouteSelection(corridor,bus,mode){
  if(bus===null)return corridor;
  return mode==='both' ? corridor&&bus : corridor||bus;
 }
-return {stages,developmentStatus,inactive,count,http,housing,affordability,scope,summarize,projectScale,orderedProjects,projectAreaLabel,matchesRouteSelection};
+return {stages,developmentStatus,inactive,count,http,housing,affordability,scope,summarize,walkHousing,projectScale,orderedProjects,projectAreaLabel,matchesRouteSelection};
 });

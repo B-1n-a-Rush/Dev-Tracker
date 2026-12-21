@@ -82,10 +82,16 @@ test('Every ART/BRT stop loads a real network. Start and gap markers match the 1
  const plans=stops.window.TracksidePlannedStops;
  const rapid=stops.window.TracksideRapidAStops;
  const graphs=new Map(),gaps=[];
- for(const plan of [...plans,rapid]){
+ let total=0,limited=0;
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+ const northAve=require('node:vm').runInNewContext('('+html.match(/const northAveBrt=(\{[\s\S]*?\n\});/)[1]+')');
+ const legacy={stops:northAve.stops.map(([name,lat,lng])=>({name,lat,lng}))};
+ for(const plan of [...plans,rapid,legacy]){
   for(const stop of plan.stops){
+   total++;
    const point=[stop.lng,stop.lat];
-   const area=loader.matchingSnapshot(catalog,point,{plannedStop:plan!==rapid});
+   const plannedStop=plan!==rapid&&plan!==legacy;
+   const area=loader.matchingSnapshot(catalog,point,{plannedStop});
    assert(area,stop.name);
    if(!graphs.has(area.file)){
     const bytes=fs.readFileSync(path.join(root,area.file));
@@ -93,12 +99,16 @@ test('Every ART/BRT stop loads a real network. Start and gap markers match the 1
     graphs.set(area.file,C.build(JSON.parse(bytes).data));
    }
    const graph=graphs.get(area.file),hit=C.nearest(graph,point,100);
-   if(plan!==rapid){
+   if(plannedStop){
     const origin=area.origins.find(o=>C.distance(o.point,point)<1);
     assert.equal(origin.nearby_proxy_m,hit?.distance??null,stop.name);
    }
-   if(!hit){gaps.push(stop.name);continue;}
+   const saved=area.stop_reach[point.join(',')];
+   if(!hit){assert.equal(saved[0],null);gaps.push(stop.name);continue;}
    const result=C.reach(graph,{point:hit.point,edge_id:hit.edge.id,manual:true},720);
+   const max=C.maxWalkDistance(C.bandedFeatureCollection(result,{speed:1.2}));
+   assert.equal(C.limitedCoverage(saved[0],720),C.limitedCoverage(max,720),stop.name);
+   if(C.limitedCoverage(max,720))limited++;
    assert(result.segments.length>0,stop.name);
    assert(C.distance(result.startPoint,point)<=100);
    if(area.provider&&area.provider!=='osm'){
@@ -108,5 +118,28 @@ test('Every ART/BRT stop loads a real network. Start and gap markers match the 1
    }
   }
  }
+ assert.equal(total,168);
+ assert.equal(limited,26);
  assert.deepEqual(gaps,['Greenbriar Transit Hub','Harris Street · 1','Harris Street · 2']);
+});
+
+test('Rail path snapshots cover every station and only accept a distant match by station name',()=>{
+ const html=fs.readFileSync(path.join(root,'index.html'),'utf8');
+ const stations=require('node:vm').runInNewContext(html.match(/const railStations=(\[[\s\S]*?\n\]);/)[1]);
+ assert.equal(stations.length,38);
+ for(const [name,lat,lng] of stations){
+  const point=[lng,lat],stationName=name+' Station';
+  const area=loader.matchingSnapshot(catalog,point,{stationName});
+  assert(area,stationName);
+  assert.equal(area.stop_reach[point.join(',')].length,2);
+  if(name==='Lenox'){
+   assert.equal(area.name,stationName);
+   assert.equal(loader.matchingSnapshot(catalog,point),undefined);
+   assert.equal(loader.matchingSnapshot({snapshots:[{...area,radius_m:300}]},point,{stationName}),undefined);
+  }
+ }
+ assert.equal(C.limitedCoverage(null,720),false);
+ assert.equal(C.limitedCoverage(179,720),true);
+ assert.equal(C.limitedCoverage(180,720),false);
+ assert.equal(C.limitedCoverage(179,360),false);
 });

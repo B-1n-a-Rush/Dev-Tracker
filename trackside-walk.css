@@ -9,6 +9,7 @@
 .walk-transit-stop:hover::before,.walk-transit-stop:focus-visible::before{background:#eaf2fc;border-width:3px}
 .walk-transit-stop:focus-visible{outline:2px solid #174a83;outline-offset:1px;border-radius:50%}
 .walk-transit-stop.coverage-gap::before{border-color:#68768a;border-style:dashed}
+.walk-transit-stop.coverage-limited::before{border-color:#a65309;border-style:dashed}
 .walk-transit-stop.selected::before{width:15px;height:15px;border:2px solid #fffefa;background:#6b4fb3;box-shadow:0 0 0 2px #6b4fb3}
 .walk-transit-stop.selected.coverage-gap::before{background:#fffefa;border:2px dashed #68768a}
 .walk-map.pick .walk-transit-stop{pointer-events:none}

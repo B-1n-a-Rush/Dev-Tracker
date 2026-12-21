@@ -120,11 +120,16 @@
   let infrastructureRows=[],infrastructureLoad=null,loadedAt=null,lastScreened=[],lastUnlocated=[],lastPotential=[],sourceResults=[],reconciliation={matchedArcCount:0,possibleArcCount:0,newArcCount:0};
   const sourceSnapshots=new Map();
   const recovery=window.TracksideInfrastructureCache;
-  let lastAttempt=0;
+  let lastAttempt=0,refreshError='';
+  function coverageWarning(){
+    const sources=recovery?.warning(sourceResults)||(sourceResults.some(r=>!r.ok||r.truncated)?'Some infrastructure sources are incomplete.':'');
+    return [refreshError,sources,manualDateError,activityError,activityStale.length?"Some reviewed work limits need a new alignment check.":""].filter(Boolean).join(' ');
+  }
   async function savedFulton(){
     const copy=await fetchJson('trackside-fulton-snapshot.json?v=20261218');
     return recovery.fultonCopy(copy,C.joinFulton);
   }
+  let approvedSegments=[],previewSegments=null,impactRows=[],activityError='',activityStale=[],activityDay;
   let baseInfrastructureRows=[],manualDates=new Map(),manualDateError="",manualDateVersion=0;
   const distanceCache=new Map();let routeGeometrySignature='';
   const layerSection=node('section','map-layer-section');
@@ -181,27 +186,26 @@
     $('mapLayersButton').setAttribute('aria-expanded','false');
   }
   const originalCount=updateMapLayersCount;updateMapLayersCount=function(){originalCount();if(layerInput.checked){const count=$('mapLayersCount');count.textContent=String((Number(count.textContent)||0)+1);}};
-  infraPanel.innerHTML='<div class="eyebrow">Infrastructure coordination</div><h2 id="infraProfileHeading">Public infrastructure</h2><p class="land-subtitle">Local, GDOT and ARC projects · MARTA’s four jurisdictions</p><div class="land-banner">ARC projects are limited to Atlanta, Fulton, DeKalb and Clayton, including cross-county projects touching them. Programmed does not mean under construction. Long-range plans, completed work and possible duplicates are optional. ART, BRT and LRT routes are shown only from route shapefiles uploaded to the tracker; imported rapid-transit alignments are excluded.</div><div class="land-controls"><label class="land-field">MARTA route / alignment<select id="infraRoute"><option value="">All loaded projects</option></select></label><label class="land-field">Distance from alignment<select id="infraDistance"><option value="30.48">100 feet</option><option value="76.2" selected>250 feet</option><option value="152.4">500 feet</option><option value="402.336">¼ mile</option><option value="804.672">½ mile</option></select></label><div class="land-control-row"><label class="land-field">Jurisdiction<select id="infraJurisdiction"><option value="">All four</option><option>Atlanta</option><option>DeKalb</option><option>Fulton</option><option>Clayton</option></select></label><label class="land-field">Project type<select id="infraCategory"><option value="">All types</option></select></label></div><label class="land-field">Municipality<select id="infraMunicipality"><option value="">All / not published</option></select></label><label class="land-field">Source / program<select id="infraProgram"><option value="">All connected sources</option></select></label><fieldset class="land-window"><legend>Your comparison window</legend><label class="land-field">Start<input type="date" id="infraStart" /></label><label class="land-field">Finish<input type="date" id="infraFinish" /></label><p>Enter the MARTA construction phase or study dates you want to compare. These dates are for this browser session.</p></fieldset><label class="land-check"><input id="infraIncludeComplete" type="checkbox" /> Include completed / closeout projects</label><label class="land-check"><input id="infraIncludeLongRange" type="checkbox" /> Include ARC long-range projects</label><label class="land-check"><input id="infraIncludePossible" type="checkbox" /> Include possible duplicates in map and totals</label><label class="land-check"><input id="infraOverlapOnly" type="checkbox" /> Overlaps + unknown schedules only</label></div><p class="land-message" id="infraMessage" role="status"></p><div class="land-stats" id="infraStats"></div><div class="land-actions"><button type="button" class="land-button" id="infraRefresh">Refresh sources</button><button type="button" class="land-button" id="infraExport">Export comparison CSV</button><button type="button" class="land-button" id="infraExportShapefile" aria-haspopup="dialog" disabled>Shapefile ZIP</button></div><p class="land-note">Proximity and schedule matches identify potential coordination needs. Line geometry is not a construction footprint. Project dates and anticipated construction dates are labeled separately. ARC planning areas use dashed outlines.</p><div id="infrastructureList" class="land-project-list"></div><details class="land-raw" id="infraDuplicates"><summary id="infraDuplicatesSummary">Possible duplicate projects</summary><p class="land-note">Name/location similarities and ambiguous identifiers are not automatic merges. These candidates match your current filters but stay out of map totals unless explicitly included above. Compare both sources; related phases can be distinct projects.</p><button type="button" class="land-button" id="infraExportDuplicates">Export duplicate candidates</button><div id="infraDuplicatesList" class="land-project-list"></div></details><details class="land-raw" id="infraUnlocated"><summary id="infraUnlocatedSummary">Unmapped / area-wide records</summary><p class="land-note">Not plotted or counted in route proximity totals. These records may still need agency coordination. Jurisdiction, municipality, type and source filters apply; route and date-overlap filters do not.</p><button type="button" class="land-button" id="infraExportUnlocated">Export unmapped CSV</button><div id="infraUnlocatedList" class="land-project-list"></div></details><details class="land-raw"><summary>Sources & coverage</summary><div id="infraCoverage"></div></details>';
+  infraPanel.innerHTML='<div class="eyebrow">Infrastructure coordination</div><h2 id="infraProfileHeading">Public infrastructure</h2><div id="infraSearchTools" class="infra-search-tools"></div><details class="infra-options" id="infraOptions"><summary id="infraOptionsSummary">Filters & comparison dates</summary><div class="land-controls"><label class="land-field">MARTA route / alignment<select id="infraRoute"><option value="">All loaded projects</option></select></label><label class="land-field">Distance from alignment<select id="infraDistance"><option value="30.48">100 feet</option><option value="76.2" selected>250 feet</option><option value="152.4">500 feet</option><option value="402.336">¼ mile</option><option value="804.672">½ mile</option></select></label><div class="land-control-row"><label class="land-field">Jurisdiction<select id="infraJurisdiction"><option value="">All four</option><option>Atlanta</option><option>DeKalb</option><option>Fulton</option><option>Clayton</option></select></label><label class="land-field">Project type<select id="infraCategory"><option value="">All types</option></select></label></div><label class="land-field">Municipality<select id="infraMunicipality"><option value="">All / not published</option></select></label><label class="land-field">Source / program<select id="infraProgram"><option value="">All connected sources</option></select></label><fieldset class="land-window"><legend>Your comparison window</legend><label class="land-field">Start<input type="date" id="infraStart" /></label><label class="land-field">Finish<input type="date" id="infraFinish" /></label><p>Enter the MARTA construction phase or study dates you want to compare. These dates are for this browser session.</p></fieldset><label class="land-check"><input id="infraIncludeComplete" type="checkbox" /> Include completed / closeout projects</label><label class="land-check"><input id="infraIncludeLongRange" type="checkbox" /> Include ARC long-range projects</label><label class="land-check"><input id="infraIncludePossible" type="checkbox" /> Include possible duplicates in map and totals</label><label class="land-check"><input id="infraOverlapOnly" type="checkbox" /> Overlaps + unknown schedules only</label></div></details><p class="land-message" id="infraMessage" role="status"></p><details class="infra-options" id="infraBreakdown"><summary>Schedule breakdown</summary><div class="land-stats" id="infraStats"></div><p class="land-note" id="infraRecordDetails"></p></details><div class="land-actions"><button type="button" class="land-button" id="infraRefresh" aria-label="Refresh sources" title="Refresh sources">Refresh</button><button type="button" class="land-button" id="infraExport" aria-label="Export comparison CSV" title="Export comparison CSV">Export CSV</button><button type="button" class="land-button" id="infraExportShapefile" aria-haspopup="dialog" disabled>Shapefile ZIP</button></div><div id="infrastructureList" class="land-project-list"></div><details class="land-raw" id="infraDuplicates"><summary id="infraDuplicatesSummary">Possible duplicate projects</summary><p class="land-note">Name/location similarities and ambiguous identifiers are not automatic merges. These candidates match your current filters but stay out of map totals unless explicitly included above. Compare both sources; related phases can be distinct projects.</p><button type="button" class="land-button" id="infraExportDuplicates">Export duplicate candidates</button><div id="infraDuplicatesList" class="land-project-list"></div></details><details class="land-raw" id="infraUnlocated"><summary id="infraUnlocatedSummary">Unmapped / area-wide records</summary><p class="land-note">Not plotted or counted in route proximity totals. These records may still need agency coordination. Jurisdiction, municipality, type and source filters apply; route and date-overlap filters do not.</p><button type="button" class="land-button" id="infraExportUnlocated">Export unmapped CSV</button><div id="infraUnlocatedList" class="land-project-list"></div></details><details class="land-raw"><summary>Sources & coverage</summary><p class="land-subtitle">Local, GDOT and ARC projects · MARTA’s four jurisdictions</p><div class="land-banner">ARC projects are limited to Atlanta, Fulton, DeKalb and Clayton, including cross-county projects touching them. Programmed does not mean under construction. Long-range plans, completed work and possible duplicates are optional. ART, BRT and LRT routes are shown only from route shapefiles uploaded to the tracker; imported rapid-transit alignments are excluded.</div><p class="land-note">Proximity and schedule matches identify potential coordination needs. Line geometry is not a construction footprint. Project dates and anticipated construction dates are labeled separately. ARC planning areas use dashed outlines.</p><div id="infraCoverage"></div></details>';
   const scheduleFilter=node('select');scheduleFilter.id='infraScheduleFilter';scheduleFilter.setAttribute('aria-label','Construction dates');
   for(const [value,label]of [['','All schedules'],...Object.entries(D.outlookLabels),...Object.entries(D.dateLabels),['missing','Any date missing'],['start','Missing start'],['finish','Missing finish'],['manual','Saved manual dates'],['changed','Agency dates changed']])scheduleFilter.add(new Option(label,value));
-  const quickViews=node('div','infra-quick-views');
-  quickViews.setAttribute('role','group');
-  quickViews.setAttribute('aria-label','Infrastructure views');
-  const viewButtons=new Map();
-  for(const [value,label] of [['','All projects'],['current',D.outlookLabels.current],['starts-next-90',D.outlookLabels['starts-next-90']],['permit-current',D.outlookLabels['permit-current']],['permit-upcoming',D.outlookLabels['permit-upcoming']]]){
-    const view=button(label,()=>{scheduleFilter.value=value;applyInfrastructureFilters();});
-    view.hidden=value.startsWith('permit-');
-    view.setAttribute('aria-pressed',String(value===''));
-    quickViews.append(view);
-    viewButtons.set(value,view);
+  const sourceNotice=node('div','infra-source-notice'),sourceCount=node('strong'),sourceInfo=node('span');
+  const retrySources=button('Retry sources',()=>$('infraRefresh').click());
+  sourceNotice.id='infraSourceNotice';
+  sourceNotice.hidden=true;
+  sourceNotice.setAttribute('role','status');
+  sourceNotice.append(sourceCount,retrySources,sourceInfo);
+  $('infraProfileHeading').after(sourceNotice);
+  function updateSourceNotice(){
+    const warning=coverageWarning();
+    sourceNotice.hidden=!warning;
+    sourceCount.textContent=loadedAt?lastScreened.length.toLocaleString()+' mapped · limited coverage':'Sources unavailable';
+    sourceInfo.textContent=warning;
+    retrySources.disabled=!!infrastructureLoad;
+    retrySources.textContent=infrastructureLoad?'Retrying…':'Retry sources';
   }
-  $('infraProfileHeading').after(quickViews);
-  const dateFilters=node('details','infra-date-filters');
-  const dateSummary=node('summary','','More date filters');
   const scheduleField=node('label','land-field','Construction dates');
   scheduleField.append(scheduleFilter);
-  dateFilters.append(dateSummary,scheduleField);
-  $('infraOverlapOnly').parentElement.after(dateFilters);
   const infrastructureSearch=node('input');
   infrastructureSearch.type='search';
   infrastructureSearch.maxLength=160;
@@ -209,15 +213,12 @@
   infrastructureSearch.placeholder='Project name, street, or project ID';
   const searchField=node('label','land-field','Find infrastructure');
   searchField.append(infrastructureSearch);
-  $('infraRoute').parentElement.before(searchField);
-  const filterActions=node('div','land-actions');
   const clearInfrastructureFiltersButton=button('Clear filters',()=>{
     resetInfrastructureFilters();
     infrastructureSearch.focus();
   });
   clearInfrastructureFiltersButton.id='infraClearFilters';
-  filterActions.append(clearInfrastructureFiltersButton);
-  searchField.after(filterActions);
+  $('infraSearchTools').append(searchField,clearInfrastructureFiltersButton,scheduleField);
   const infrastructureReview=$('adminInfrastructureReview');
   if(infrastructureReview){
     infrastructureReview.append(button('Find projects with missing construction dates',()=>{
@@ -324,7 +325,7 @@
   }
   async function loadInfrastructure(force=false){
     if(infrastructureLoad)return infrastructureLoad;
-    const retryDue=sourceResults.some(s=>!s.ok)&&Date.now()-lastAttempt>300000;
+    const retryDue=!!coverageWarning()&&Date.now()-lastAttempt>300000;
     if(loadedAt&&!force&&!retryDue&&D.atlantaDay(lastAttempt)===D.atlantaDay())return;
     lastAttempt=Date.now();
     if(force)for(const source of infrastructureSources)metadataCache.delete(source.url);
@@ -332,10 +333,13 @@
     const health=window.TracksideDataStatus,tickets=infrastructureSources.map(s=>health?.begin('infra:'+s.id));
     infrastructureLoad=(async()=>{
       const version=manualDateVersion;
-      const [results,[dates]]=await Promise.all([
+      const [results,[dates,activity]]=await Promise.all([
         Promise.allSettled(infrastructureSources.map(s=>recovery?recovery.retrieve(s,readInfrastructureSource):readInfrastructureSource(s))),
-        Promise.allSettled([Promise.resolve().then(()=>api?.enabled?api.listInfrastructureDates():[])])
+        Promise.allSettled([Promise.resolve().then(()=>api?.enabled?api.listInfrastructureDates():[]),
+          Promise.resolve().then(()=>api?.activityEnabled?api.activityRecords(false):[])])
       ]),at=new Date().toISOString();
+      approvedSegments=activity.status==='fulfilled'?activity.value:[];
+      activityError=activity.status==='fulfilled'?'':'Reviewed segments unavailable. Showing project records only.';
       if(version===manualDateVersion){
         if(dates.status==="fulfilled"){manualDates=new Map(dates.value.map(row=>[row.infrastructure_id,row]));manualDateError="";}
         else manualDateError="Saved construction dates could not refresh. "+(manualDates.size?"Showing previously loaded dates.":"Showing agency dates.");
@@ -346,14 +350,41 @@
       const rows=[],today=D.atlantaDay();for(const result of states){if(!result.value)continue;const source=result.source;for(const feature of result.value.features){const agencyRow=C.infrastructure(feature,source);if(!agencyRow||agencyRow.permit&&C.dateRange(agencyRow.finish).last<today)continue;const row=source.kind==='atlanta'?C.applyAtlantaProjectPage(agencyRow,window.TracksideAtlantaProjectSchedules?.projects[agencyRow.sourceId]):agencyRow;if(!row.geometry&&source.kind!=='fulton')continue;if(source.kind==='splost'&&!/resurfac|transportation|beautification|patch|greenway|trail|sidewalk|bikeway|bridge|drainage|intersection|pedestrian|safety|streetscape|utilities/i.test(row.kind))continue;rows.push(row);}}
       reconciliation=C.reconcileInfrastructure(mergeInfrastructure(rows));baseInfrastructureRows=reconciliation.rows;applyManualDates();for(const result of sourceResults)result.excludedRapidTransitCount=reconciliation.excludedRapidTransitRows.filter(r=>r.source.id===result.source.id).length;
       const times=sourceResults.map(r=>Date.parse(r.lastSuccess)).filter(Number.isFinite);loadedAt=times.length?new Date(Math.max(...times)):null;
+      refreshError='';
       distanceCache.clear();refreshInventoryChoices();renderCoverage();screenInfrastructure();notifyInfrastructureLoaded();
-    })().catch(e=>{for(const ticket of tickets)if(ticket)health?.failure(ticket);$('infraMessage').textContent='Infrastructure could not load. Previously displayed data may remain; retry the sources.';layerHelp.textContent='Sources unavailable · use Browse & coordinate to retry';}).finally(()=>{infrastructureLoad=null;$('infraRefresh').disabled=false;notifyMapLayer();});
+    })().catch(()=>{
+      for(const ticket of tickets)if(ticket)health?.failure(ticket);
+      refreshError='Infrastructure could not refresh. Previously displayed data may remain.';
+      $('infraMessage').textContent=refreshError+' Retry the sources.';
+      layerHelp.textContent='Sources unavailable · use Browse & coordinate to retry';
+    }).finally(()=>{infrastructureLoad=null;$('infraRefresh').disabled=false;updateSourceNotice();notifyMapLayer();});
+    updateSourceNotice();
     notifyMapLayer();
     return infrastructureLoad;
   }
   function applyManualDates(){
-    infrastructureRows=baseInfrastructureRows.map(row=>D.apply(row,manualDates.get(row.id)||manualDates.get(row.gdotId)));
+    const rows=baseInfrastructureRows.map(row=>D.apply(row,manualDates.get(row.id)||manualDates.get(row.gdotId)));
+    activityDay=D.atlantaDay();
+    const result=window.TracksideActivity?.attach(rows,previewSegments??approvedSegments);
+    infrastructureRows=result?.mapped||rows;
+    impactRows=result?.impacts||rows;
+    activityStale=result?.stale||[];
   }
+  function setActivityPreview(items){
+    if(items===null&&previewSegments===null)return;
+    if(!items&&selectedInfrastructureId&&infrastructureRows.some(r=>r.id===selectedInfrastructureId&&r.activities))clearInfrastructureDetail();
+    previewSegments=items;
+    if(!loadedAt)return;
+    applyManualDates();
+    screenInfrastructure();
+    notifyInfrastructureLoaded();
+  }
+  // Refresh expiring limits when a tab is reopened after midnight in Atlanta.
+  if(window.TracksideActivity)document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden&&loadedAt&&activityDay!==D.atlantaDay()&&(approvedSegments.length||previewSegments?.length)){
+      clearInfrastructureDetail();applyManualDates();screenInfrastructure();notifyInfrastructureLoaded();
+    }
+  });
   function notifyInfrastructureLoaded(){
     window.dispatchEvent(new CustomEvent('trackside:infrastructure-loaded'));
   }
@@ -546,8 +577,6 @@
     if(row.arcReferences?.length&&row.arcReferences.some(a=>a.complete!==row.complete))messages.push('The published phases differ. Verify the current status with both agencies.');
     const geometryDate=C.dateRange(row.geometryUpdated);
     if(row.geometry&&geometryDate&&geometryDate.last<Date.now()-365*86400000)messages.push('Published location data is over one year old; verify the alignment with the agency.');
-    const finish=C.dateRange(row.finish);
-    if(!row.complete&&finish&&finish.last<Date.now())messages.push('The recorded finish is in the past; confirm the current phase and dates with the agency.');
     const update=C.dateRange(row.updated);
     if(update&&update.last<Date.now()-365*86400000)messages.push('Project record was last updated over one year ago.');
     return messages;
@@ -559,9 +588,10 @@
   function rowJurisdictions(row){return row.jurisdictions||[row.jurisdiction];}
   function renderScheduleStats({reference,start,finish,today,coverageState,permitOnly}){
     const root=$('infraStats');
+    $('infraBreakdown').hidden=!loadedAt||['idle','loading','failed','outside'].includes(coverageState);
     const focused=root.contains(document.activeElement)?document.activeElement.dataset.schedule:null;
     root.replaceChildren();
-    if(!loadedAt||['idle','loading','failed','outside'].includes(coverageState))return;
+    if($('infraBreakdown').hidden)return;
     const rows=lastScreened;
     const {dates,overdue,overlaps,permits,issues}=D.scheduleCounts(rows,today);
     const hasComparison=start&&finish&&start<=finish;
@@ -625,15 +655,15 @@
     const query=infrastructureSearch.value.trim();
     const schedule=scheduleFilter.value;
     const outlook=Object.hasOwn(D.outlookLabels,schedule),today=D.atlantaDay();
-    for(const [value,view] of viewButtons){
-      view.hidden=!!value&&value.startsWith('permit-')!==permitsOnly;
-      view.setAttribute('aria-pressed',String(value===schedule));
-    }
-    viewButtons.get('').textContent=permitsOnly?'All permit windows':'All projects';
-    const activeDateFilter=viewButtons.has(schedule)&&!viewButtons.get(schedule).hidden?'':scheduleFilter.options[scheduleFilter.selectedIndex]?.text;
-    dateSummary.textContent=activeDateFilter?'More date filters · '+activeDateFilter:'More date filters';
+    const advanced=infrastructureFilterValues.filter((id,index)=>$(id).value!==initialFilterValues[index]&&(id!=='infraDistance'||reference)).length
+      +infrastructureFilterChecks.filter(id=>$(id).checked).length;
+    $('infraOptionsSummary').textContent='Filters & comparison dates'+(advanced?' · '+advanced+' active':'');
     const cityView=window.TracksideCityView;
-    const scheduled=base.filter(row=>D.matchesFilter(row,schedule,today)&&D.matchesSearch(row,query)
+    const scheduled=base.map(row=>{
+      if(!row.activities||!outlook||!['current','under-construction','estimated-current','starts-next-90'].includes(schedule))return row;
+      const activities=row.activities.filter(a=>D.matchesFilter({...row,reviewedActivity:a},schedule,today));
+      return activities.length?{...row,activities}:null;
+    }).filter(row=>row&&(row.activities&&['current','under-construction','estimated-current','starts-next-90'].includes(schedule)||D.matchesFilter(row,schedule,today))&&D.matchesSearch(row,query)
       &&(!cityView?.active||cityView.intersects(row.geometry)));
     lastUnlocated=scheduled.filter(r=>!r.geometry).map(r=>({...r,distance:null,screen:'not-located'}));
     const visible=scheduled.filter(r=>r.geometry).map(r=>{
@@ -660,30 +690,33 @@
       covered:'No mapped projects match these filters in the connected sources.',
       idle:'Enable the layer to load public sources.'
     };
-    const failed=sourceResults.filter(r=>!r.ok).length;let message=loadedAt?String(lastScreened.length)+' mapped shown · '+lastUnlocated.length+' unmapped / area-wide · '+lastPotential.length+' possible duplicates'+(failed?' · '+failed+' source(s) unavailable':'')+' · latest successful feed '+loadedAt.toLocaleTimeString():sourceResults.length?failed+' source(s) unavailable · no successful source data loaded. Retry the sources.':'Enable the layer to load public sources.';
+    $('infraRecordDetails').textContent=loadedAt?lastUnlocated.length.toLocaleString()+' unmapped or area-wide · '+lastPotential.length.toLocaleString()+' possible duplicates · Latest successful feed '+loadedAt.toLocaleTimeString():'';
+    let message=lastScreened.length.toLocaleString()+' mapped';
     if(coverageState!=='covered')message=coverageText[coverageState]+(lastScreened.length?' '+lastScreened.length+' available matches shown.':'');
     else if(!lastScreened.length)message=coverageText.covered+(lastUnlocated.length?' '+lastUnlocated.length+' source records have no usable location.':'');
     const permits=lastScreened.filter(r=>r.permit).length;
     const permitOnly=schedule.startsWith('permit-')||cat==='Utility work permits'||program==='atl-utility';
     renderScheduleStats({reference,start,finish,today,coverageState,permitOnly});
     if(permitOnly&&loadedAt&&!permits)message=D.permitCoverage(sourceResults,0)||message;
-    if(permits)message+=' · '+permits+' utility permit'+(permits===1?'':'s')+' included. '+D.permitCoverage(sourceResults,permits);
-    const issues=recovery?.warning(sourceResults);
-    if(issues)message+=' '+issues;
+    if(permits)message+=' · '+permits.toLocaleString()+' utility permit'+(permits===1?'':'s')+' included. '+D.permitCoverage(sourceResults,permits);
+    updateSourceNotice();
     $('infraMessage').dataset.coverage=coverageState;
     if((start&&!finish)||(!start&&finish))message+=' · Set both comparison dates.';
     if(start&&finish&&C.schedule(null,null,start,finish)==='invalid-reference')message='Finish must be on or after start. No overlap results are available.';
     $('infraMessage').textContent=message;$('infraExport').disabled=!loadedAt||!lastScreened.length;
     if(schedule==='current')$('infraMessage').textContent+=' · Estimated dates help with planning. Verify field activity with the agency.';
     if(cityView?.active)$('infraMessage').textContent+=' · '+cityView.label+' boundary. Unmapped records are outside this view.';
+    if(activityError||activityStale.length)$('infraMessage').textContent+=' · '+(activityError||'Some reviewed work limits need rechecking.');
+    if(previewSegments?.length)$('infraMessage').textContent+=' · Local activity preview';
     if(manualDateError)$('infraMessage').textContent+=' · '+manualDateError;
     layerHelp.textContent=['failed','outside','loading'].includes(coverageState)?coverageText[coverageState]:loadedAt?String(lastScreened.length)+' mapped shown'+(coverageState==='partial'?' · partial source coverage':''):'Four-jurisdiction infrastructure';
+    if(!sourceNotice.hidden)layerHelp.textContent+=' · '+sourceInfo.textContent;
     $('infraExportShapefile').disabled=!lastScreened.length;
     renderInfrastructureMap();
     renderInfrastructureCards($('infrastructureList'),lastScreened,40,permits?'Mapped records':'Mapped projects',row=>{
       const card=node('article','land-project'),head=button(row.name,()=>focusInfrastructure(row),'land-project-name'),badge=node('span','land-badge '+row.screen,row.screen==='unknown'&&row.coverage.missingStart!==row.coverage.missingFinish?'Timing incomplete':labels[row.screen]);
       const subhead=row.permit?[row.agency,row.sourceStatus]:[row.jurisdiction,row.municipality,row.kind||row.category,row.sourceStatus||'Phase not published'];
-      card.append(head,note(subhead.filter(Boolean).join(' · ')),badge,note(row.gdotSchedule||row.permit?D.scheduleSummary(row):row.scheduleType+': '+D.scheduleSummary(row)));
+      card.append(head,note(subhead.filter(Boolean).join(' · ')),badge,note(D.scheduleSummary(row)));
       const status=D.constructionOutlook(row,today);
       card.append(node('strong','land-note',status.label));
       if(outlook){if(!row.permit)card.append(note(row.agency));card.append(note(status.reason),safeSourceLink(row.permit?'Permit record ↗':'Project source ↗',recordUrl(row)||row.source.viewer));for(const source of D.projectDateSources(row,recordUrl(row)))card.append(safeSourceLink(source.label+' ↗',source.url));}
@@ -696,7 +729,6 @@
       const stale=warnings(row).filter(v=>!v.startsWith('Representative'));if(stale.length)card.append(note(stale.join(' ')));
       return card;
     });
-    if(!lastScreened.length)$('infrastructureList').append(note(coverageText[coverageState]));
     $('infraUnlocatedSummary').textContent='Unmapped / area-wide records ('+lastUnlocated.length+')';
     $('infraExportUnlocated').disabled=!lastUnlocated.length;
     renderInfrastructureCards($('infraUnlocatedList'),lastUnlocated,30,'Unmapped projects',row=>{
@@ -733,9 +765,15 @@
     for(const row of lastScreened){
       const timing=D.constructionOutlook(row,today),active=timing.group==='under-construction',estimated=timing.group==='estimated-current';
       const color=colors[row.category]||colors.Other,planning=row.source.kind==='arc'||row.geometryBasis.startsWith('ARC');
-      const layer=L.geoJSON({type:'Feature',geometry:row.geometry,properties:{}},{style:{color,weight:row.permit?3:planning?3:4,dashArray:row.permit?'3 4':row.longRange?'2 7':active?null:estimated?'9 3':'4 5',opacity:planning?.7:.85,fillOpacity:planning?.06:.12},pointToLayer:(_,p)=>L.circleMarker(p,{radius:6,color:estimated?color:'#fff',weight:2,fillColor:estimated?'#fff':color,fillOpacity:.95})});
-      layer.bindTooltip(node('span','',row.name+' · '+timing.label+(row.source.kind==='arc'?' · ARC '+row.sourceStatus:'')));
+      const layer=L.geoJSON({type:'Feature',geometry:row.geometry,properties:{}},{style:{color,weight:row.permit?3:planning?3:4,dashArray:row.permit?'3 4':row.longRange?'2 7':active?null:estimated?'9 3':'4 5',opacity:row.activities?.length ? .24 : planning ? .7 : .85,fillOpacity:planning?.06:.12},pointToLayer:(_,p)=>L.circleMarker(p,{radius:6,color:estimated?color:'#fff',weight:2,fillColor:estimated?'#fff':color,fillOpacity:.95})});
+      layer.bindTooltip(node('span','',row.name+' · '+(row.activities?'Project alignment · check marked work limits':timing.label)+(row.source.kind==='arc'?' · ARC '+row.sourceStatus:'')));
       layer.on('click',e=>{if(e.originalEvent)L.DomEvent.stopPropagation(e.originalEvent);focusInfrastructure(row);});layer.addTo(infraLayer);
+      for(const a of row.activities||[]){
+        const active=a.status==='active';
+        const segment=L.geoJSON(a.geometry,{style:{color:active?'#006b63':'#ad5100',weight:6,opacity:.98,dashArray:active?null:'9 5'}});
+        segment.bindTooltip(node('span','',(active?'Active · ':'Scheduled · ')+a.limits+' · '+a.start+' – '+a.finish));
+        segment.on('click',()=>focusInfrastructure(row)).addTo(infraLayer);
+      }
     }
   }
   function appendArcDetails(detail,row){
@@ -763,7 +801,8 @@
   function focusInfrastructure(row,{fit=true,reviewPanel}={}){selectedInfrastructureId=row.id;
     openProfile(infraPanel);infraHighlight.clearLayers();
     if(row.geometry){
-      const layer=L.geoJSON({type:'Feature',geometry:row.geometry,properties:{}},{style:{color:'#172e26',weight:7,opacity:.65,interactive:false},pointToLayer:(_,p)=>L.circleMarker(p,{radius:10,color:'#172e26',interactive:false})}).addTo(infraHighlight);
+      const layer=L.geoJSON({type:'Feature',geometry:row.geometry,properties:{}},{style:{color:'#172e26',weight:7,opacity:row.activities ? .18 : .65,interactive:false},pointToLayer:(_,p)=>L.circleMarker(p,{radius:10,color:'#172e26',interactive:false})}).addTo(infraHighlight);
+      for(const a of row.activities||[])L.geoJSON(a.geometry,{interactive:false,style:{color:a.status==='active'?'#006b63':'#ad5100',weight:6,dashArray:a.status==='active'?null:'9 5'}}).addTo(infraHighlight);
       const bounds=layer.getBounds();if(fit&&bounds.isValid())map.fitBounds(bounds,{padding:[45,45],maxZoom:16});
     }
     let detail=$('infraSelectedProject');if(!detail){detail=node('section','land-selected');detail.id='infraSelectedProject';$('infrastructureList').before(detail);}
@@ -785,9 +824,17 @@
       [row.permit?'Permit end':'Finish',row.permit?C.dateLabel(row.finish):D.endpointLabel(row,'finish')]
     ]));
     if(!row.gdotSchedule||row.manualSchedule)for(const source of D.projectDateSources(row,recordUrl(row)))detail.append(link(source.label+' ↗',source.url));
+    const project=C.projectDates(row);
+    const overall=[['Project start',project.start],['Project finish',project.finish]]
+      .filter(([,date])=>C.dateRange(date)).map(([label,date])=>[label,C.dateLabel(date)]);
+    if(overall.length)detail.append(node('h4','','Overall project dates'),facts(overall),note('These dates are for context. Only construction dates are used for screening.'));
     if(!row.permit)renderManualDates(detail,row);
     if(row.permit)detail.append(facts([['Lane restriction',row.permit.lanes],['Sidewalk closure',row.permit.sidewalk?'Listed on permit':'None indicated'],['Hours',row.permit.hours],['Side of street',row.raw.SIDE_OF_STREET]]));
     else if(row.description)detail.append(note(row.description));
+    for(const a of row.activities||[]){
+      detail.append(node('h4','',(previewSegments?'Local preview · ':'')+(a.status==='active'?'Active work':'Scheduled work · start unconfirmed')),
+        note(a.limits+' · '+a.start+' – '+a.finish+' · Recheck by '+a.recheck),link('Source · '+a.published+' ↗',a.url));
+    }
     appendArcDetails(detail,row);
     if(window.TracksideHere&&row.geometry)detail.append(button('What’s happening here?',()=>window.TracksideHere.openInfrastructure(row)));
     for(const message of warnings(row))detail.append(node('p','land-banner',message));
@@ -797,13 +844,14 @@
   }
   function exportInfrastructure(mode='mapped'){
     const unmapped=mode==='unmapped',duplicates=mode==='duplicates';
-    const fields=['Project','Jurisdiction','Municipality','Agency','Project / inventory ID','Type','Program','Data source','GDOT funding source','Notice to proceed','Scheduled completion','Work completion','Progress (%)','Construction program years','Published phase','ARC IDs','GDOT PIs','ARC statuses','ARC fact sheets','Linked source records','Possible duplicate','Possible matches','Schedule basis','Start used in screening','Finish used in screening','Agency start','Agency finish','Trackside date source','Comparison route','Screening distance feet','Comparison start','Comparison finish','Result','Distance feet','Geometry basis','Location note','Project updated','Geometry updated','Published activity','Source record URL','Source URL','Retrieved at'];
+    const fields=['Project','Jurisdiction','Municipality','Agency','Project / inventory ID','Type','Program','Data source','GDOT funding source','Notice to proceed','Scheduled completion','Work completion','Progress (%)','Construction program years','Published phase','ARC IDs','GDOT PIs','ARC statuses','ARC fact sheets','Linked source records','Possible duplicate','Possible matches','Schedule basis','Start used in screening','Finish used in screening','Overall project start','Overall project finish','Agency start','Agency finish','Trackside date source','Comparison route','Screening distance feet','Comparison start','Comparison finish','Result','Distance feet','Geometry basis','Location note','Project updated','Geometry updated','Published activity','Source record URL','Source URL','Retrieved at'];
     const quote=v=>'"'+String(v??'').replaceAll('"','""')+'"';
     const rows=(unmapped?lastUnlocated:duplicates?lastPotential:lastScreened).map(r=>{
       const arcs=[...(r.source.kind==='arc'?[r]:[]),...(r.arcReferences||[])],ids=r.identifiers||C.officialIdentifiers(r);
       const arcIds=[...new Set([...ids.arcIds,...arcs.flatMap(a=>a.identifiers?.arcIds||[])])],pis=[...new Set([...ids.gdotPis,...arcs.flatMap(a=>a.identifiers?.gdotPis||[])])];
+      const project=C.projectDates(r);
       const result=unmapped?'Not spatially screened; route and overlap filters not applied':duplicates?'Possible duplicate; not an automatic merge':labels[r.screen];
-      return [r.name,rowJurisdictions(r).join(' / '),r.municipality,r.agency,r.sourceId,r.kind,r.program,r.dataSource||r.source.name,...C.gdotExportValues(r),r.sourceStatus,arcIds.join('; '),pis.join('; '),arcs.map(a=>a.sourceStatus).join('; '),arcs.map(a=>a.projectUrl).filter(Boolean).join('; '),sourceRecords(r).slice(1).map(recordUrl).join('; '),r.possibleMatches?.length?'Yes — may overlap with existing totals':'',r.possibleMatches?.map(m=>m.name+' ['+m.id+']').join('; '),r.scheduleType,D.endpointLabel(r,'start'),D.endpointLabel(r,'finish'),C.dateLabel(r.agencySchedule?r.agencySchedule.start:r.start),C.dateLabel(r.agencySchedule?r.agencySchedule.finish:r.finish),r.manualSchedule?.source_url||'',$('infraRoute').value||'All loaded projects',$('infraRoute').value?Math.round(Number($('infraDistance').value)/0.3048):'',$('infraStart').value,$('infraFinish').value,result,r.distance===null?'':Math.round(r.distance/0.3048),r.geometry?r.geometryBasis:'Unmapped',r.locationNote,C.dateLabel(r.updated),r.geometryUpdated?C.dateLabel(r.geometryUpdated):'',r.activity,recordUrl(r),r.source.url,sourceResults.find(s=>s.source.id===r.source.id)?.lastSuccess||''];
+      return [r.name,rowJurisdictions(r).join(' / '),r.municipality,r.agency,r.sourceId,r.kind,r.program,r.dataSource||r.source.name,...C.gdotExportValues(r),r.sourceStatus,arcIds.join('; '),pis.join('; '),arcs.map(a=>a.sourceStatus).join('; '),arcs.map(a=>a.projectUrl).filter(Boolean).join('; '),sourceRecords(r).slice(1).map(recordUrl).join('; '),r.possibleMatches?.length?'Yes — may overlap with existing totals':'',r.possibleMatches?.map(m=>m.name+' ['+m.id+']').join('; '),r.scheduleType,D.endpointLabel(r,'start'),D.endpointLabel(r,'finish'),C.dateLabel(project.start),C.dateLabel(project.finish),C.dateLabel(r.agencySchedule?r.agencySchedule.start:r.start),C.dateLabel(r.agencySchedule?r.agencySchedule.finish:r.finish),r.manualSchedule?.source_url||'',$('infraRoute').value||'All loaded projects',$('infraRoute').value?Math.round(Number($('infraDistance').value)/0.3048):'',$('infraStart').value,$('infraFinish').value,result,r.distance===null?'':Math.round(r.distance/0.3048),r.geometry?r.geometryBasis:'Unmapped',r.locationNote,C.dateLabel(r.updated),r.geometryUpdated?C.dateLabel(r.geometryUpdated):'',r.activity,recordUrl(r),r.source.url,sourceResults.find(s=>s.source.id===r.source.id)?.lastSuccess||''];
     });
     const csv=[fields,...rows].map(row=>row.map(v=>quote(/^[=+@\-\t\r]/.test(String(v??''))?'\''+v:v)).join(',')).join('\r\n');
     const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));const a=node('a');a.href=url;a.download='trackside-infrastructure-'+(unmapped?'unmapped':duplicates?'duplicate-candidates':'comparison')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -906,6 +954,6 @@
   $('infraExportDuplicates').addEventListener('click',()=>exportInfrastructure('duplicates'));
   function refreshCityView(){if(loadedAt){clearInfrastructureDetail();screenInfrastructure();}}
   // Public diagnostics support end-to-end verification without changing source records.
-  window.TracksideLand={refreshCityView,infrastructureDateContext,syncInfrastructureDates,closeInfrastructureReview,get mapLayerStatus(){return {loading:!!infrastructureLoad,available:!!loadedAt,count:lastScreened.length,partial:sourceResults.some(r=>!r.ok||r.truncated)};},get manualDateError(){return manualDateError;},get shareFilters(){return publicFilters();},showSharedInfrastructure,get legendState(){return {enabled:layerInput.checked,categories:[...new Set(lastScreened.map(r=>r.category))]};},applyMapView,get selectedInfrastructureId(){return selectedInfrastructureId;},version:'20261024-here',recordUrl,openContextProfile(panel){profileGeneration++;parcelHighlight.clearLayers();infraHighlight.clearLayers();openProfile(panel);},focusInfrastructure,get parcelFeatures(){return parcelExportFeatures;},get loadedAt(){return loadedAt;},showInfrastructure,showParcel,parcelConfig,atlantaParcels,infrastructureSources,queryFeatures,readInfrastructureSource,loadInfrastructure,get infrastructureRows(){return infrastructureRows;},get sourceResults(){return sourceResults;},get screenedRows(){return lastScreened;},get unlocatedRows(){return lastUnlocated;},get possibleRows(){return lastPotential;},get excludedRapidTransitRows(){return reconciliation.excludedRapidTransitRows||[];},get reconciliation(){return {gdot:reconciliation.gdot,matchedArcCount:reconciliation.matchedArcCount,possibleArcCount:reconciliation.possibleArcCount,newArcCount:reconciliation.newArcCount};}};
+  window.TracksideLand={refreshCityView,infrastructureDateContext,syncInfrastructureDates,closeInfrastructureReview,get mapLayerStatus(){return {loading:!!infrastructureLoad,available:!!loadedAt,count:lastScreened.length,partial:!!coverageWarning()};},get coverageWarning(){return coverageWarning();},get manualDateError(){return manualDateError;},get shareFilters(){return publicFilters();},showSharedInfrastructure,get legendState(){return {enabled:layerInput.checked,activity:[...new Set(lastScreened.flatMap(r=>(r.activities||[]).map(a=>a.status)))],categories:[...new Set(lastScreened.map(r=>r.category))]};},applyMapView,get selectedInfrastructureId(){return selectedInfrastructureId;},version:'20261024-here',recordUrl,openContextProfile(panel){profileGeneration++;parcelHighlight.clearLayers();infraHighlight.clearLayers();openProfile(panel);},focusInfrastructure,get parcelFeatures(){return parcelExportFeatures;},get loadedAt(){return loadedAt;},showInfrastructure,showParcel,parcelConfig,atlantaParcels,infrastructureSources,queryFeatures,readInfrastructureSource,loadInfrastructure,setActivityPreview,get activityPreview(){return previewSegments!==null;},get impactRows(){if(loadedAt&&activityDay!==D.atlantaDay())applyManualDates();return impactRows;},get infrastructureRows(){return infrastructureRows;},get sourceResults(){return sourceResults;},get screenedRows(){return lastScreened;},get unlocatedRows(){return lastUnlocated;},get possibleRows(){return lastPotential;},get excludedRapidTransitRows(){return reconciliation.excludedRapidTransitRows||[];},get reconciliation(){return {gdot:reconciliation.gdot,matchedArcCount:reconciliation.matchedArcCount,possibleArcCount:reconciliation.possibleArcCount,newArcCount:reconciliation.newArcCount};}};
   if(parcelsEnabled)loadParcels();
 })();

@@ -50,6 +50,44 @@ async function snapshot(w,data,yieldUI=async()=>{}){const s=scope(w.scope),geome
  return{at:data.at,signature,groups,warnings,departures,...(s.projectsOnly?{reviewGeometry:geometry}:{}),
   ...(alternative?{alternateSourceSignature:stable({s:alternative,geometry})}:{})};
 }
+// Only offer complete new groups for the same watch area. A failed or
+// partial check must never become the user's first comparison point.
+function missingSources(w,current){
+ if(!current?.groups||current.error||current.incomplete||!w.signature||w.signature!==current.signature)return [];
+ return Object.keys(current.groups).filter(name=>{
+  const group=current.groups[name];
+  return group.ok&&!group.partial&&!w.baseline?.[name];
+ });
+}
+function startMissingSources(latest,requests){
+ const next=structuredClone(latest);
+ let updated=0;
+ for(const {watch,current,groups} of requests){
+  const stored=next.find(w=>w.id===watch.id);
+  if(!stored||stored.signature!==watch.signature||stored.createdAt!==watch.createdAt||
+     stable(stored.scope)!==stable(watch.scope)||current.signature!==stored.signature)
+   throw Error('A watch changed. Check for updates before adding sources.');
+  const keys=missingSources(stored,current).filter(key=>groups.includes(key));
+  if(!keys.length)continue;
+  stored.baseline??={};
+  for(const key of keys){
+   const group=current.groups[key];
+   stored.baseline[key]={at:group.at,items:group.items.map(cleanRecord)};
+  }
+  // changes() suppresses new overlaps involving an unstarted feed.
+  // Seed just those pairs so enabling a feed creates no false updates.
+  const prior=stored.baseline.overlaps,overlaps=current.groups.overlaps;
+  if(prior&&overlaps?.ok&&!keys.includes('overlaps')){
+   const existing=new Set(prior.items.map(record=>record.key));
+   for(const record of overlaps.items){
+    if(!existing.has(record.key)&&record.sourceGroups?.some(k=>keys.includes(k))&&
+       record.sourceGroups.every(k=>stored.baseline[k]))prior.items.push(cleanRecord(record));
+   }
+  }
+  updated++;
+ }
+ return {watches:next,updated};
+}
 function preserveSourceBaselines(w,current){
  if(!current.alternateSourceSignature||w.signature!==current.alternateSourceSignature)return w;
  const baseline={...w.baseline};
@@ -200,5 +238,5 @@ function syncBookmarks(input,ids,published=[],at=new Date().toISOString()){
 }
 function scopeIds(ids){const result=[...new Set((ids||[]).map(x=>txt(x,160)).filter(Boolean))].sort();if(result.length>500)throw Error('Automatic following supports up to 500 saved projects. Existing watches were retained.');return result;}
 return{storageKey,savedWatchId,customLimit,limit,maxBytes,labels,scope,sourceOptional,sameArea,preserveSourceBaselines,project,reach,news,infrastructure,site,schedule,near,snapshot,changes,reviewed,groupUpdates,reviewUpdateCard,watch,read,write,parse,stable,cleanRecord,syncBookmarks,
- observeUpdates,isScheduleChange,matchesUpdate,weeklySummary};
+ observeUpdates,isScheduleChange,matchesUpdate,weeklySummary,missingSources,startMissingSources};
 });

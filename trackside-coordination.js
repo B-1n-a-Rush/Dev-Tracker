@@ -133,7 +133,7 @@ function renderSchedule(){
 function compareSavedAlignments(){
  alignmentChanges.clear();
  if(!admin()||!alignmentContext?.geometry)return;
- const rows=new Map(A.infrastructureRows.map(row=>[row.id,row]));
+ const rows=new Map((A.impactRows||A.infrastructureRows).map(row=>[row.id,row]));
  for(const revision of alignmentContext.comparisons||[])for(const item of revision.items){
   if(!reviews.has(item.infrastructure_id))continue;
   const changed=C.alignmentChange(rows.get(item.infrastructure_id),revision.geometry,alignmentContext.geometry,Number(item.distance_m));
@@ -149,7 +149,8 @@ function screen(){
  compareSavedAlignments();
  viewsPanel?.invalidate();
  const [start,finish]=dates();
- try{result=C.screen({route:currentRoute,rows:A.infrastructureRows,start,finish,distanceMeters:$('coordDistance').value,jurisdiction:$('coordJurisdiction').value,category:$('coordCategory').value,includeCompleted:$('coordCompleted').checked,includeLongRange:$('coordLongRange').checked,includePossible:$('coordDuplicates').checked,existingService:existingService(currentRoute)&&!studyActive()});}
+ const today=D.atlantaDay();
+ try{result=C.screen({route:currentRoute,rows:A.impactRows||A.infrastructureRows,start,finish,isOverdue:row=>D.constructionOutlook(row,today).issue==='overdue',distanceMeters:$('coordDistance').value,jurisdiction:$('coordJurisdiction').value,category:$('coordCategory').value,includeCompleted:$('coordCompleted').checked,includeLongRange:$('coordLongRange').checked,includePossible:$('coordDuplicates').checked,existingService:existingService(currentRoute)&&!studyActive()});}
  catch(error){status(error.message);return;}
  const service=existingService(currentRoute)&&!studyActive();
  const timing=$('coordFilter'),category=$('coordCategory').value;
@@ -159,19 +160,17 @@ function screen(){
   if(option.disabled&&option.value===timing.value)timing.value='';
  }
   const privateAccess=admin();$('coordReviewFilterLabel').hidden=$('coordPrivateExportLabel').hidden=!privateAccess;if(!privateAccess){reviews.clear();$('coordPrivateExport').checked=false;$('coordReviewFilter').value='';}
- const filter=$('coordFilter').value,today=D.atlantaDay();
+ const filter=$('coordFilter').value;
  const matches=item=>Object.hasOwn(D.outlookLabels,filter)||Object.hasOwn(D.dateLabels,filter)?D.matchesFilter(item.row,filter,today):
   !filter||(filter==='unknown'?['unknown','reference-needed','invalid'].includes(item.state):item.state===filter);
  filtered=result.rows.filter(r=>matches(r)&&(!$('coordReviewFilter').value||($('coordReviewFilter').value==='needs-recheck'?needsRecheck(reviews.get(r.row.id),r.row):(reviews.get(r.row.id)?.status||'unreviewed')===$('coordReviewFilter').value)));
- const failed=A.sourceResults.filter(s=>!s.ok).length,successful=A.sourceResults.filter(s=>s.ok||s.cached).length,capped=A.sourceResults.some(s=>s.truncated);
+ const successful=A.sourceResults.filter(s=>s.ok||s.cached).length;
  const permitCount=result.rows.filter(r=>r.row.permit).length;
  let message=busy?'Loading sources…':!successful?'Infrastructure unavailable — no proximity conclusion can be drawn.':result.rows.length+(permitCount?' nearby findings including '+permitCount+' utility permit'+(permitCount===1?'':'s'):' nearby infrastructure projects')+' · '+filtered.length+' match the current filters.';
- if(A.sourceResults.some(s=>s.source?.id==='atl-utility'&&(!s.ok||s.truncated)))message+=' Atlanta utility permit coverage is incomplete.';
- if(failed||capped)message+=' '+(window.TracksideInfrastructureCache?.warning(A.sourceResults)||'Infrastructure coverage incomplete.');
+ if(A.coverageWarning)message+=' '+A.coverageWarning;
  message+=' '+result.unmapped+' unmapped records not proximity-screened. '+result.duplicates+' possible duplicates excluded.';
  if(studyActive())message+=' Using your temporary study window.';
  if((start&&!C.validateDate(start))||(finish&&!C.validateDate(finish))||(LCore.dateRange(start)&&LCore.dateRange(finish)&&LCore.dateRange(start).first>LCore.dateRange(finish).last))message+=' Comparison dates are invalid; overlap results are unavailable.';
- if(A.manualDateError)message+=' '+A.manualDateError;
  if(reviewsError)message+=' '+reviewsError;
  if(alignmentError)message+=' '+alignmentError;
  if(alignmentChanges.size)message+=' '+alignmentChanges.size+' saved coordination '+(alignmentChanges.size===1?'item needs':'items need')+' alignment review.';
@@ -192,7 +191,8 @@ function renderList(){
  for(const item of slice){const r=item.row,card=B('',()=>selectCoordinationItem(r.id),'coord-row'+(selection===r.id?' selected':''));card.append(N('strong','',r.name),N('small','',[r.jurisdiction,r.category,r.agency].filter(Boolean).join(' · ')),N('span','land-badge '+item.state,C.matchSummary(item)),N('strong','',D.constructionOutlook(r).label),N('small','',D.scheduleSummary(r)));if(item.overlap)card.append(N('small','','Potential shared window · '+C.overlapLabel(item.overlap)));if(admin()){card.append(N('span','coord-review-state',C.statuses[reviews.get(r.id)?.status||'unreviewed']));const changed=alignmentChanges.get(r.id);if(changed)card.append(N('small','coord-recheck-warning',alignmentReason(changed)));if(needsScheduleRecheck(reviews.get(r.id))||D.reviewNeeded(reviews.get(r.id),r))card.append(N('small','coord-recheck-warning','Schedule changed / review checkpoint missing'));}root.append(card);}
  if(!slice.length){
   const permitOnly=$('coordFilter').value.startsWith('permit-')||$('coordCategory').value==='Utility work permits';
-  root.append(P((permitOnly&&D.permitCoverage(A.sourceResults,0))||'No mapped projects match these filters. See Sources & method for coverage.'));
+  const empty=A.coverageWarning?'No matches in the available data. Refresh sources before ruling out work here.':'No mapped projects match these filters. See Sources & method for coverage.';
+  root.append(P((permitOnly&&D.permitCoverage(A.sourceResults,0))||empty));
  }
  const pager=$('coordPagination');pager.replaceChildren();const previous=B('← Previous',()=>{page--;renderList();renderTimeline();}),next=B('Next →',()=>{page++;renderList();renderTimeline();});previous.disabled=page===0;next.disabled=(page+1)*20>=filtered.length;pager.append(previous,P(filtered.length?'Showing '+(page*20+1)+'–'+Math.min((page+1)*20,filtered.length)+' of '+filtered.length:'0 matching results'),next);
  const extras=[...reviews.values()].filter(r=>!result.rows.some(item=>item.row.id===r.infrastructure_id));
@@ -207,7 +207,7 @@ function renderList(){
   $('coordSavedList').append(entry);
  }
 }
-function sourceRecord(row){return row.source?.url?A.recordUrl(row):'';}
+function sourceRecord(row){return row.reviewedActivity?.url||(row.source?.url?A.recordUrl(row):'');}
 function renderCoverage(){const root=$('coordCoverage');root.replaceChildren();for(const r of A.sourceResults){root.append(link(r.source.name,r.source.viewer),P(r.ok?r.count+' records retrieved'+(r.truncated?' (capped)':''):window.TracksideInfrastructureCache?.warning([r])||'Unavailable: '+r.error));if(r.source.coverage)root.append(P(r.source.coverage));}if(A.loadedAt)root.append(P('Infrastructure retrieved '+A.loadedAt.toLocaleString()+'. Retrieval time does not verify individual project schedules.'));}
 function field(form,label,id,value='',type='text',maxLength=240){const wrap=N('label','land-field',label),input=N(type==='textarea'?'textarea':'input');input.id=id;if(type!=='textarea')input.type=type;input.value=value??'';input.maxLength=maxLength;wrap.append(input);form.append(wrap);return input;}
 function screeningEvidence(item){
@@ -244,10 +244,11 @@ function renderDetail(savedOnly){
  const root=$('coordDetail');root.replaceChildren();const item=result.rows.find(r=>r.row.id===selection),saved=reviews.get(selection)||savedOnly;
  const row=item?.row;if(!row&&!saved){root.append(N('h3','','Select nearby work'),P('Choose a project to inspect its source, schedule and coordination notes.'));return;}
  root.append(N('h3','',row?.name||saved.project_name));
- if(row){const timing=D.constructionOutlook(row);root.append(P(row.agency),N('strong','',timing.label),P(timing.reason),N('span','land-badge '+item.state,C.timingLabel(item)),P((row.permit?'Permit status · ':'Published phase: ')+(row.sourceStatus||'Not published')),screeningEvidence(item));
+ if(row){const timing=D.constructionOutlook(row);root.append(P(row.agency),N('strong','',timing.label),P(timing.reason),N('span','land-badge '+item.state,C.timingLabel(item)),P((row.reviewedActivity?'Reviewed segment · ':row.permit?'Permit status · ':'Published phase: ')+(row.sourceStatus||'Not published')),screeningEvidence(item));
   for(const message of item.warnings)root.append(N('p','land-banner',message));
-  if(row.description)root.append(P(row.description));root.append(link(row.permit?'Permit record ↗':'Published source record ↗',sourceRecord(row)),B('View this project on the map',()=>{if(!allowNavigation())return;notesDirty=false;scheduleDirty=false;dialog.close();A.focusInfrastructure(row);}));
+  if(row.description)root.append(P(row.description));root.append(link(row.permit?'Permit record ↗':'Published source record ↗',sourceRecord(row)),B('View this project on the map',()=>{if(!allowNavigation())return;notesDirty=false;scheduleDirty=false;dialog.close();A.focusInfrastructure(row.projectId?A.infrastructureRows.find(p=>p.id===row.projectId):row);}));
  }else{root.append(P('Saved coordination item outside the currently loaded/filtered results. Its absence is not evidence that work is complete.'),link('Saved source record ↗',saved.source_url));}
+ if(row?.reviewedActivity){root.append(P('Review these work limits in Admin → Construction activity.'));return;}
  if(!admin()){root.append(P('Sign in as an administrator to save contacts, notes and coordination status.'),B('Admin sign in',()=>{dialog.close();openAuthModal();}));return;}
  if(reviewsError||!reviewsReady){root.append(N('p','land-banner',reviewsError||'Loading saved coordination notes…'));return;}
  if(currentRoute.kind!=='rail'&&!currentRoute.remoteId){root.append(P('Wait for the published route library to load before saving notes.'));return;}

@@ -89,6 +89,44 @@ test('Current map view can omit faded pins from the same extent without changing
  await f.open();
  assert.equal(f.bridge.getSnapshot().includeFadedProjects,true);
 });
+test('A quick download waits for review of newly discovered source gaps and reuses the selection',async()=>{
+ const f=fixture({worker:false});
+ const warning='Atlanta unavailable. Showing records saved Dec 14, 2026.';
+ Object.assign(f.ctx.TracksideShapeData,require(require('./helpers/runtime-file.cjs')('trackside-shape-data.js')));
+ let reads=0;
+ f.ctx.TracksideLand={sourceResults:[],screenedRows:[{id:'example'}],async loadInfrastructure(){
+  reads++;this.loadedAt=new Date();this.coverageWarning=warning;
+ }};
+ await f.open('public_infrastructure');
+ await f.bridge.actions.download();
+ assert.equal(f.metrics.downloads,0);
+ assert.ok(f.bridge.getSnapshot().preview.includes(warning));
+ assert.match(f.bridge.getSnapshot().message,/Review the source coverage/);
+ await f.bridge.actions.download();
+ assert.equal(f.metrics.downloads,1);
+ assert.equal(reads,1);
+ f.bridge.actions.close();
+ await f.open('development_projects');
+ await f.bridge.actions.download();
+ assert.equal(f.metrics.downloads,2);
+ assert.ok(!f.bridge.getSnapshot().preview.includes(warning));
+});
+test('The bus analysis preview shows coverage alongside counts before download',async()=>{
+ const f=fixture({worker:false});
+ const row={project_id:'x',project_name:'Sidewalk',geometry:{type:'Point',coordinates:[-84,33]},stop_ids:[]};
+ f.ctx.TracksideLocalBus={visibleFindings:[row],exportFindings:[row]};
+ f.ctx.TracksideLand={coverageWarning:'Fulton unavailable. Showing records saved Dec 15, 2026.'};
+ f.ctx.TracksideShapeData.feature=(geometry,properties)=>({geometry,properties});
+ f.ctx.TracksideShapefile.summarize=()=>({projects:1,gis_features:1});
+ let preview;
+ f.ctx.setTimeout=(fn,delay)=>{if(delay===110)preview=fn;return 1;};
+ await f.open('bus_impacts');
+ await preview();
+ assert.match(f.bridge.getSnapshot().preview,/1 project · 1 GIS feature\n.*Fulton unavailable.*Dec 15/);
+ assert.equal(f.metrics.downloads,0);
+ await f.bridge.actions.download();
+ assert.equal(f.metrics.downloads,1);
+});
 test('Count refreshes before download and the ZIP uses that same selection',async()=>{
  const f=fixture({worker:false});
  const runtimeFile=require('./helpers/runtime-file.cjs');

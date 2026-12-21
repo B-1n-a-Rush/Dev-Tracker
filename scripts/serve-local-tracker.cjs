@@ -15,10 +15,10 @@ const types = {
   '.ico': 'image/x-icon', '.woff2': 'font/woff2',
 };
 
-async function requireAdmin(tracker, authorization, request) {
+async function requireAdmin(tracker, authorization, request, runtime=path.join(tracker,'outputs')) {
   if (!/^Bearer [A-Za-z0-9_.-]+$/.test(authorization || '')) return false;
   const context = { window: {} };
-  vm.runInNewContext(await fs.readFile(path.join(tracker, 'outputs', 'supabase-config.js'), 'utf8'), context, { timeout: 100 });
+  vm.runInNewContext(await fs.readFile(path.join(runtime, 'supabase-config.js'), 'utf8'), context, { timeout: 100 });
   const config = context.window.TRACKSIDE_SUPABASE_CONFIG;
   const url = new URL(config.url);
   if (url.protocol !== 'https:' || !/^[a-z0-9]+\.supabase\.co$/.test(url.hostname) || url.username || url.password || url.port) {
@@ -38,12 +38,12 @@ async function requireAdmin(tracker, authorization, request) {
   return Array.isArray(rows) && rows.length === 1 && rows[0].user_id === id;
 }
 
-async function reviewBody(req) {
+async function reviewBody(req, maxLength=16000) {
   const chunks = [];
   let length = 0;
   for await (const chunk of req) {
     length += chunk.length;
-    if (length > 16000) throw Object.assign(new Error('Review selection is too large.'), { status: 413 });
+    if (length > maxLength) throw Object.assign(new Error('Review selection is too large.'), { status: 413 });
     chunks.push(chunk);
   }
   try { return JSON.parse(Buffer.concat(chunks).toString('utf8')); }
@@ -119,5 +119,5 @@ if (require.main === module) {
   createServer().listen(port, host, () => console.log('Trackside ATL local tracker at http://' + host + ':' + port + '/'));
 }
 
-module.exports = { createServer };
+module.exports = { createServer, requireAdmin, reviewBody, sendJson };
 
