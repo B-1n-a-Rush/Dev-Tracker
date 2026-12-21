@@ -323,7 +323,7 @@
   function refreshInventoryChoices(){
     for(const [id,values,label]of [['infraMunicipality',[...new Set(infrastructureRows.flatMap(rowMunicipalities))].sort(),'All / not published'],['infraProgram',infrastructureSources.map(s=>s.id).concat(localProjects.length?['discovered']:[]),'All connected sources']]){
       const select=$(id),previous=select.value;select.replaceChildren(new Option(label,''));
-      for(const value of values)select.add(new Option(id==='infraProgram'?(infrastructureSources.find(s=>s.id===value)?.name||'Reviewed discoveries · local'):value,value));
+      for(const value of values)select.add(new Option(id==='infraProgram'?(infrastructureSources.find(s=>s.id===value)?.name||'Reviewed discoveries · admin'):value,value));
       if([...select.options].some(o=>o.value===previous))select.value=previous;
     }
   }
@@ -372,10 +372,10 @@
     if(selectedInfrastructureId?.startsWith('discovered:'))clearInfrastructureDetail();
     localProjects=items.filter(i=>i.state==='approved'&&!i.stale&&i.review?.geometry).map(item=>{
       const d=item.review,id='discovered:'+item.id;
-      const source={id:'discovered',name:'Reviewed discoveries · local',kind:'discovered',viewer:d.url,url:d.url};
+      const source={id:'discovered',name:'Reviewed discoveries · admin',kind:'discovered',viewer:d.url,url:d.url};
       return {localDiscovery:true,id,source,sourceId:item.id.slice(0,12),raw:{},geometry:d.geometry,
         geometryBasis:d.geometry.type==='Point'?'Reviewed location':'Reviewed alignment',
-        locationNote:'Local review · recheck by '+d.recheck,name:item.name,agency:item.agency,jurisdiction:item.jurisdiction,
+        locationNote:'Admin review · recheck by '+d.recheck,name:item.name,agency:item.agency,jurisdiction:item.jurisdiction,
         municipality:item.feed==='walk'||item.feed==='projects'||item.feed==='brook'?'Brookhaven':item.jurisdiction==='Atlanta'?'Atlanta':'',
         program:'Infrastructure discovery',category:d.category,kind:d.category,complete:false,sourceStatus:'Review confirmed location only',
         description:item.basis,limits:d.limits,start:d.start||null,finish:d.finish||null,updated:d.reviewed,
@@ -731,7 +731,7 @@
     if(schedule==='current')$('infraMessage').textContent+=' · Estimated dates help with planning. Verify field activity with the agency.';
     if(cityView?.active)$('infraMessage').textContent+=' · '+cityView.label+' boundary. Unmapped records are outside this view.';
     if(activityError||activityStale.length)$('infraMessage').textContent+=' · '+(activityError||'Some reviewed work limits need rechecking.');
-    if(previewSegments?.length)$('infraMessage').textContent+=' · Local activity preview';
+    if(previewSegments?.length)$('infraMessage').textContent+=' · Admin activity preview';
     if(manualDateError)$('infraMessage').textContent+=' · '+manualDateError;
     layerHelp.textContent=['failed','outside','loading'].includes(coverageState)?coverageText[coverageState]:loadedAt?String(lastScreened.length)+' mapped shown'+(coverageState==='partial'?' · partial source coverage':''):'Four-jurisdiction infrastructure';
     if(!sourceNotice.hidden)layerHelp.textContent+=' · '+sourceInfo.textContent;
@@ -856,7 +856,7 @@
     if(row.permit)detail.append(facts([['Lane restriction',row.permit.lanes],['Sidewalk closure',row.permit.sidewalk?'Listed on permit':'None indicated'],['Hours',row.permit.hours],['Side of street',row.raw.SIDE_OF_STREET]]));
     else if(row.description)detail.append(note(row.description));
     for(const a of row.activities||[]){
-      detail.append(node('h4','',(previewSegments?'Local preview · ':'')+(a.status==='active'?'Active work':'Scheduled work · start unconfirmed')),
+      detail.append(node('h4','',(previewSegments?'Admin preview · ':'')+(a.status==='active'?'Active work':'Scheduled work · start unconfirmed')),
         note(a.limits+' · '+a.start+' – '+a.finish+' · Recheck by '+a.recheck),link('Source · '+a.published+' ↗',a.url));
     }
     appendArcDetails(detail,row);

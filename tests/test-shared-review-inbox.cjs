@@ -1,0 +1,42 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const A=require('../trackside-activity');
+const day='2026-12-21',id='a'.repeat(64),revision='b'.repeat(64);
+test('shared discovery decisions follow the evidence revision and recheck date',()=>{
+ const row={id,revision,location:{kind:'alignment'}};
+ const decision={version:2,state:'approved',revision,recheck:'2026-12-23'};
+ const read=(extra={},asOf=day)=>A.mergeInbox('discovery',{report:{items:[{...row,...extra}]},decisions:{[id]:decision}},asOf).items[0];
+ assert.equal(read().state,'approved');
+ assert.equal(read().location.kind,'alignment');
+ assert.equal(read({stale:true}).state,'stale');
+ assert.equal(read({},decision.recheck).state,'pending');
+ const changed=read({revision:'c'.repeat(64)});
+ assert.equal(changed.changed,true);
+ assert.equal(changed.version,2);
+ assert.equal(changed.state,'pending');
+ assert.equal(changed.review.revision,revision);
+});
+test('scanner content cannot supply a review or reset a saved choice',()=>{
+ const item={id,revision,state:'approved',decision:'approved',review:{state:'approved'},version:10,review_version:10};
+ const input={report:{items:[item]},decisions:{}};
+ const d=A.mergeInbox('discovery',input,day).items[0];
+ assert.equal(d.version,0);assert.equal(d.review,null);assert.equal(d.state,'pending');
+ const a=A.mergeInbox('activity',input,day).items[0];
+ assert.equal(a.review_version,0);assert.equal(a.decision,'pending');
+ assert.throws(()=>A.mergeInbox('activity',{},day),/unavailable/);
+});
+test('older notices retain the decision and receive updated recheck context',()=>{
+ const check={ref:id,scope:'closure',stage:'ending'};
+ const saved={id,decision:'deferred',review_version:3,recheck_on:'2026-12-23',evidence:{checks:[]}};
+ const input={report:{items:[],checks:{[id]:check}},decisions:{[id]:saved}};
+ const read=()=>A.mergeInbox('activity',input,day).items;
+ const row=read()[0];
+ assert.deepEqual(row.evidence.checks,[check]);
+ assert.deepEqual(saved.evidence.checks,[]);
+ assert.equal(A.state(row,day),'deferred');
+ assert.equal(A.state(row,row.recheck_on),'pending');
+ input.report.items.push({id,evidence:{}});
+ assert.equal(read().length,1);
+ assert.equal(read()[0].review_version,3);
+});

@@ -301,7 +301,7 @@
     sync(active) {
       section.hidden = !active;
       window.TracksideSourceAdmin?.sync(active);
-      if(activitySection)activitySection.hidden=!active||!(window.tracksideSupabase?.activityEnabled||window.TracksideInfrastructureQueue?.localPilot);
+      if(activitySection)activitySection.hidden=!active||!(window.tracksideSupabase?.sharedReviewEnabled||window.tracksideSupabase?.activityEnabled||window.TracksideInfrastructureQueue?.localPilot);
       if (active) return;
       closeMap();
       selected = false;

@@ -1,9 +1,10 @@
-// Source coverage and local discovery review share the existing administrator session.
+// Source coverage and discovery review share the existing administrator session.
 (function(){
 'use strict';
 const $=id=>document.getElementById(id),inbox=$('adminDiscovery'),dashboard=$('adminSourceHealth');
 if(!inbox||!dashboard)return;
 const local=location.origin==='http://127.0.0.1:4219';
+const shared=window.tracksideSupabase?.sharedReviewEnabled===true,enabled=shared||local;
 const land=()=>window.TracksideLand;
 const A=window.TracksideActivity,D=window.TracksideInfrastructureDates;
 const node=(tag,text,cls)=>{const el=document.createElement(tag);if(text!=null)el.textContent=text;if(cls)el.className=cls;return el;};
@@ -44,7 +45,9 @@ function guidance(item){
  return 'No mapped location. Check the agency source for an address or work limits.';
 }
 function closeMap(){mini?.remove();mini=null;}
-async function localReport(body){
+async function reviewReport(body){
+ if(!active)throw Error('Sign in as a Tracker administrator.');
+ if(shared)return window.tracksideSupabase.sharedReview('discovery',body);
  const session=await window.tracksideSupabase?.getSession();
  if(!active||!local||!session?.access_token)throw Error('Sign in as a local Tracker administrator.');
  const response=await fetch('/__trackside/infrastructure/discovery',{method:body?'POST':'GET',redirect:'error',cache:'no-store',
@@ -97,26 +100,26 @@ async function load(force=false){
  closeMap();root.replaceChildren(node('p','Checking infrastructure sources…'));
  let error='',data=null;
  const work=land().loadInfrastructure(force);
- if(local)try{data=await localReport();}catch(e){error=e.message;}
+ if(enabled)try{data=await reviewReport();}catch(e){error=e.message;}
  try{await work;}catch(e){error=error||'Map sources unavailable. Retry the check.';}
  if(id!==ticket||!active)return;
  if(data)apply(data);
- else if(local){report=null;land().setDiscoveries([]);}
+ else if(enabled){report=null;land().setDiscoveries([]);}
  if(root===dashboard)health(error);
- else if(error||!report?.checked)root.replaceChildren(node('h2','New infrastructure'),node('p',error||'Run the discovery check to build a local review list.'),action('Retry',()=>load()));
+ else if(error||!report?.checked)root.replaceChildren(node('h2','New infrastructure'),node('p',error||'Run the discovery check to build a review list.'),action('Retry',()=>load()));
  else list();
 }
 function list(note=''){
  closeMap();
  const head=node('div',null,'ds-head');
  head.append(node('h2','New infrastructure'),action('Refresh report',()=>load()));
- inbox.replaceChildren(head,node('p','Local review · '+stamp(report.checked)+'. Only verified locations you approve enter the local map. Work dates remain estimates.'));
+ inbox.replaceChildren(head,node('p',(shared?'Shared admin review · ':'Local review · ')+stamp(report.checked)+'. Approved locations appear in the admin map preview. Work dates remain estimates.'));
  if(note)inbox.append(node('p',note,'ds-summary'));
  const errors=report.health.filter(s=>s.error);
  if(report.roadWarning)inbox.append(node('p',report.roadWarning,'land-banner'));
  if(errors.length)inbox.append(node('p','Incomplete coverage · '+errors.map(s=>s.name).join(', '),'land-banner'));
  const fields=node('div',null,'ds-fields'),q=input('search',query),f=select([['','All sources'],...report.health.map(s=>[s.key,s.name])],scope);
- const filter=select([['pending','Needs review'],['approved','On local map'],['duplicate','Duplicate'],['deferred','Deferred'],['rejected','Rejected'],['stale','Source changed or unavailable'],['','All decisions']],state);
+ const filter=select([['pending','Needs review'],['approved','On admin map'],['duplicate','Duplicate'],['deferred','Deferred'],['rejected','Rejected'],['stale','Source changed or unavailable'],['','All decisions']],state);
  const kinds=Object.entries(labels).filter(([k])=>report.items.some(r=>locationKind(r)===k));
  if(!kinds.some(([k])=>k===locationFilter))locationFilter='';
  const locationChoice=select([['','All locations'],...kinds],locationFilter);
@@ -251,16 +254,16 @@ function edit(item){
    existing:existing.value,recheck:recheck.value};
   const controls=buttons.querySelectorAll('button');controls.forEach(b=>b.disabled=true);
   try{
-   const next=await localReport({id:item.id,version:item.version,revision:item.revision,state:decision,changes});
+   const next=await reviewReport({id:item.id,version:item.version,revision:item.revision,state:decision,changes});
    if(ticket!==id||!active)return;
-   apply(next);list('Saved locally · '+item.name+' · '+decision);
+   apply(next);list((shared?'Saved to shared review · ':'Saved locally · ')+item.name+' · '+decision);
   }catch(e){status.hidden=false;status.textContent=e.message;controls.forEach(b=>b.disabled=false);}
  }
- for(const [key,title] of [['approved','Approve for local map'],['duplicate','Mark duplicate'],['deferred','Defer'],['rejected','Reject']])buttons.append(action(title,()=>save(key),key==='approved'));
+ for(const [key,title] of [['approved','Approve for admin map'],['duplicate','Mark duplicate'],['deferred','Defer'],['rejected','Reject']])buttons.append(action(title,()=>save(key),key==='approved'));
 }
 window.TracksideSourceAdmin={
  sync(value){
-  active=value;dashboard.hidden=!active;inbox.hidden=!active||!local;
+  active=value;dashboard.hidden=!active;inbox.hidden=!active||!enabled;
   if(!active){ticket++;current='';query=scope=locationFilter='';state='pending';page=0;closeMap();report=null;inbox.replaceChildren();dashboard.replaceChildren();land()?.setDiscoveries([]);}
  },
  select(id){

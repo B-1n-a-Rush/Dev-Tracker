@@ -186,11 +186,11 @@ function recentReports(dir,asOf){
  }
  return [...days.values()].map(name=>JSON.parse(fs.readFileSync(path.join(dir,name),'utf8')));
 }
-function localProjects(){
+function localProjects(shared){
  const {items}=require('./discovery-review.cjs').store().read();
  return items.flatMap(item=>{
-  const d=item.review;
-  if(!d||d.state!=='approved'||item.stale||item.changed||!d.geometry)return [];
+  const d=shared?shared.discovery[item.id]:item.review;
+  if(!d||d.state!=='approved'||item.stale||d.revision!==item.revision||!d.geometry)return [];
   const noticeFeeds=({Atlanta:['atlanta','dwm'],DeKalb:['dekalb'],Fulton:['fulton']})[item.jurisdiction]||[];
   return [{id:'discovered:'+item.id,name:item.name,agency:item.agency,geometry:d.geometry,category:d.category,
    source:{kind:'discovered',viewer:d.url},noticeFeeds,limits:d.limits,sourceStatus:'Location reviewed',
@@ -248,7 +248,8 @@ async function run(){
  sources.push(waterFeed.notices);
  if(!sources.flat().length||!data.rows.length)throw Error('No usable sources. Previous report retained.');
  const dueHistory=Object.fromEntries(Object.entries(history).filter(([,last])=>last!==asOf));
- const decisions=Object.values(readFile('decisions.json',{}));
+ const shared=discovery.load(path.join(dir,'../shared-reviews.json'),null);
+ const decisions=Object.values(shared?.activity||readFile('decisions.json',{}));
  const refs=monitor.references(recentReports(dir,asOf),decisions,asOf);
  const rechecks=new Set(decisions.filter(row=>['approved','deferred'].includes(row.decision)&&A.state(row,asOf)==='pending').map(row=>row.infrastructure_id));
  // Read dated county notices before matching so project names within the body can be discovered.
@@ -257,7 +258,7 @@ async function run(){
   &&/re[- ]?open|open to traffic|traffic|complete|completion|delay|postpon|extended|construction|closure|improvement|water|sewer|storm|resurfac|sidewalk|intersection|bridge|paving/i.test(n.headline)).slice(0,15);
  for(const n of recent)details.set(n.url,await evidence.enrich(n,read,coverage));
  // Local discoveries never go into the public inventory or its duplicate matching.
- const projects=choose([...data.rows,...localProjects()],sources.flat().map(n=>details.get(n.url)||n),asOf,dueHistory,30,rechecks,refs),findings=new Map();
+ const projects=choose([...data.rows,...localProjects(shared)],sources.flat().map(n=>details.get(n.url)||n),asOf,dueHistory,30,rechecks,refs),findings=new Map();
  for(const p of projects){
   const found=[];
   for(const {notice:n,reason} of p.matches){

@@ -459,6 +459,17 @@
     return rows[0];
   }
   // Opt in only after the activity migration. A local pilot never writes shared decisions.
+  // Use the existing user session on both sites. Never try the local store after a shared request fails.
+  const sharedReviewEnabled=!!config&&['b-1n-a-rush.github.io','127.0.0.1','localhost','[::1]'].includes(window.location?.hostname);
+  async function sharedReview(queue,edit=null,signal){
+    if(!sharedReviewEnabled||!['activity','discovery'].includes(queue))throw Error('Shared review is unavailable.');
+    const result=await dataRequest('rpc/tracker_review_inbox',{
+      method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal,
+      body:JSON.stringify({p_queue:queue,p_edit:edit})
+    },true);
+    return window.TracksideActivity.mergeInbox(queue,result);
+  }
+
   const activityEnabled=config?.activityEnabled===true&&!['127.0.0.1','localhost','[::1]'].includes(window.location?.hostname);
   async function activityRecords(privateQueue){
     if(!activityEnabled)return [];
@@ -1203,6 +1214,7 @@
     changeOwnerRoute,
     listRouteSchedules,
     countAdminReviewQueue,
+    sharedReviewEnabled,sharedReview,
     activityEnabled,activityRecords,importActivity,saveActivityDecision,
     listInfrastructureSourceFindings,
     saveInfrastructureSourceReview,

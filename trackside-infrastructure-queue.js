@@ -78,8 +78,16 @@
   }
 
   const localPilot=['127.0.0.1','localhost','[::1]'].includes(window.location?.hostname);
-  const connectedPilot=window.location?.origin==='http://127.0.0.1:4219';
-  async function localActivity(body,signal){
+  const shared=window.tracksideSupabase?.sharedReviewEnabled===true,adminPreview=shared||localPilot;
+  const connectedPilot=shared||window.location?.origin==='http://127.0.0.1:4219';
+  async function reviewActivity(body,signal){
+    if(shared){
+      const data=await window.tracksideSupabase.sharedReview('activity',body,signal);
+      if(!body)return data;
+      const saved=data.items.find(row=>row.id===body.id);
+      if(!saved||saved.review_version!==body.version+1)throw Error('Refresh to confirm the decision.');
+      return saved;
+    }
     const session=await window.tracksideSupabase.getSession();
     if(signal?.aborted||!connectedPilot||!session?.access_token)throw Error('Sign in as a Tracker administrator.');
     const response=await fetch('/__trackside/infrastructure/activity',{
@@ -92,7 +100,7 @@
   async function countActivity(){
     const activity=window.TracksideActivity,api=window.tracksideSupabase;
     if(!activity||!connectedPilot&&!api?.activityEnabled)return null;
-    const rows=connectedPilot?(await localActivity()).items:await api.activityRecords(true);
+    const rows=connectedPilot?(await reviewActivity()).items:await api.activityRecords(true);
     const land=window.TracksideLand,index=land?.loadedAt&&activity.projectIndex(land.infrastructureRows);
     return rows.filter(row=>{
       const state=activity.state(row);
@@ -145,7 +153,7 @@
       filter.add(new Option('Deferred','agency_confirmation'));
       filter.add(new Option('Approved','verified_update'));
       filter.add(new Option('Rejected','keep_current'));
-      if(localPilot)filter.add(new Option('Reviewed updates','acknowledged'));
+      if(adminPreview)filter.add(new Option('Reviewed updates','acknowledged'));
       filter.add(new Option('All findings','all'));
     }else{
       filter.add(new Option('Needs agency confirmation','agency_confirmation'));
@@ -248,7 +256,7 @@
     }
     function showActivity(){
       upload.disabled=loading||saving||!loaded;
-      reportStatus.textContent=activityError||reportNote||(connectedPilot?'Local pilot':localPilot?'Local preview · Open the activity report to review findings in this tab.':'Only approved segments are public.');
+      reportStatus.textContent=activityError||reportNote||(shared?'Shared admin review':connectedPilot?'Local pilot':localPilot?'Local preview · Open the activity report to review findings in this tab.':'Only approved segments are public.');
     }
     if(activityOnly){
       upload.type='file';upload.accept='.json,application/json';upload.hidden=true;
@@ -391,7 +399,7 @@
       let recheck;
       if(e.reviewOnly){
         recheck=input('Recheck on',activity.add(now,1),'date');
-        if(localPilot)actions.append(button('Mark reviewed',()=>save('reviewed')));
+        if(adminPreview)actions.append(button('Mark reviewed',()=>save('reviewed')));
         actions.append(button('Defer for recheck',()=>save('deferred')),button('Reject finding',()=>save('rejected')));
         content.append(grid,feedback,actions);
         card.open=!!(expanded||mapReview);
@@ -431,16 +439,16 @@
               start:start.value,finish:finish.value,status:status.value,verified:verified.checked,fieldConfirmed:field.checked,
               recheck:recheck.value,excerpt:excerpt.value.trim()});
           }
-          const saved=connectedPilot?await localActivity({id:raw.id,version:raw.review_version,changes},controller.signal):localPilot?{...changes,review_version:raw.review_version+1}:await api.saveActivityDecision(raw.id,raw.review_version,changes);
+          const saved=connectedPilot?await reviewActivity({id:raw.id,version:raw.review_version,changes},controller.signal):localPilot?{...changes,review_version:raw.review_version+1}:await api.saveActivityDecision(raw.id,raw.review_version,changes);
           if(!active)return;
           Object.assign(raw,saved);
           expandedNotices.delete(row.id);
           rows=activityRows();
           window.dispatchEvent(new CustomEvent('trackside:admin-review-changed',{detail:{section:'adminConstructionActivity'}}));
-          if(localPilot)window.TracksideLand.setActivityPreview(approved().length?approved():null);
+          if(adminPreview)window.TracksideLand.setActivityPreview(approved().length?approved():null);
           else await window.TracksideLand.loadInfrastructure(true);
           if(!active)return;
-          notice=(localPilot?'Local pilot · ':'')+row.project_name+' · '+decision+'.';
+          notice=(shared?'Shared review · ':localPilot?'Local pilot · ':'')+row.project_name+' · '+decision+'.';
           currentId=null;render(true);
           mapReview?.onSaved(filteredRows(),filteredRows()[0]);
         }catch(error){feedback.textContent=error.message;feedback.dataset.state='error';}
@@ -965,7 +973,7 @@
       try {
         const next=activityOnly?[]:await api.listInfrastructureSourceFindings();
         if(activityOnly&&connectedPilot){
-          const data=await localActivity(null,controller.signal);
+          const data=await reviewActivity(null,controller.signal);
           if(!active)return;
           pilot=data.items;
           reportNote=data.note.replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/,stamp=>new Date(stamp).toLocaleString('en-US',{timeZone:'America/New_York',dateStyle:'medium',timeStyle:'short'})+' ET');
@@ -1005,7 +1013,7 @@
       }
     }
     void refresh();
-    return {refresh,showScheduleChecks,mapCard:finding,destroy(){active=false;if(activityOnly&&localPilot)window.TracksideLand?.setActivityPreview(null);pilot=[];controller?.abort();host.replaceChildren();}};
+    return {refresh,showScheduleChecks,mapCard:finding,destroy(){active=false;if(activityOnly&&adminPreview)window.TracksideLand?.setActivityPreview(null);pilot=[];controller?.abort();host.replaceChildren();}};
   }
   window.TracksideInfrastructureQueue = {mount,countActivity,localPilot};
 })();

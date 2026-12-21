@@ -248,7 +248,7 @@ function renderDetail(savedOnly){
   for(const message of item.warnings)root.append(N('p','land-banner',message));
   if(row.description)root.append(P(row.description));root.append(link(row.permit?'Permit record ↗':'Published source record ↗',sourceRecord(row)),B('View this project on the map',()=>{if(!allowNavigation())return;notesDirty=false;scheduleDirty=false;dialog.close();A.focusInfrastructure(row.projectId?A.infrastructureRows.find(p=>p.id===row.projectId):row);}));
  }else{root.append(P('Saved coordination item outside the currently loaded/filtered results. Its absence is not evidence that work is complete.'),link('Saved source record ↗',saved.source_url));}
- if(row?.localDiscovery){root.append(P('Local preview. Edit this record in Admin → New infrastructure.'));return;}
+ if(row?.localDiscovery){root.append(P('Admin preview. Edit this record in Admin → New infrastructure.'));return;}
  if(row?.reviewedActivity){root.append(P('Review these work limits in Admin → Construction activity.'));return;}
  if(!admin()){root.append(P('Sign in as an administrator to save contacts, notes and coordination status.'),B('Admin sign in',()=>{dialog.close();openAuthModal();}));return;}
  if(reviewsError||!reviewsReady){root.append(N('p','land-banner',reviewsError||'Loading saved coordination notes…'));return;}

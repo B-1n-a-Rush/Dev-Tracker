@@ -164,5 +164,22 @@ function parseReport(report){
  }
  return [...byId.values()];
 }
-return {labels,checkLabel,projectIndex,parseReport,add,iso,today,validDate,safeUrl,cadence,parts,selection,projectClick,shapeMatches,validate,current,attach,state};
+// A scanner snapshot never supplies decisions. Keep older reviews when notices rotate off.
+function mergeInbox(queue,{report,decisions},asOf=today()){
+ if(!Array.isArray(report?.items)||!decisions||typeof decisions!=='object')throw Error('Shared review unavailable. Refresh to retry.');
+ if(queue==='discovery')return {...report,items:report.items.map(r=>{
+  const review=decisions[r.id]||null,changed=!!review&&review.revision!==r.revision;
+  const state=r.stale?'stale':!review||changed||review.recheck&&review.recheck<=asOf?'pending':review.state;
+  return {...r,version:review?.version||0,review,state,changed};
+ })};
+ if(queue!=='activity')throw Error('Unknown review queue.');
+ const rows=new Map(report.items.map(r=>[r.id,{...r,decision:'pending',review_version:0}]));
+ for(const item of Object.values(decisions)){
+  const check=report.checks?.[item.id];
+  const checks=check?[check]:rows.get(item.id)?.evidence.checks;
+  rows.set(item.id,checks?{...item,evidence:{...item.evidence,checks}}:item);
+ }
+ return {...report,items:[...rows.values()]};
+}
+return {mergeInbox,labels,checkLabel,projectIndex,parseReport,add,iso,today,validDate,safeUrl,cadence,parts,selection,projectClick,shapeMatches,validate,current,attach,state};
 });
