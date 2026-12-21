@@ -152,6 +152,7 @@
       filter.setAttribute('aria-label','Filter construction activity');
       filter.add(new Option('Deferred','agency_confirmation'));
       filter.add(new Option('Approved','verified_update'));
+      if(shared)filter.add(new Option('Published','published'));
       filter.add(new Option('Rejected','keep_current'));
       if(adminPreview)filter.add(new Option('Reviewed updates','acknowledged'));
       filter.add(new Option('All findings','all'));
@@ -256,7 +257,7 @@
     }
     function showActivity(){
       upload.disabled=loading||saving||!loaded;
-      reportStatus.textContent=activityError||reportNote||(shared?'Shared admin review':connectedPilot?'Local pilot':localPilot?'Local preview · Open the activity report to review findings in this tab.':'Only approved segments are public.');
+      reportStatus.textContent=activityError||(shared&&reportNote?reportNote.replace(/Approvals stay in the admin map preview\./,'Approvals stay private until published.'):reportNote)||(shared?'Shared admin review':connectedPilot?'Local pilot':localPilot?'Local preview · Open the activity report to review findings in this tab.':'Only approved segments are public.');
     }
     if(activityOnly){
       upload.type='file';upload.accept='.json,application/json';upload.hidden=true;
@@ -292,6 +293,9 @@
       const raw=pilot.find(r=>r.id===row.id);
       const e=row.evidence,previous=row.activity||{},now=activity.today();
       const card=node('details','proposal-item infra-review-item activity-card');
+      const pub=row.publication,live=pub?.segment;
+      const releaseLabel=live?(!row.released?'Hidden · recheck':row.activityState!=='approved'?'Published · check location':
+        pub.version===row.review_version?'Published':'Published · changes pending'):row.activityState==='approved'?'Approved · private':'';
       const summary=node('summary','proposal-title-row'),name=node('span','data-health-project proposal-title',row.project_name);
       const expired=e.finish&&e.finish<now;
       const updates=activity.labels(e);
@@ -300,6 +304,7 @@
       const windowLabel=activity.validDate(e.start)&&activity.validDate(e.finish)?' · Work window '+displayDate(e.start)+' – '+displayDate(e.finish):' · Verify work dates';
       const sourceLabel=e.reminder?'Schedule check · '+e.checks[0].finish:
         'Published '+displayDate(e.published)+(e.reviewOnly?'':windowLabel);
+      if(shared&&releaseLabel)name.append(node('span','data-health-meta activity-signal',releaseLabel));
       if(updates.length)name.append(node('span','data-health-meta activity-signal',updates.join(' · ')));
       if(e.limits!==row.project_name)name.append(node('span','data-health-meta',e.limits));
       name.append(node('span','data-health-meta activity-publisher',row.source_name+' · '+sourceLabel));
@@ -314,6 +319,47 @@
         content.append(node('p','history-meta','Checking the map and nearby transit…'));
         card.open=expandedNotices.has(row.id);
         return card;
+      }
+      if(shared&&(live||row.activityState==='approved')&&!e.reviewOnly){
+        const panel=node('div','activity-publication');
+        const feedback=node('p','land-message');feedback.setAttribute('role','status');
+        const controls=node('div','infra-review-header-actions');
+        panel.append(node('strong','',releaseLabel));
+        if(live){
+          const a=live.activity;
+          panel.append(node('p','',(row.released?'Public work limits':'Previous work limits')+' · '+a.limits+' · '+a.start+' – '+a.finish+' · Display through '+a.validThrough));
+        }
+        if(row.activityState==='approved'&&(!live||pub.version!==row.review_version||!row.released)){
+          panel.append(node('p','',previous.limits+' · '+previous.start+' – '+previous.finish+' · '+(previous.status==='active'?'Active work':'Scheduled work')));
+          controls.append(button(live?'Publish changes':'Publish to public map',()=>release(true)));
+        }
+        if(live)controls.append(button('Unpublish',()=>release(false)));
+        panel.append(controls,feedback);content.append(panel);
+        async function release(publish){
+          if(!active||saving||loading)return;
+          const a=publish?previous:live.activity;
+          const question=publish?'Publish this saved work segment to the public map and construction tools? Unsaved edits stay private.':'Remove this segment from the public map and construction tools? The project and your approval stay saved.';
+          if(!window.confirm([question,row.project_name,a.limits,a.start+' – '+a.finish].join('\n\n')))return;
+          saving=true;controls.inert=true;updateHeader();
+          try{
+            if(publish){
+              const parent=activity.projectIndex(window.TracksideLand.infrastructureRows).get(row.infrastructure_id);
+              activity.validate(parent,row,previous);
+              if(activity.state(raw)!=='approved')throw Error('Recheck the work window before publishing.');
+            }
+            const data=await api.sharedReview('activity',{id:row.id,version:row.review_version,sequence:pub?.sequence||0,
+              state:publish?'publish':'unpublish'},controller.signal);
+            if(!active)return;
+            pilot=data.items;
+            window.TracksideLand.setPublishedActivity(data.published);
+            rows=activityRows();
+            notice=(publish?'Published work segment · ':'Unpublished work segment · ')+row.project_name+'.';
+            if(!publish&&!mapReview&&filter.value==='published')filter.value=row.decision;
+            currentId=row.id;render(true);
+            mapReview?.onSaved(filteredRows(),filteredRows().find(r=>r.id===row.id)||filteredRows()[0]);
+          }catch(error){feedback.textContent=error.message;feedback.dataset.state='error';}
+          finally{saving=false;controls.inert=false;if(active)updateHeader();}
+        }
       }
       const near=e.near||{};
       content.append(node('strong','',[row.source_name,e.published,row.infrastructure_id].filter(Boolean).join(' · ')),
@@ -421,9 +467,11 @@
       const activeCheck=confirm(field,'The dated source explicitly confirms work in progress here.');
       const sync=()=>{activeCheck.hidden=status.value!=='active';};
       sync();status.addEventListener('change',sync);
-      const approve=button('Approve activity',()=>save('approved'));
+      const approve=button(shared?'Approve privately':'Approve activity',()=>save('approved'));
       approve.disabled=!lines.length;
-      actions.append(approve,button('Reject finding',()=>save('rejected')),button('Defer for recheck',()=>save('deferred')));
+      actions.append(approve);
+      if(live)content.append(node('p','history-meta','Save a revised approval to publish changes. Unpublish before deferring or rejecting.'));
+      else actions.append(button('Reject finding',()=>save('rejected')),button('Defer for recheck',()=>save('deferred')));
       content.append(grid,confirm(verified,'I verified the project, work limits and dates against this source.'),activeCheck,feedback,actions);
       async function save(decision){
         if(!active||saving||loading)return;
@@ -445,11 +493,15 @@
           expandedNotices.delete(row.id);
           rows=activityRows();
           window.dispatchEvent(new CustomEvent('trackside:admin-review-changed',{detail:{section:'adminConstructionActivity'}}));
-          if(adminPreview)window.TracksideLand.setActivityPreview(approved().length?approved():null);
+          if(shared){
+            if(decision==='approved'&&!mapReview){
+              filter.value='verified_update';expandedNotices.add(row.id);
+            }
+          }else if(localPilot)window.TracksideLand.setActivityPreview(approved().length?approved():null);
           else await window.TracksideLand.loadInfrastructure(true);
           if(!active)return;
           notice=(shared?'Shared review · ':localPilot?'Local pilot · ':'')+row.project_name+' · '+decision+'.';
-          currentId=null;render(true);
+          currentId=shared&&decision==='approved'?row.id:null;render(true);
           mapReview?.onSaved(filteredRows(),filteredRows()[0]);
         }catch(error){feedback.textContent=error.message;feedback.dataset.state='error';}
         finally{saving=false;actions.inert=false;if(active)updateHeader();}
@@ -488,6 +540,7 @@
         if(!matchesControls(row))return false;
         if(live())return !issue||row.issue===issue;
         if (filter.value === 'all') return true;
+        if (filter.value === 'published') return !!row.publication?.segment;
         if (filter.value === 'reviewed') return reviewed(row);
         if (filter.value === 'conflicts') return row.kind === 'discrepancy' && !reviewed(row);
         return row.decision === filter.value;
@@ -505,7 +558,7 @@
       else if (loadError) message.textContent = loadError;
       else {
         const counts = activityOnly?rows.filter(pending).length+' to review · '+rows.filter(awaitingAgency).length+' deferred · '+
-          rows.filter(row=>row.activityState==='approved').length+' approved · '+rows.filter(row=>row.activityState==='rejected').length+' rejected'+
+          rows.filter(row=>row.activityState==='approved').length+' approved · '+(shared?rows.filter(r=>r.released).length+' published · ':'')+rows.filter(row=>row.activityState==='rejected').length+' rejected'+
           (rows.some(row=>row.activityState==='reviewed')?' · '+rows.filter(row=>row.activityState==='reviewed').length+' reviewed updates':''):
           live()?filteredRows().length+' current schedule checks':rows.filter(pending).length+' to review · '+rows.filter(awaitingAgency).length+' awaiting agency confirmation · '+rows.filter(reviewed).length+' reviewed';
         message.textContent = notice ? notice+' '+counts : counts;
@@ -977,7 +1030,8 @@
           if(!active)return;
           pilot=data.items;
           reportNote=data.note.replace(/\d{4}-\d{2}-\d{2}T[\d:.]+Z/,stamp=>new Date(stamp).toLocaleString('en-US',{timeZone:'America/New_York',dateStyle:'medium',timeStyle:'short'})+' ET');
-          window.TracksideLand.setActivityPreview(approved().length?approved():null);
+          if(shared)window.TracksideLand.setPublishedActivity(data.published);
+          else window.TracksideLand.setActivityPreview(approved().length?approved():null);
         }else if(activityOnly&&!localPilot)pilot=await api.activityRecords(true);
         if (!active) return;
         if(activityOnly){
@@ -1013,7 +1067,7 @@
       }
     }
     void refresh();
-    return {refresh,showScheduleChecks,mapCard:finding,destroy(){active=false;if(activityOnly&&adminPreview)window.TracksideLand?.setActivityPreview(null);pilot=[];controller?.abort();host.replaceChildren();}};
+    return {refresh,showScheduleChecks,mapCard:finding,destroy(){active=false;if(activityOnly&&localPilot&&!shared)window.TracksideLand?.setActivityPreview(null);pilot=[];controller?.abort();host.replaceChildren();}};
   }
   window.TracksideInfrastructureQueue = {mount,countActivity,localPilot};
 })();

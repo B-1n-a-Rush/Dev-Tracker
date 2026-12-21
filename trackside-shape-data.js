@@ -48,5 +48,11 @@ function mapView(layers,bounds,prepareIntersector,accept=()=>true){
   metadata:{...layer.metadata,export_scope:'map_view',bounds,geometry_policy:'whole_intersections'},
   features:layer.features.filter(f=>accept(layer.id,f.properties)&&within(f.geometry))}));
 }
-return{point,feature,projects,projectProps,sr2t,localBus,infrastructure,gdotProps,circle,mapView};
+function activityFeatures(rows){
+ return rows.flatMap(row=>(row.activities||[]).filter(a=>a.validThrough&&!row.localDiscovery).map(a=>feature(a.geometry,{
+  id:a.id,project_id:row.id,name:row.name,work_limits:a.limits,status:a.status,work_start:a.start,work_end:a.finish,
+  valid_to:a.validThrough,source_url:a.url,source_date:a.published
+ })));
+}
+return{point,feature,projects,projectProps,sr2t,localBus,infrastructure,activityFeatures,gdotProps,circle,mapView};
 });

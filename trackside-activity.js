@@ -95,7 +95,8 @@ function validate(row,finding,a,asOf=today()){
  return a;
 }
 function current(a,asOf){
- return a&&['active','scheduled'].includes(a.status)&&validDate(a.recheck)&&validDate(a.start)&&validDate(a.finish)&&a.start<=a.finish&&a.recheck>asOf&&a.finish>=asOf&&(a.status!=='active'||a.start<=asOf)&&safeUrl(a.url);
+ return a&&['active','scheduled'].includes(a.status)&&validDate(a.start)&&validDate(a.finish)&&a.start<=a.finish&&
+  (a.recheck!==undefined?validDate(a.recheck)&&a.recheck>asOf:validDate(a.validThrough)&&a.validThrough>=asOf)&&a.finish>=asOf&&(a.status!=='active'||a.start<=asOf)&&safeUrl(a.url);
 }
 function attach(rows,approved,asOf=today()){
  const byId=projectIndex(rows),groups=new Map(),stale=[];
@@ -103,7 +104,7 @@ function attach(rows,approved,asOf=today()){
   if(record.decision&&state(record,asOf)!=='approved')continue;
   const p=byId.get(record.infrastructure_id),a=record.activity;
   if(!current(a,asOf))continue;
-  if(!p||!cadence(p,asOf)||!shapeMatches(p,a)){stale.push(record.id);continue;}
+  if(!p||record.parentPublishedAt&&p.updated!==record.parentPublishedAt||!cadence(p,asOf)||!shapeMatches(p,a)){stale.push(record.id);continue;}
   if(!groups.has(p.id))groups.set(p.id,[]);
   const items=groups.get(p.id);
   const equal=items.find(b=>b.part===a.part&&Math.min(b.from,b.to)===Math.min(a.from,a.to)&&Math.max(b.from,b.to)===Math.max(a.from,a.to));
@@ -165,7 +166,7 @@ function parseReport(report){
  return [...byId.values()];
 }
 // A scanner snapshot never supplies decisions. Keep older reviews when notices rotate off.
-function mergeInbox(queue,{report,decisions,publications={}},asOf=today()){
+function mergeInbox(queue,{report,decisions,publications={},published:segments=[]},asOf=today()){
  if(!Array.isArray(report?.items)||!decisions||typeof decisions!=='object')throw Error('Shared review unavailable. Refresh to retry.');
  if(queue==='discovery'){
   // An administrator must still be able to withdraw a project after the source drops it.
@@ -189,7 +190,9 @@ function mergeInbox(queue,{report,decisions,publications={}},asOf=today()){
   const checks=check?[check]:rows.get(item.id)?.evidence.checks;
   rows.set(item.id,checks?{...item,evidence:{...item.evidence,checks}}:item);
  }
- return {...report,items:[...rows.values()]};
+ const released=new Set(segments.map(r=>r.id));
+ return {...report,published:segments,items:[...rows.values()].map(row=>({...row,
+  publication:publications[row.id]||null,released:released.has(row.id)}))};
 }
 // Transform only the public snapshot. Review-only evidence and rechecks stay out of map data.
 function publishedProject(p){

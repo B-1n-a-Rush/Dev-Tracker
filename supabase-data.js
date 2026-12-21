@@ -464,15 +464,17 @@
   async function sharedReview(queue,edit=null,signal){
     if(!sharedReviewEnabled||!['activity','discovery'].includes(queue))throw Error('Shared review is unavailable.');
     const discovery=queue==='discovery';
-    const result=await dataRequest(discovery?'rpc/tracker_discovery_review':'rpc/tracker_review_inbox',{
+    const result=await dataRequest(discovery?'rpc/tracker_discovery_review':'rpc/tracker_activity_review',{
       method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal,
-      body:JSON.stringify(discovery?{p_edit:edit}:{p_queue:queue,p_edit:edit})
+      body:JSON.stringify({p_edit:edit})
     },true);
     return window.TracksideActivity.mergeInbox(queue,result);
   }
 
-  async function publishedInfrastructure(){
-    const projects=await request(restUrl+'/rpc/tracker_published_infrastructure',{
+  const publishedInfrastructure=()=>publicSnapshots('tracker_published_infrastructure');
+  const publishedActivity=()=>publicSnapshots('tracker_published_activity');
+  async function publicSnapshots(name){
+    const projects=await request(restUrl+'/rpc/'+name,{
       headers:{apikey:config.publishableKey},cache:'no-store',signal:AbortSignal.timeout(15000)
     });
     if(!Array.isArray(projects))throw Error('Published infrastructure unavailable.');
@@ -1223,7 +1225,7 @@
     changeOwnerRoute,
     listRouteSchedules,
     countAdminReviewQueue,
-    sharedReviewEnabled,sharedReview,publishedInfrastructure,
+    sharedReviewEnabled,sharedReview,publishedInfrastructure,publishedActivity,
     activityEnabled,activityRecords,importActivity,saveActivityDecision,
     listInfrastructureSourceFindings,
     saveInfrastructureSourceReview,

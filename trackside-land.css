@@ -164,3 +164,8 @@
 #infraStats button[aria-pressed=true] :is(span,strong){color:white}
 #infraStats button:focus-visible{outline:3px solid #1679b7;outline-offset:2px}
 @media(min-width:1000px){.infra-review .infra-review-controls{grid-template-columns:repeat(auto-fit,minmax(min(100%,172px),1fr))}}
+
+.activity-detail .activity-publication{padding:12px;border-radius:8px;background:#edf4fb;color:#142e51;display:grid;gap:6px;min-width:0;overflow-wrap:anywhere}
+.activity-publication .infra-review-header-actions{display:flex;flex-wrap:wrap;gap:8px}
+.activity-publication .infra-review-header-actions button{min-height:36px;white-space:normal}
+.activity-publication .land-message:empty{display:none}

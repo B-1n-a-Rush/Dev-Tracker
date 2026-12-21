@@ -109,7 +109,13 @@ if(want('reach_zones')){
  })),'Imported boundaries only. Service effective date was not supplied.','User-supplied GIS export'));
 }
 if(want('city_limits')){const city=window.TracksideCityLimits;await city.load();guard();layers.push(fc('city_limits','Census city limits',city.exportFeatures,'Published municipal boundaries.','U.S. Census Bureau'));}
-if(want('public_infrastructure')){const a=window.TracksideLand;if(!a.loadedAt){message('Loading official infrastructure feeds…');await a.loadInfrastructure();guard();}if(!a.loadedAt)throw Error('Infrastructure sources did not load. Retry that layer.');await a.refreshPublished?.();guard();layers.push(D.infrastructure((scope==='published'?a.infrastructureRows:a.screenedRows).filter(r=>!r.localDiscovery),a.sourceResults,a.loadedAt.toISOString(),scope!=='published'));}
+if(want('public_infrastructure')){const a=window.TracksideLand;if(!a.loadedAt){message('Loading official infrastructure feeds…');await a.loadInfrastructure();guard();}if(!a.loadedAt)throw Error('Infrastructure sources did not load. Retry that layer.');await a.refreshPublished?.();guard();const records=(scope==='published'?a.infrastructureRows:a.screenedRows).filter(r=>!r.localDiscovery);
+ const projects=D.infrastructure(records,a.sourceResults,a.loadedAt.toISOString(),scope!=='published');
+ layers.push(projects);
+ const included=new Set(projects.features.map(f=>f.properties.id));
+ const segments=D.activityFeatures(records.filter(r=>included.has(r.id)));
+ if(segments.length)layers.push(fc('construction_activity','Published construction activity',segments,'Reviewed work limits on matching public infrastructure projects. Scheduled starts are unconfirmed.'));
+}
 if(want('loaded_parcels'))layers.push(fc('loaded_parcels','Loaded tax-parcel records',structuredClone(window.TracksideLand.parcelFeatures),'Source records from the last loaded parcel map area, which may differ after panning with parcels disabled. No full-county extraction is implied.','Public municipal/county parcel GIS; source_url and jurisdiction on each record.'));
 if(want('service_area'))layers.push(fc('service_area','Loaded service-area boundaries',layerFeatures(serviceAreaLayer),'Currently loaded service-area polygons.','US Census Bureau TIGERweb; boundary data © U.S. Census Bureau'));
 if(want('study_area')){const a=studyAreaGeometry,g=a.type==='buffer'?D.circle(a.center,a.radiusMeters):{type:'Polygon',coordinates:[a.points.map(p=>[p.lng,p.lat])]};layers.push(fc('study_area','Current user-defined study area',[D.feature(g,{type:a.type,radius_m:a.radiusMeters||null,buffer_vertices:a.type==='buffer'?128:null})],'Completed current study area. Circular buffers are 128-segment geodesic polygon approximations.'));

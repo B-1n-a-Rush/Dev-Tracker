@@ -337,14 +337,11 @@
     const health=window.TracksideDataStatus,tickets=infrastructureSources.map(s=>health?.begin('infra:'+s.id));
     infrastructureLoad=(async()=>{
       const version=manualDateVersion;
-      const [results,[dates,activity]]=await Promise.all([
+      const [results,[dates]]=await Promise.all([
         // This feed only contains snapshots explicitly released by an administrator.
         Promise.allSettled(infrastructureSources.map(s=>recovery?recovery.retrieve(s,readInfrastructureSource):readInfrastructureSource(s))),
-        Promise.allSettled([Promise.resolve().then(()=>api?.enabled?api.listInfrastructureDates():[]),
-          Promise.resolve().then(()=>api?.activityEnabled?api.activityRecords(false):[])]),refreshPublished(true)
+        Promise.allSettled([Promise.resolve().then(()=>api?.enabled?api.listInfrastructureDates():[])]),refreshPublished(true)
       ]),at=new Date().toISOString();
-      approvedSegments=activity.status==='fulfilled'?activity.value:[];
-      activityError=activity.status==='fulfilled'?'':'Reviewed segments unavailable. Showing project records only.';
       if(version===manualDateVersion){
         if(dates.status==="fulfilled"){manualDates=new Map(dates.value.map(row=>[row.infrastructure_id,row]));manualDateError="";}
         else manualDateError="Saved construction dates could not refresh. "+(manualDates.size?"Showing previously loaded dates.":"Showing agency dates.");
@@ -382,15 +379,27 @@
     if(selectedInfrastructureId?.startsWith('discovered:'))clearInfrastructureDetail();
     applyManualDates();refreshInventoryChoices();distanceCache.clear();screenInfrastructure();notifyInfrastructureLoaded();
   }
+  let segmentGeneration=0;
+  function setPublishedActivity(items,error='',initial=false){
+    ++segmentGeneration;
+    const changed=activityError!==error||JSON.stringify(items)!==JSON.stringify(approvedSegments);
+    approvedSegments=items;
+    activityError=error;
+    if(!changed||initial||!loadedAt)return;
+    const selected=infrastructureRows.find(r=>r.id===selectedInfrastructureId);
+    if(selected?.activities||items.some(i=>i.infrastructure_id===selected?.id||i.infrastructure_id===selected?.gdotId))clearInfrastructureDetail();
+    applyManualDates();screenInfrastructure();notifyInfrastructureLoaded();
+  }
   function refreshPublished(initial=false){
     if(!api?.publishedInfrastructure||!window.TracksideActivity?.publishedProject)return;
     if(publicationRequest)return publicationRequest;
     if(!initial&&Date.now()-publicationTime<60000)return;
-    const generation=publicationGeneration;
-    publicationRequest=api.publishedInfrastructure().then(rows=>{
-      if(generation===publicationGeneration)setPublished(rows,'',initial);
-    },()=>{
-      if(generation===publicationGeneration)setPublished([],'Admin-published projects unavailable. Refresh to retry.',initial);
+    const generation=publicationGeneration,segment=segmentGeneration;
+    publicationRequest=Promise.allSettled([api.publishedInfrastructure(),api.publishedActivity()]).then(([projects,work])=>{
+      if(generation===publicationGeneration)setPublished(projects.value||[],
+        projects.status==='fulfilled'?'':'Admin-published projects unavailable. Refresh to retry.',initial);
+      if(segment===segmentGeneration)setPublishedActivity(work.value||[],
+        work.status==='fulfilled'?'':'Published segments unavailable. Showing project records only.',initial);
     }).finally(()=>{publicationRequest=null;});
     return publicationRequest;
   }
@@ -429,13 +438,18 @@
     screenInfrastructure();
     notifyInfrastructureLoaded();
   }
-  // Refresh expiring limits when a tab is reopened after midnight in Atlanta.
-  if(window.TracksideActivity)document.addEventListener('visibilitychange',()=>{
-    if(!document.hidden&&loadedAt&&!infrastructureLoad)void refreshPublished();
-    if(!document.hidden&&loadedAt&&activityDay!==D.atlantaDay()&&(approvedSegments.length||previewSegments?.length)){
+  function expireSegments(){
+    if(!document.hidden&&loadedAt&&(approvedSegments.length||previewSegments?.length)&&activityDay!==D.atlantaDay()){
       clearInfrastructureDetail();applyManualDates();screenInfrastructure();notifyInfrastructureLoaded();
     }
-  });
+  }
+  if(window.TracksideActivity){
+    document.addEventListener('visibilitychange',()=>{
+      if(!document.hidden&&loadedAt&&!infrastructureLoad)void refreshPublished();
+      expireSegments();
+    });
+    window.setInterval?.(expireSegments,60000);
+  }
   function notifyInfrastructureLoaded(){
     window.dispatchEvent(new CustomEvent('trackside:infrastructure-loaded'));
   }
@@ -887,7 +901,7 @@
     else if(row.description)detail.append(note(row.description));
     for(const a of row.activities||[]){
       detail.append(node('h4','',(previewSegments?'Admin preview · ':'')+(a.status==='active'?'Active work':'Scheduled work · start unconfirmed')),
-        note(a.limits+' · '+a.start+' – '+a.finish+' · Recheck by '+a.recheck),link('Source · '+a.published+' ↗',a.url));
+        note(a.limits+' · '+a.start+' – '+a.finish+(a.validThrough?' · Display through '+a.validThrough:' · Recheck by '+a.recheck)),link('Source · '+a.published+' ↗',a.url));
     }
     appendArcDetails(detail,row);
     if(window.TracksideHere&&row.geometry)detail.append(button('What’s happening here?',()=>window.TracksideHere.openInfrastructure(row)));
@@ -902,14 +916,14 @@
   }
   function exportInfrastructure(mode='mapped'){
     const unmapped=mode==='unmapped',duplicates=mode==='duplicates';
-    const fields=['Project','Jurisdiction','Municipality','Agency','Project / inventory ID','Type','Program','Data source','GDOT funding source','Notice to proceed','Scheduled completion','Work completion','Progress (%)','Construction program years','Published phase','ARC IDs','GDOT PIs','ARC statuses','ARC fact sheets','Linked source records','Possible duplicate','Possible matches','Schedule basis','Start used in screening','Finish used in screening','Overall project start','Overall project finish','Agency start','Agency finish','Trackside date source','Comparison route','Screening distance feet','Comparison start','Comparison finish','Result','Distance feet','Geometry basis','Location note','Project updated','Geometry updated','Published activity','Source record URL','Source URL','Retrieved at'];
+    const fields=['Project','Jurisdiction','Municipality','Agency','Project / inventory ID','Type','Program','Data source','GDOT funding source','Notice to proceed','Scheduled completion','Work completion','Progress (%)','Construction program years','Published phase','ARC IDs','GDOT PIs','ARC statuses','ARC fact sheets','Linked source records','Possible duplicate','Possible matches','Schedule basis','Start used in screening','Finish used in screening','Overall project start','Overall project finish','Agency start','Agency finish','Trackside date source','Comparison route','Screening distance feet','Comparison start','Comparison finish','Result','Distance feet','Geometry basis','Location note','Project updated','Geometry updated','Published activity','Reviewed construction segments','Source record URL','Source URL','Retrieved at'];
     const quote=v=>'"'+String(v??'').replaceAll('"','""')+'"';
     const rows=(unmapped?lastUnlocated:duplicates?lastPotential:lastScreened).map(r=>{
       const arcs=[...(r.source.kind==='arc'?[r]:[]),...(r.arcReferences||[])],ids=r.identifiers||C.officialIdentifiers(r);
       const arcIds=[...new Set([...ids.arcIds,...arcs.flatMap(a=>a.identifiers?.arcIds||[])])],pis=[...new Set([...ids.gdotPis,...arcs.flatMap(a=>a.identifiers?.gdotPis||[])])];
       const project=C.projectDates(r);
       const result=unmapped?'Not spatially screened; route and overlap filters not applied':duplicates?'Possible duplicate; not an automatic merge':labels[r.screen];
-      return [r.name,rowJurisdictions(r).join(' / '),r.municipality,r.agency,r.sourceId,r.kind,r.program,r.dataSource||r.source.name,...C.gdotExportValues(r),r.sourceStatus,arcIds.join('; '),pis.join('; '),arcs.map(a=>a.sourceStatus).join('; '),arcs.map(a=>a.projectUrl).filter(Boolean).join('; '),sourceRecords(r).slice(1).map(recordUrl).join('; '),r.possibleMatches?.length?'Yes — may overlap with existing totals':'',r.possibleMatches?.map(m=>m.name+' ['+m.id+']').join('; '),r.scheduleType,D.endpointLabel(r,'start'),D.endpointLabel(r,'finish'),C.dateLabel(project.start),C.dateLabel(project.finish),C.dateLabel(r.agencySchedule?r.agencySchedule.start:r.start),C.dateLabel(r.agencySchedule?r.agencySchedule.finish:r.finish),r.manualSchedule?.source_url||'',$('infraRoute').value||'All loaded projects',$('infraRoute').value?Math.round(Number($('infraDistance').value)/0.3048):'',$('infraStart').value,$('infraFinish').value,result,r.distance===null?'':Math.round(r.distance/0.3048),r.geometry?r.geometryBasis:'Unmapped',r.locationNote,C.dateLabel(r.updated),r.geometryUpdated?C.dateLabel(r.geometryUpdated):'',r.activity,recordUrl(r),r.source.url,sourceResults.find(s=>s.source.id===r.source.id)?.lastSuccess||''];
+      return [r.name,rowJurisdictions(r).join(' / '),r.municipality,r.agency,r.sourceId,r.kind,r.program,r.dataSource||r.source.name,...C.gdotExportValues(r),r.sourceStatus,arcIds.join('; '),pis.join('; '),arcs.map(a=>a.sourceStatus).join('; '),arcs.map(a=>a.projectUrl).filter(Boolean).join('; '),sourceRecords(r).slice(1).map(recordUrl).join('; '),r.possibleMatches?.length?'Yes — may overlap with existing totals':'',r.possibleMatches?.map(m=>m.name+' ['+m.id+']').join('; '),r.scheduleType,D.endpointLabel(r,'start'),D.endpointLabel(r,'finish'),C.dateLabel(project.start),C.dateLabel(project.finish),C.dateLabel(r.agencySchedule?r.agencySchedule.start:r.start),C.dateLabel(r.agencySchedule?r.agencySchedule.finish:r.finish),r.manualSchedule?.source_url||'',$('infraRoute').value||'All loaded projects',$('infraRoute').value?Math.round(Number($('infraDistance').value)/0.3048):'',$('infraStart').value,$('infraFinish').value,result,r.distance===null?'':Math.round(r.distance/0.3048),r.geometry?r.geometryBasis:'Unmapped',r.locationNote,C.dateLabel(r.updated),r.geometryUpdated?C.dateLabel(r.geometryUpdated):'',r.activity,(r.activities||[]).filter(a=>a.validThrough).map(a=>[a.limits,a.status,a.start,a.finish,a.url].join(' · ')).join(' | '),recordUrl(r),r.source.url,sourceResults.find(s=>s.source.id===r.source.id)?.lastSuccess||''];
     });
     const csv=[fields,...rows].map(row=>row.map(v=>quote(/^[=+@\-\t\r]/.test(String(v??''))?'\''+v:v)).join(',')).join('\r\n');
     const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));const a=node('a');a.href=url;a.download='trackside-infrastructure-'+(unmapped?'unmapped':duplicates?'duplicate-candidates':'comparison')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
@@ -1012,6 +1026,6 @@
   $('infraExportDuplicates').addEventListener('click',()=>exportInfrastructure('duplicates'));
   function refreshCityView(){if(loadedAt){clearInfrastructureDetail();screenInfrastructure();}}
   // Public diagnostics support end-to-end verification without changing source records.
-  window.TracksideLand={setDiscoveries,setPublished,refreshPublished,refreshCityView,infrastructureDateContext,syncInfrastructureDates,closeInfrastructureReview,get mapLayerStatus(){return {loading:!!infrastructureLoad,available:!!loadedAt,count:lastScreened.length,partial:!!coverageWarning()};},get coverageWarning(){return coverageWarning();},get manualDateError(){return manualDateError;},get shareFilters(){return publicFilters();},showSharedInfrastructure,get legendState(){return {enabled:layerInput.checked,activity:[...new Set(lastScreened.flatMap(r=>(r.activities||[]).map(a=>a.status)))],categories:[...new Set(lastScreened.map(r=>r.category))]};},applyMapView,get selectedInfrastructureId(){return selectedInfrastructureId;},version:'20261024-here',recordUrl,openContextProfile(panel){profileGeneration++;parcelHighlight.clearLayers();infraHighlight.clearLayers();openProfile(panel);},focusInfrastructure,get parcelFeatures(){return parcelExportFeatures;},get loadedAt(){return loadedAt;},showInfrastructure,showParcel,parcelConfig,atlantaParcels,infrastructureSources,queryFeatures,readInfrastructureSource,loadInfrastructure,setActivityPreview,get activityPreview(){return previewSegments!==null;},get impactRows(){if(loadedAt&&activityDay!==D.atlantaDay())applyManualDates();return impactRows;},get infrastructureRows(){return infrastructureRows;},get sourceResults(){return sourceResults;},get screenedRows(){return lastScreened;},get unlocatedRows(){return lastUnlocated;},get possibleRows(){return lastPotential;},get excludedRapidTransitRows(){return reconciliation.excludedRapidTransitRows||[];},get reconciliation(){return {gdot:reconciliation.gdot,matchedArcCount:reconciliation.matchedArcCount,possibleArcCount:reconciliation.possibleArcCount,newArcCount:reconciliation.newArcCount};}};
+  window.TracksideLand={setDiscoveries,setPublished,setPublishedActivity,refreshPublished,refreshCityView,infrastructureDateContext,syncInfrastructureDates,closeInfrastructureReview,get mapLayerStatus(){return {loading:!!infrastructureLoad,available:!!loadedAt,count:lastScreened.length,partial:!!coverageWarning()};},get coverageWarning(){return coverageWarning();},get manualDateError(){return manualDateError;},get shareFilters(){return publicFilters();},showSharedInfrastructure,get legendState(){return {enabled:layerInput.checked,activity:[...new Set(lastScreened.flatMap(r=>(r.activities||[]).map(a=>a.status)))],categories:[...new Set(lastScreened.map(r=>r.category))]};},applyMapView,get selectedInfrastructureId(){return selectedInfrastructureId;},version:'20261024-here',recordUrl,openContextProfile(panel){profileGeneration++;parcelHighlight.clearLayers();infraHighlight.clearLayers();openProfile(panel);},focusInfrastructure,get parcelFeatures(){return parcelExportFeatures;},get loadedAt(){return loadedAt;},showInfrastructure,showParcel,parcelConfig,atlantaParcels,infrastructureSources,queryFeatures,readInfrastructureSource,loadInfrastructure,setActivityPreview,get activityPreview(){return previewSegments!==null;},get impactRows(){if(loadedAt&&activityDay!==D.atlantaDay())applyManualDates();return impactRows;},get infrastructureRows(){return infrastructureRows;},get sourceResults(){return sourceResults;},get screenedRows(){return lastScreened;},get unlocatedRows(){return lastUnlocated;},get possibleRows(){return lastPotential;},get excludedRapidTransitRows(){return reconciliation.excludedRapidTransitRows||[];},get reconciliation(){return {gdot:reconciliation.gdot,matchedArcCount:reconciliation.matchedArcCount,possibleArcCount:reconciliation.possibleArcCount,newArcCount:reconciliation.newArcCount};}};
   if(parcelsEnabled)loadParcels();
 })();

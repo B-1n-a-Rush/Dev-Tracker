@@ -280,10 +280,10 @@
   function constructionOutlook(row, today = atlantaDay()) {
     if(row.reviewedActivity){
       const a=row.reviewedActivity,active=a.status==='active',future=Date.parse(a.start)>today;
-      if(Date.parse(a.recheck)<=today||Date.parse(a.finish)<today)return {group:'timing-review',issue:'overdue',label:'Recheck work limits',reason:'The reviewed window has expired.'};
+      if(Date.parse(a.recheck)<=today||Date.parse(a.validThrough)<today||Date.parse(a.finish)<today)return {group:'timing-review',issue:'overdue',label:'Recheck work limits',reason:'The reviewed window has expired.'};
       return {group:active?'under-construction':future?'starts-next-90':'estimated-current',
         label:active?'Active work · reviewed segment':'Scheduled segment · start unconfirmed',
-        reason:a.limits+' · '+a.start+' – '+a.finish+' · Recheck by '+a.recheck};
+        reason:a.limits+' · '+a.start+' – '+a.finish+(a.validThrough?' · Display through '+a.validThrough:' · Recheck by '+a.recheck)};
     }
     const result = (group,reason) => ({group,label:outlookLabels[group],reason});
     const flag=(issue,reason)=>({group:'timing-review',issue,label:outlookLabels[issue],reason,action:reviewActions[issue]});
