@@ -1,0 +1,35 @@
+.source-admin {color:var(--ink,#142e51);font-size:14px;min-width:0;overflow-wrap:anywhere}
+.source-admin h2,.source-admin h3 {margin:12px 0;line-height:1.2}
+.source-admin p {margin:6px 0 10px;line-height:1.5}
+.source-admin .ds-head,.source-admin .ds-actions,.source-admin .ds-check {display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.source-admin .ds-head {justify-content:space-between}
+.ds-head strong {flex:1 1 200px}
+.ds-actions {margin:10px 0}
+.source-admin .ds-fields {display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr))}
+.source-admin .ds-field {display:grid;gap:5px;min-width:0;margin:7px 0;font-weight:600}
+.source-admin .ds-field :is(input,textarea,select),.source-admin .ds-actions select {min-width:0;max-width:100%;box-sizing:border-box;min-height:38px;padding:8px;border:1px solid #b9c8dd;background:white;color:#142e51;border-radius:7px;font:inherit;font-weight:400}
+.source-admin :focus-visible {outline:3px solid #266cb5;outline-offset:2px}
+.source-admin .ds-check input {width:17px;height:17px;accent-color:#14518e}
+.ds-check {margin:12px 0}
+.source-admin .ds-row {border-top:1px solid #d6e0ee;padding:13px 0}
+.source-admin .ds-row p {color:#425676;font-size:13px}
+.ds-row .land-button {margin-right:14px}
+.source-admin .ds-primary {background:#174c87;color:white}
+.source-admin .ds-primary:hover {background:#10386a}
+.ds-summary {background:#ebf3fe;padding:10px 13px;border-radius:7px;font-size:13px}
+.ds-pill {font-size:12px;line-height:1.5;padding:3px 9px;border-radius:12px;background:#e7f4f0;color:#145948;text-transform:capitalize}
+.ds-pill.ds-issue {background:#fff1ce;color:#704109}
+.source-admin .ds-map {height:clamp(245px,42vh,440px);border:1px solid #b6c7dc;border-radius:10px;isolation:isolate;overflow:hidden}
+.source-admin .ds-vertex {background:#124b85;border:2px solid white;border-radius:100%;box-shadow:0 0 0 1px #164e80;box-sizing:border-box}
+.source-admin .ds-map .leaflet-container,.source-admin .ds-map.leaflet-container {cursor:crosshair}
+.source-admin .ds-map a {font-size:inherit}
+.source-admin .ds-map .leaflet-control-zoom a {font-size:18px}
+.source-admin .ds-location {display:inline-flex;align-items:center;border-radius:5px;padding:4px 8px;gap:6px;font-size:12px;line-height:1.35;font-weight:700;white-space:nowrap}
+.source-admin .ds-gis,.source-admin .ds-saved {color:#135b55;background:#ddf3ed}
+.source-admin .ds-suggestion {color:#843d08;background:#fff0d6}
+.source-admin .ds-suggestion::before {content:'';width:18px;border-top:3px dashed #ac4d05}
+.source-admin .ds-needed {color:#435572;background:#edf1f7}
+.source-admin .ds-guide {display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;margin:10px 0;scroll-margin-top:110px;font-size:13px;line-height:1.5}
+.source-admin .ds-guide span:nth-child(2) {flex:1 1 300px}
+.source-admin .ds-guide a {font-size:12px}
+@media(max-width:620px){.source-admin .ds-fields {grid-template-columns:minmax(0,1fr)}.source-admin .ds-guide {scroll-margin-top:125px}}

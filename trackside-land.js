@@ -6,7 +6,7 @@
   const $=id=>document.getElementById(id);
   const aside=document.querySelector('aside.detail');
   const profiles=['placeholder','detail','stationDetail','corridorDetail','busRouteDetail','busStopDetail','studyAreaDetail','hereProfile','reachDetail'];
-  const colors={'Utility work permits':'#80459c','Utilities':'#2670ad','Trails & paths':'#44803e','Sidewalks':'#c45b91','Bikeways':'#168e93','Streetscape':'#9162b4','Signals & safety':'#b77a14','Roads & bridges':'#b85d35','Transit':'#3853a4','Other':'#6a7570'};
+  const colors={'Traffic control permits':'#a34736','Utility work permits':'#80459c','Utilities':'#2670ad','Trails & paths':'#44803e','Sidewalks':'#c45b91','Bikeways':'#168e93','Streetscape':'#9162b4','Signals & safety':'#b77a14','Roads & bridges':'#b85d35','Transit':'#3853a4','Other':'#6a7570'};
   function node(tag,cls,content){const n=document.createElement(tag);if(cls)n.className=cls;if(content!==undefined)n.textContent=content;return n;}
   function button(label,action,cls='land-button'){const b=node('button',cls,label);b.type='button';b.addEventListener('click',action);return b;}
   function link(label,url){const a=node('a','land-link',label);a.href=C.http(url);a.target='_blank';a.rel='noopener noreferrer';return a;}
@@ -157,13 +157,13 @@
   permitToggle.type='checkbox';permitToggle.id='layerUtilityPermits';permitToggle.checked=true;
   const permitOption=node('label','map-layer-option');
   const permitCopy=node('span','map-layer-copy');
-  permitCopy.append(node('strong','','Include Atlanta utility permits'),node('small','','Current and upcoming work windows'));
+  permitCopy.append(node('strong','','Include Atlanta utility and traffic permits'),node('small','','Current and upcoming work windows'));
   permitOption.append(permitCopy,permitToggle);permitOption.hidden=true;
   layerInput.closest('label').after(permitOption);
   permitToggle.addEventListener('change',()=>{
     if(!permitToggle.checked){
-      if($('infraCategory').value==='Utility work permits')$('infraCategory').value='';
-      if($('infraProgram').value==='atl-utility')$('infraProgram').value='';
+      if(D.permitCategory($('infraCategory').value))$('infraCategory').value='';
+      if(D.permitKinds[$('infraProgram').value])$('infraProgram').value='';
       if(scheduleFilter.value.startsWith('permit-'))scheduleFilter.value='';
     }
     applyInfrastructureFilters();
@@ -253,7 +253,11 @@
   }
   function bbox(geometry){let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;function walk(c){if(!Array.isArray(c))return;if(typeof c[0]==='number'){minX=Math.min(minX,c[0]);minY=Math.min(minY,c[1]);maxX=Math.max(maxX,c[0]);maxY=Math.max(maxY,c[1]);}else c.forEach(walk);}if(geometry?.type==='GeometryCollection')geometry.geometries.forEach(g=>{const b=bbox(g);minX=Math.min(minX,b[0]);minY=Math.min(minY,b[1]);maxX=Math.max(maxX,b[2]);maxY=Math.max(maxY,b[3]);});else walk(geometry?.coordinates);return [minX,minY,maxX,maxY];}
   function distanceToRoute(row,reference){const key=$('infraRoute').value+'|'+row.id;if(distanceCache.has(key))return distanceCache.get(key);const a=bbox(reference),b=bbox(row.geometry),margin=805/90000;if(a[0]-margin>b[2]||a[2]+margin<b[0]||a[1]-margin>b[3]||a[3]+margin<b[1])return Infinity;const value=C.geometryDistance(row.geometry,reference);distanceCache.set(key,value);return value;}
-  function mergeInfrastructure(rows){const byId=new Map(),gdot=[],today=new Date(D.atlantaDay()).toISOString().slice(0,10);for(const row of rows){if(row.source.kind==='gdot'){gdot.push(C.applyGdotSchedule(row,window.TracksideGdotSchedules?.projects[row.sourceId],today));continue;}const key=row.source.group+':'+row.sourceId;const old=byId.get(key);if(!old){row.id=key;byId.set(key,row);}else if(row.geometry){if(D.segmentsDisagree(old,row))old.segmentConflict=true;const parts=old.geometry?.type==='GeometryCollection'?old.geometry.geometries:[old.geometry];old.geometry={type:'GeometryCollection',geometries:[...parts.filter(Boolean),row.geometry]};}}return [...byId.values(),...gdot];}
+  function mergeInfrastructure(rows){const byId=new Map(),gdot=[],today=new Date(D.atlantaDay()).toISOString().slice(0,10);for(const row of rows){if(row.source.kind==='gdot'){gdot.push(C.applyGdotSchedule(row,window.TracksideGdotSchedules?.projects[row.sourceId],today));continue;}const key=row.source.group+':'+row.sourceId;const old=byId.get(key);if(!old){row.id=key;byId.set(key,row);}else if(row.geometry){if(row.source.kind==='sandy'){
+        (old.relatedSources??=[]).push(row);
+        if(D.segmentsDisagree(old,row))old.segmentConflict=true;
+        if(row.geometry.type==='Point'&&old.source.id==='sandy-lines')continue;
+      }if(D.segmentsDisagree(old,row))old.segmentConflict=true;const parts=old.geometry?.type==='GeometryCollection'?old.geometry.geometries:[old.geometry];old.geometry={type:'GeometryCollection',geometries:[...parts.filter(Boolean),row.geometry]};}}return [...byId.values(),...gdot];}
   async function querySocrata(url,maximum=6000){
     const records=[];let offset=0;
     while(records.length<maximum){
@@ -282,14 +286,14 @@
   }
   async function readInfrastructureSource(source){
     if(source.kind==='atlanta')return readReviewedAtlanta();
-    if(source.kind==='utility-permit'){
+    if(['utility-permit','traffic-permit'].includes(source.kind)){
       const result=await queryFeatures(source.url,{where:source.where,outFields:source.outFields});
       if(result.truncated)throw Error('Atlanta returned an incomplete permit inventory.');
       const {features,invalid,expired,conflicts}=C.permitInventory(result.features,source,D.atlantaDay());
       if(!features.length&&(invalid||conflicts))throw Error('No usable permit records. Verify Atlanta’s feed.');
       return {features,truncated:!!(invalid||conflicts),notes:[
         features.length+' permits from '+result.features.length+' segments. '+expired+' expired segments, '+invalid+' invalid segments and '+conflicts+' inconsistent permits excluded.',
-        'Windows are permit dates. Check actual work and closures with the utility.'
+        'Windows are permit dates. Check actual work and closures with the issuing agency.'
       ]};
     }
     if(source.kind!=='fulton'){
@@ -317,9 +321,9 @@
     return {features,truncated:records.value.truncated||(locations.status==='fulfilled'&&locations.value.truncated),sourceUpdated:metadata.status==='fulfilled'?metadata.value.rowsUpdatedAt*1000:null,geometryUpdated:geometryDate,notes};
   }
   function refreshInventoryChoices(){
-    for(const [id,values,label]of [['infraMunicipality',[...new Set(infrastructureRows.flatMap(rowMunicipalities))].sort(),'All / not published'],['infraProgram',infrastructureSources.map(s=>s.id),'All connected sources']]){
+    for(const [id,values,label]of [['infraMunicipality',[...new Set(infrastructureRows.flatMap(rowMunicipalities))].sort(),'All / not published'],['infraProgram',infrastructureSources.map(s=>s.id).concat(localProjects.length?['discovered']:[]),'All connected sources']]){
       const select=$(id),previous=select.value;select.replaceChildren(new Option(label,''));
-      for(const value of values)select.add(new Option(id==='infraProgram'?infrastructureSources.find(s=>s.id===value).name:value,value));
+      for(const value of values)select.add(new Option(id==='infraProgram'?(infrastructureSources.find(s=>s.id===value)?.name||'Reviewed discoveries · local'):value,value));
       if([...select.options].some(o=>o.value===previous))select.value=previous;
     }
   }
@@ -362,9 +366,27 @@
     notifyMapLayer();
     return infrastructureLoad;
   }
+  let localProjects=[];
+  function setDiscoveries(items){
+    if(!localProjects.length&&!items.length)return;
+    if(selectedInfrastructureId?.startsWith('discovered:'))clearInfrastructureDetail();
+    localProjects=items.filter(i=>i.state==='approved'&&!i.stale&&i.review?.geometry).map(item=>{
+      const d=item.review,id='discovered:'+item.id;
+      const source={id:'discovered',name:'Reviewed discoveries · local',kind:'discovered',viewer:d.url,url:d.url};
+      return {localDiscovery:true,id,source,sourceId:item.id.slice(0,12),raw:{},geometry:d.geometry,
+        geometryBasis:d.geometry.type==='Point'?'Reviewed location':'Reviewed alignment',
+        locationNote:'Local review · recheck by '+d.recheck,name:item.name,agency:item.agency,jurisdiction:item.jurisdiction,
+        municipality:item.feed==='walk'||item.feed==='projects'||item.feed==='brook'?'Brookhaven':item.jurisdiction==='Atlanta'?'Atlanta':'',
+        program:'Infrastructure discovery',category:d.category,kind:d.category,complete:false,sourceStatus:'Review confirmed location only',
+        description:item.basis,limits:d.limits,start:d.start||null,finish:d.finish||null,updated:d.reviewed,
+        scheduleType:'Estimated work window',date_certainty:'estimated',recheck:d.recheck};
+    });
+    if(loadedAt){applyManualDates();refreshInventoryChoices();distanceCache.clear();screenInfrastructure();notifyInfrastructureLoaded();}
+  }
   function applyManualDates(){
     const rows=baseInfrastructureRows.map(row=>D.apply(row,manualDates.get(row.id)||manualDates.get(row.gdotId)));
     activityDay=D.atlantaDay();
+    for(const r of localProjects)if(r.recheck>new Date(activityDay).toISOString().slice(0,10))rows.push(r);
     const result=window.TracksideActivity?.attach(rows,previewSegments??approvedSegments);
     infrastructureRows=result?.mapped||rows;
     impactRows=result?.impacts||rows;
@@ -564,7 +586,9 @@
     root.append(note('Connected programs are not a complete inventory of every jurisdiction. Fulton and Clayton utility capital-project feeds are not connected. Plans and phases may have changed; confirm with the publishing agency.'),note(loadedAt?'Latest successful feed retrieval '+loadedAt.toLocaleString()+'. Individual feeds can be older; retrieval is not source verification.':'No infrastructure feed has loaded successfully in this session.'));
   }
   function recordUrl(row){
+    if(row.localDiscovery)return row.source.url;
     if(row.permit)return row.source.url+'/query?'+new URLSearchParams({f:'html',where:"PERMIT_NUMBER='"+row.sourceId+"'",outFields:row.source.outFields,returnGeometry:'false'});
+    if(row.source.kind==='sandy')return row.source.url+'/query?'+new URLSearchParams({f:'html',objectIds:String(row.raw.OBJECTID),outFields:row.source.outFields,returnGeometry:'false'});
     if(row.source.kind==='gdot')return row.projectUrl;
     if(row.source.kind==='fulton'){const url=new URL(row.source.url);const where=C.text(row.raw.project_id)?"project_id='"+C.text(row.raw.project_id).replaceAll("'","''")+"'":/^\d+$/.test(String(row.raw.id))?'id='+row.raw.id:'1=0';url.search=new URLSearchParams({'$where':where});return url.href;}
     return row.source.url+'/query?'+new URLSearchParams({f:'pjson',objectIds:String(C.pick(row.raw,['OBJECTID','ObjectId'])),outFields:'*',returnGeometry:'false'});
@@ -583,7 +607,7 @@
   }
   const labels={overlap:'Possible schedule overlap',outside:'Outside your dates',unknown:'Schedule unknown',invalid:'Source dates need review','reference-needed':'Add comparison dates','invalid-reference':'Check your date range'};
   function rowMunicipalities(row){return [...new Set(sourceRecords(row).flatMap(r=>C.text(r.municipality).split(/[,;/|]+/).map(v=>C.text(v)).filter(Boolean)))];}
-  function sourceRecords(row){return [row,...(row.arcReferences||[]),row.localReference,row.gdotReference].filter(Boolean);}
+  function sourceRecords(row){return [row,...(row.relatedSources||[]),...(row.arcReferences||[]),row.localReference,row.gdotReference].filter(Boolean);}
   function rowSourceIds(row){return sourceRecords(row).map(r=>r.source.id);}
   function rowJurisdictions(row){return row.jurisdictions||[row.jurisdiction];}
   function renderScheduleStats({reference,start,finish,today,coverageState,permitOnly}){
@@ -645,7 +669,7 @@
     const reference=referenceGeometry(),threshold=Number($('infraDistance').value),jurisdiction=$('infraJurisdiction').value,cat=$('infraCategory').value;
     const start=$('infraStart').value,finish=$('infraFinish').value,municipality=$('infraMunicipality').value,program=$('infraProgram').value;
     $('infraDistance').disabled=!reference;$('infraOverlapOnly').disabled=!start||!finish;
-    const permitsOnly=cat==='Utility work permits'||program==='atl-utility';
+    const permitsOnly=D.permitCategory(cat)||D.permitKinds[program];
     for(const option of scheduleFilter.options){
       option.hidden=option.disabled=!D.timingAllowed(option.value,cat,program);
     }
@@ -695,10 +719,10 @@
     if(coverageState!=='covered')message=coverageText[coverageState]+(lastScreened.length?' '+lastScreened.length+' available matches shown.':'');
     else if(!lastScreened.length)message=coverageText.covered+(lastUnlocated.length?' '+lastUnlocated.length+' source records have no usable location.':'');
     const permits=lastScreened.filter(r=>r.permit).length;
-    const permitOnly=schedule.startsWith('permit-')||cat==='Utility work permits'||program==='atl-utility';
+    const permitOnly=schedule.startsWith('permit-')||D.permitCategory(cat)||D.permitKinds[program];
     renderScheduleStats({reference,start,finish,today,coverageState,permitOnly});
-    if(permitOnly&&loadedAt&&!permits)message=D.permitCoverage(sourceResults,0)||message;
-    if(permits)message+=' · '+permits.toLocaleString()+' utility permit'+(permits===1?'':'s')+' included. '+D.permitCoverage(sourceResults,permits);
+    if(permitOnly&&loadedAt&&!permits)message=D.permitCoverage(sourceResults,0,cat,program)||message;
+    if(permits)message+=' · '+permits.toLocaleString()+' permit'+(permits===1?'':'s')+' included. '+D.permitCoverage(sourceResults,permits,cat,program);
     updateSourceNotice();
     $('infraMessage').dataset.coverage=coverageState;
     if((start&&!finish)||(!start&&finish))message+=' · Set both comparison dates.';
@@ -828,7 +852,7 @@
     const overall=[['Project start',project.start],['Project finish',project.finish]]
       .filter(([,date])=>C.dateRange(date)).map(([label,date])=>[label,C.dateLabel(date)]);
     if(overall.length)detail.append(node('h4','','Overall project dates'),facts(overall),note('These dates are for context. Only construction dates are used for screening.'));
-    if(!row.permit)renderManualDates(detail,row);
+    if(!row.localDiscovery&&!row.permit)renderManualDates(detail,row);
     if(row.permit)detail.append(facts([['Lane restriction',row.permit.lanes],['Sidewalk closure',row.permit.sidewalk?'Listed on permit':'None indicated'],['Hours',row.permit.hours],['Side of street',row.raw.SIDE_OF_STREET]]));
     else if(row.description)detail.append(note(row.description));
     for(const a of row.activities||[]){
@@ -922,11 +946,11 @@
   // Keep the most recent selection when switching between the permit feed and construction.
   $('infraProgram').addEventListener('change',()=>{
     const program=$('infraProgram').value,category=$('infraCategory');
-    if(program&&category.value&&(program==='atl-utility')!==(category.value==='Utility work permits'))category.value='';
+    if(program&&category.value&&(D.permitKinds[program]||'')!==(D.permitCategory(category.value)?category.value:''))category.value='';
   });
   $('infraCategory').addEventListener('change',()=>{
     const category=$('infraCategory').value,program=$('infraProgram');
-    if(category&&program.value&&(program.value==='atl-utility')!==(category==='Utility work permits'))program.value='';
+    if(category&&program.value&&(D.permitKinds[program.value]||'')!==(D.permitCategory(category)?category:''))program.value='';
   });
   [...infrastructureFilterValues,...infrastructureFilterChecks].forEach(id=>$(id).addEventListener('change',()=>{clearInfrastructureDetail();screenInfrastructure();if(id==='infraRoute'){const geometry=referenceGeometry();if(geometry){const bounds=L.geoJSON(geometry).getBounds();if(bounds.isValid())map.fitBounds(bounds,{padding:[35,35],maxZoom:15});}}}));
   let searchTimer;
@@ -954,6 +978,6 @@
   $('infraExportDuplicates').addEventListener('click',()=>exportInfrastructure('duplicates'));
   function refreshCityView(){if(loadedAt){clearInfrastructureDetail();screenInfrastructure();}}
   // Public diagnostics support end-to-end verification without changing source records.
-  window.TracksideLand={refreshCityView,infrastructureDateContext,syncInfrastructureDates,closeInfrastructureReview,get mapLayerStatus(){return {loading:!!infrastructureLoad,available:!!loadedAt,count:lastScreened.length,partial:!!coverageWarning()};},get coverageWarning(){return coverageWarning();},get manualDateError(){return manualDateError;},get shareFilters(){return publicFilters();},showSharedInfrastructure,get legendState(){return {enabled:layerInput.checked,activity:[...new Set(lastScreened.flatMap(r=>(r.activities||[]).map(a=>a.status)))],categories:[...new Set(lastScreened.map(r=>r.category))]};},applyMapView,get selectedInfrastructureId(){return selectedInfrastructureId;},version:'20261024-here',recordUrl,openContextProfile(panel){profileGeneration++;parcelHighlight.clearLayers();infraHighlight.clearLayers();openProfile(panel);},focusInfrastructure,get parcelFeatures(){return parcelExportFeatures;},get loadedAt(){return loadedAt;},showInfrastructure,showParcel,parcelConfig,atlantaParcels,infrastructureSources,queryFeatures,readInfrastructureSource,loadInfrastructure,setActivityPreview,get activityPreview(){return previewSegments!==null;},get impactRows(){if(loadedAt&&activityDay!==D.atlantaDay())applyManualDates();return impactRows;},get infrastructureRows(){return infrastructureRows;},get sourceResults(){return sourceResults;},get screenedRows(){return lastScreened;},get unlocatedRows(){return lastUnlocated;},get possibleRows(){return lastPotential;},get excludedRapidTransitRows(){return reconciliation.excludedRapidTransitRows||[];},get reconciliation(){return {gdot:reconciliation.gdot,matchedArcCount:reconciliation.matchedArcCount,possibleArcCount:reconciliation.possibleArcCount,newArcCount:reconciliation.newArcCount};}};
+  window.TracksideLand={setDiscoveries,refreshCityView,infrastructureDateContext,syncInfrastructureDates,closeInfrastructureReview,get mapLayerStatus(){return {loading:!!infrastructureLoad,available:!!loadedAt,count:lastScreened.length,partial:!!coverageWarning()};},get coverageWarning(){return coverageWarning();},get manualDateError(){return manualDateError;},get shareFilters(){return publicFilters();},showSharedInfrastructure,get legendState(){return {enabled:layerInput.checked,activity:[...new Set(lastScreened.flatMap(r=>(r.activities||[]).map(a=>a.status)))],categories:[...new Set(lastScreened.map(r=>r.category))]};},applyMapView,get selectedInfrastructureId(){return selectedInfrastructureId;},version:'20261024-here',recordUrl,openContextProfile(panel){profileGeneration++;parcelHighlight.clearLayers();infraHighlight.clearLayers();openProfile(panel);},focusInfrastructure,get parcelFeatures(){return parcelExportFeatures;},get loadedAt(){return loadedAt;},showInfrastructure,showParcel,parcelConfig,atlantaParcels,infrastructureSources,queryFeatures,readInfrastructureSource,loadInfrastructure,setActivityPreview,get activityPreview(){return previewSegments!==null;},get impactRows(){if(loadedAt&&activityDay!==D.atlantaDay())applyManualDates();return impactRows;},get infrastructureRows(){return infrastructureRows;},get sourceResults(){return sourceResults;},get screenedRows(){return lastScreened;},get unlocatedRows(){return lastUnlocated;},get possibleRows(){return lastPotential;},get excludedRapidTransitRows(){return reconciliation.excludedRapidTransitRows||[];},get reconciliation(){return {gdot:reconciliation.gdot,matchedArcCount:reconciliation.matchedArcCount,possibleArcCount:reconciliation.possibleArcCount,newArcCount:reconciliation.newArcCount};}};
   if(parcelsEnabled)loadParcels();
 })();

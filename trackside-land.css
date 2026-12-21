@@ -123,6 +123,9 @@
 #adminConstructionActivity .infra-review-head p,#adminConstructionActivity .data-health-empty{font-size:13px}
 #adminConstructionActivity .data-health-empty{color:var(--brand-blue,#174a83);font-weight:600}
 .infra-review .activity-card .data-health-meta{font:400 13px/1.45 'DM Sans',sans-serif}
+.infra-review .activity-card .activity-signal{color:#854108;font-weight:700}
+.activity-change{display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 15px;padding:10px 12px;background:#edf4fb;border-radius:8px;color:#163f67}
+@media(max-width:520px){.activity-change{grid-template-columns:1fr;gap:3px}.activity-change strong+span{margin-bottom:4px}}
 .infra-review .activity-card .activity-publisher{color:#50677f;font-size:12px}
 .infra-review .activity-card .data-health-badge{font:600 11px/1.4 'DM Sans',sans-serif;text-transform:none;letter-spacing:0;padding:4px 8px}
 .activity-card .activity-decision.pending{background:#fff3ce;color:#654200}

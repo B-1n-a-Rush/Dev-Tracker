@@ -202,21 +202,38 @@
     if(typeof value==='number')return dateRange(value)?permitCalendar.format(value):null;
     return /^\d{4}-\d{2}-\d{2}$/.test(value)&&dateRange(value)?value:null;
   }
+  function cityProject(feature,source){
+    const p=feature.properties||{},name=text(p.PROJECT_NAME),number=text(p.PROJECT_NUMBER);
+    const status=text(p.ActiveStatus),code=text(p.PROJECT_PHASE).toUpperCase();
+    if(!name||!['Active','Future','Temporarily Suspended'].includes(status)||code==='REMOVED'||/^no$/i.test(text(p.PublicWebsite)))return null;
+    const phase=status==='Temporarily Suspended'?'On hold':({CST:'Construction',COMPLETE:'Completed','ROW/UTILITY':'Right of way / utility'})[code]||code||'Unknown';
+    // Program numbers can span multiple intersections. Never collapse unnamed or unnumbered jobs by proximity.
+    const key=name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+    const sourceId=number&&key?number+'-'+key:source.id+'-'+p.OBJECTID;
+    const kind=text(p.PROJECT_TYPE)||text(p.Category);
+    return {source,sourceId,id:source.group+':'+sourceId,name,kind,category:category([p.Category,kind,name].join(' ')),
+      sourceStatus:phase,phase:infrastructurePhase(phase),complete:completeStatus(phase),longRange:false,
+      jurisdiction:'Fulton',municipality:'Sandy Springs',agency:source.agency,program:'Sandy Springs capital projects',
+      fundingSource:text(p.FundingSource),description:text(p.DESCRIPTION),limits:name,updated:p.last_edited_date,
+      geometry:feature.geometry,geometryBasis:source.geometryBasis,locationNote:source.coverage,
+      scheduleType:'City project phase only',start:null,finish:null,raw:p};
+  }
   function utilityPermit(feature,source){
+    const traffic=source.kind==='traffic-permit';
     const p=feature.properties||{},sourceId=text(p.PERMIT_NUMBER).toUpperCase(),status=text(p.APPLICATION_STATUS).toLowerCase();
     if(!/^[A-Z0-9-]+$/.test(sourceId)||!['approved','current'].includes(status))return null;
     const start=permitDay(p.START_DATE),finish=permitDay(p.END_DATE);
     if(!start||!finish||finish<start)return null;
     const raw=Object.fromEntries(source.outFields.split(',').map(k=>[k,p[k]]));
-    const street=text(p.LOCATION_NAME),agency=text(p.COMPANY_NAME)||'Utility not listed';
+    const street=text(p.LOCATION_NAME),agency=text(p.COMPANY_NAME)||source.agency||'Organization not listed';
     const limits=[street,text(p.CROSS_STREET_1),text(p.CROSS_STREET_2)].filter(Boolean).join(' · ');
-    const permit={number:sourceId,sidewalk:p.CLOSE_SIDEWALK===1,lanes:text(p.LANE_CLOSURE_TYPE),hours:text(p.TIME_RESTRICTION)};
-    return {id:source.id+':'+sourceId,sourceId,source,raw,permit,agency,street,limits,activity:text(p.PROJECT_NAME),
-      name:(street||agency)+' · '+sourceId,kind:'Permitted utility work',category:'Utility work permits',
+    const permit=traffic?{number:sourceId,sidewalk:/sidewalk/i.test(p.LSSC_CLOSURE_TYPE),lanes:[text(p.LSSC_CLOSURE_TYPE),text(p.LANES_CLOSED)&&'Lanes listed '+text(p.LANES_CLOSED)].filter(Boolean).join(' · '),hours:text(p.TIME)}:{number:sourceId,sidewalk:p.CLOSE_SIDEWALK===1,lanes:text(p.LANE_CLOSURE_TYPE),hours:text(p.TIME_RESTRICTION)};
+    return {id:source.id+':'+sourceId,sourceId,source,raw,permit,agency,street,limits,activity:text(p.PROJECT_TITLE||p.PROJECT_NAME),
+      name:(street||agency)+' · '+sourceId,kind:traffic?'Traffic control':'Permitted utility work',category:traffic?'Traffic control permits':'Utility work permits',
       jurisdiction:source.jurisdiction,municipality:'Atlanta',sourceStatus:status==='current'?'Current permit':'Approved permit',
       geometry:feature.geometry,geometryBasis:source.geometryBasis,updated:p.LAST_EDITED_DATE,
-      scheduleType:'Permitted utility work',start,finish,complete:false,longRange:false,
-      description:[text(p.PROJECT_NAME),limits,permit.lanes,permit.sidewalk?'Sidewalk closure listed':'',permit.hours].filter(Boolean).join(' · ')};
+      scheduleType:traffic?'Traffic control permit':'Permitted utility work',start,finish,complete:false,longRange:false,
+      description:[text(p.PROJECT_TITLE||p.PROJECT_NAME),limits,permit.lanes,permit.sidewalk?'Sidewalk closure listed':'',permit.hours].filter(Boolean).join(' · ')};
   }
   // Group streets by permit without drawing a link across gaps or combining with capital projects.
   function permitInventory(features,source,today){
@@ -231,27 +248,34 @@
       }
       if(dateRange(row.finish).last<today){expired++;continue;}
       const group=groups.get(row.id);
-      if(!group)groups.set(row.id,{row,lines:[...lines],lanes:new Set([row.permit.lanes])});
+      if(!group)groups.set(row.id,{row,lines:[...lines],lanes:new Set([row.permit.lanes]),streets:new Set([row.street]),hours:new Set([row.permit.hours])});
       else{
         if(group.row.start!==row.start||group.row.finish!==row.finish||group.row.agency!==row.agency){
           conflicts.add(row.id);continue;
         }
         group.lines.push(...lines);
         group.lanes.add(row.permit.lanes);
+        group.streets.add(row.street);group.hours.add(row.permit.hours);
         if(row.permit.sidewalk)group.row.raw.CLOSE_SIDEWALK=1;
-        if(row.updated>group.row.updated)group.row.raw.LAST_EDITED_DATE=row.updated;
+        if(row.updated>group.row.updated){group.row.updated=row.updated;group.row.raw.LAST_EDITED_DATE=row.updated;}
       }
     }
     const merged=[];
-    for(const [id,{row,lines,lanes}] of groups){
+    for(const [id,{row,lines,lanes,streets,hours}] of groups){
       if(conflicts.has(id))continue;
-      row.raw.LANE_CLOSURE_TYPE=[...lanes].filter(Boolean).join(' / ');
+      if(source.kind==='traffic-permit'){
+        row.raw.LSSC_CLOSURE_TYPE=[...lanes].filter(Boolean).join(' / ');
+        row.raw.LANES_CLOSED=null;
+        if(streets.size>1)row.raw.LOCATION_NAME=[...streets].filter(Boolean).join(' / ');
+        if(hours.size>1)row.raw.TIME='Hours vary by segment. Check the permit.';
+      }else row.raw.LANE_CLOSURE_TYPE=[...lanes].filter(Boolean).join(' / ');
       merged.push({type:'Feature',properties:row.raw,geometry:lines.length===1?{type:'LineString',coordinates:lines[0]}:{type:'MultiLineString',coordinates:lines}});
     }
     return {features:merged,invalid,expired,conflicts:conflicts.size};
   }
   function infrastructure(feature,source) {
-    if(source.kind==='utility-permit')return utilityPermit(feature,source);
+    if(source.kind==='sandy')return cityProject(feature,source);
+    if(source.kind==='utility-permit'||source.kind==='traffic-permit')return utilityPermit(feature,source);
     if(source.kind==='gdot')return gdotProject(feature,source);
     if(source.kind==='arc')return arcInfrastructure(feature,source);
     const p=feature.properties||{};
@@ -457,10 +481,36 @@
     }
     return result;
   }
+  // A shared corridor or contract number alone does not identify the work.
+  function localDuplicates(rows){
+    const previous=[];
+    for(const row of [...rows].sort((a,b)=>Number(a.source.kind==='sandy')-Number(b.source.kind==='sandy'))){
+      const terms=nameTokens(row.name),phase=projectPhase(row.name),matches=[];
+      if(row.geometry&&terms.length){
+        for(const other of previous){
+          if(!other.geometry||row.id===other.id||row.source.kind===other.source.kind&&row.source.kind!=='sandy')continue;
+          if(row.category!==other.category&&![row.category,other.category].includes('Other'))continue;
+          const otherPhase=projectPhase(other.name);
+          if(phase&&otherPhase&&phase!==otherPhase)continue;
+          const tokens=nameTokens(other.name),same=terms.filter(t=>tokens.includes(t)).length;
+          const exact=text(row.name).toLowerCase()===text(other.name).toLowerCase();
+          const numbered=row.source.kind==='sandy'&&text(row.raw.PROJECT_NUMBER)&&
+            text(row.raw.PROJECT_NUMBER).toUpperCase()===text(other.raw?.project_id).toUpperCase();
+          if(!exact&&!(numbered&&same)&&!(same>=2&&same/Math.max(tokens.length,terms.length)>=.75))continue;
+          const d=geometryDistance(row.geometry,other.geometry);
+          if(d>(numbered||exact?250:100)||!Number.isFinite(d))continue;
+          matches.push({id:other.id,name:other.name,reason:'Similar scope and location within '+Math.ceil(d)+' m. Check project identifiers and limits.'});
+        }
+      }
+      if(matches.length)row.possibleMatches=matches;
+      else previous.push(row);
+    }
+  }
   function reconcileInfrastructure(input){
     const permits=input.filter(r=>r.permit);
     const excludedRapidTransitRows=input.filter(isImportedRapidTransit),retained=input.filter(r=>!r.permit&&!isImportedRapidTransit(r));
     const locals=retained.filter(r=>r.source.kind!=='arc'&&r.source.kind!=='gdot').map(r=>({...r,arcReferences:[],identifiers:officialIdentifiers(r)}));
+    localDuplicates(locals);
     const arcs=retained.filter(r=>r.source.kind==='arc'&&arcJurisdictions(r.raw).length).map(r=>({...r,identifiers:officialIdentifiers(r)}));
     const piCounts=new Map();for(const r of arcs)for(const id of r.identifiers.gdotPis)piCounts.set(id,(piCounts.get(id)||0)+1);
     const additions=[];let matched=0;
@@ -579,5 +629,5 @@
     if(!results.some(r=>r.ok||r.cached))return 'failed';
     return results.some(r=>!r.ok||r.truncated)?'partial':'covered';
   }
-  return {coverageState,text,pick,numeric,http,parcel,groupParcels,dateRange,dateLabel,schedule,constructionDates,projectDates,category,completeStatus,infrastructurePhase,infrastructure,permitInventory,applyAtlantaProjectPage,applyGdotSchedule,gdotExportValues,joinFulton,geometryDistance,prepareIntersector,arcJurisdictions,officialIdentifiers,reconcileInfrastructure,isImportedRapidTransit};
+  return {coverageState,text,pick,numeric,http,parcel,groupParcels,dateRange,dateLabel,schedule,constructionDates,projectDates,category,completeStatus,infrastructurePhase,infrastructure,permitInventory,applyAtlantaProjectPage,applyGdotSchedule,gdotExportValues,joinFulton,geometryDistance,prepareIntersector,arcJurisdictions,projectPhase,officialIdentifiers,reconcileInfrastructure,isImportedRapidTransit};
 });

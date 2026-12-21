@@ -87,7 +87,7 @@ function screen(opts){
   const distance=nearDistance(row.geometry,geometry,threshold);if(!Number.isFinite(distance)||distance>threshold)continue;
   if(row.possibleMatches?.length&&!includePossible){duplicates++;continue;}
   const work=projectWindow(row),assessment=timing(reference,work,opts.existingService),warnings=[];if(opts.existingService)warnings.push('Proximity to an existing service requires review; no closure, detour, or service-hours overlap is established.');
-  if(row.permit)warnings.push('Utility permit dates allow work. Check actual activity and access restrictions with the utility.');
+  if(row.permit)warnings.push('Permit dates allow work. Check actual activity and access restrictions with the issuing agency.');
   if(/Representative/i.test(row.geometryBasis||''))warnings.push('Distance uses a representative point, not the construction alignment.');
   if(row.source?.kind==='arc'||/ARC/i.test(row.geometryBasis||''))warnings.push('ARC geometry is a planning area; construction dates are not supplied by ARC.');
   if(row.possibleMatches?.length)warnings.push('Possible duplicate included; related scopes may overlap.');

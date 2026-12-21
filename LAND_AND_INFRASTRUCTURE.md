@@ -143,3 +143,21 @@ The original nine live public-service checks pass. The expanded Phase 2 check ex
 These are not real-browser visual checks. A standard HTTP preview was unreachable from this session. Direct local-file browser automation was previously blocked by URL policy. Visual verification remains required on the user's computer.
 
 Publish index.html plus trackside-land-core.js, trackside-land.js and trackside-land.css together. Preserve existing supabase-config.js, supabase-data.js and route-file-parser.js. Assets use relative paths and matching 20261024-infra-routes version suffixes for GitHub Pages cache refresh. No upload has been performed in this phase.
+
+## Local infrastructure pilot · December 2026
+
+Use **Coordinate → Public infrastructure** to filter by **Traffic control permits** or choose either Sandy Springs source. The map toggle for Atlanta permits controls utility and traffic records together. A current permit means a permitted window. Confirm restrictions with the issuing agency. See the [pilot guide](scripts/construction-activity.md) for review, drawing and source health.
+
+| Source | Treatment |
+| --- | --- |
+| [Atlanta traffic control permits](https://atldot.atlantaga.gov/resources-2/peach-portal/) | Group approved street segments by permit. Keep disjoint sections separate and reject conflicting windows. Check the linked record for restrictions by segment. |
+| [Sandy Springs capital projects](https://gis2.sandyspringsga.gov/arcgis/rest/services/OpenData/CityImprovementProjects_CS/MapServer) | Match by capital number and location name. Prefer a line to a representative point. Fiscal and completion years do not establish construction dates. |
+| [Atlanta Watershed projects](https://atlantawatershed.org/currentprojects/) and [traffic advisories](https://atlantawatershed.org/traffic-advisories/) | Review projects and recent notices before adding work limits. |
+| [Fulton water and sewer](https://www.fultoncountyga.gov/inside-fulton-county/fulton-county-initiatives/infrastructure-for-all/water-projects) and [Clayton PipeFix](https://www.ccwa.us/254/Project-Pipefix) | Scan agency pages. Ten additional planning leads were manually indexed from [Fulton table 6-1](https://fultoncountyga.gov/-/media/Forms/Public-Works-Forms/Fulton-County-Master-Plan_rev3.pdf#page=85) and [Clayton line RE180](https://www.ccwa.us/DocumentCenter/View/622/ACFR-2025#page=29). Recheck those editions manually. |
+| [Brookhaven projects](https://www.brookhavenga.gov/493/Capital-Projects), [project areas](https://maps.brookhavenga.gov/arcgis/rest/services/PublicWorks/CIP_Assets/MapServer/27) and [proposed sidewalks](https://maps.brookhavenga.gov/arcgis/rest/services/PublicWorks/Transportation/MapServer/10) | Check city pages against the geometry. Verify phase and limits. Some dates are old. Avoid inferring work on every street inside the outline. |
+
+## Research backlog
+
+- [Georgia 511 event API](https://511ga.org/help/endpoint/event) requires a developer key. Consider a temporary layer with event ID, direction, lanes, start, end, last update and published geometry. Match projects only after verifying location and timing. Keep any key on the server. No live integration has been enabled.
+
+- Georgia Power [transmission projects](https://www.georgiapower.com/about/grid-reliability/grid-improvements/grid-projects/transmission-projects.html#project-list). Before adding any layer, look for similar sources across the MARTA service area. Check for downloadable GIS or route maps, reuse terms, dates, construction status and street-level limits. Compare against Atlanta permits and distinguish proposed corridors from active work. No transmission import is enabled.

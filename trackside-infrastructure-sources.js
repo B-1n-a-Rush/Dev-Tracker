@@ -1,11 +1,27 @@
 (function(root) {
   'use strict';
+  const sandy=id=>({
+    id:id?'sandy-lines':'sandy-points',group:'sandy',kind:'sandy',jurisdiction:'Fulton',
+    agency:'City of Sandy Springs',name:'Sandy Springs capital projects · '+(id?'lines':'points'),
+    url:'https://gis2.sandyspringsga.gov/arcgis/rest/services/OpenData/CityImprovementProjects_CS/MapServer/'+id,
+    viewer:'https://gis2.sandyspringsga.gov/arcgis/rest/services/OpenData/CityImprovementProjects_CS/MapServer',
+    where:"ActiveStatus IN ('Active','Future','Temporarily Suspended')",
+    outFields:'OBJECTID,PROJECT_NUMBER,PROJECT_NAME,PROJECT_TYPE,PROJECT_PHASE,ActiveStatus,DESCRIPTION,FundingSource,last_edited_date,Complete_DT,Category,PublicWebsite,FiscalYear',
+    geometryBasis:id?'City project alignment':'Representative city project point',
+    coverage:'City project phase and general location. Fiscal years and completion years are not construction windows.'
+  });
   const infrastructureSources=[
     {id:'atl-capital',group:'atl-capital',kind:'atlanta',jurisdiction:'Atlanta',agency:'Atlanta Department of Transportation',name:'Atlanta capital delivery',url:'https://services2.arcgis.com/zLeajbicrDRLQcny/arcgis/rest/services/CapitalDeliveryProjects_View_Public/FeatureServer/0',viewer:'https://atldot.atlantaga.gov/resources-2/capital-delivery/'},
     {id:'atl-utility',group:'atl-utility',kind:'utility-permit',jurisdiction:'Atlanta',agency:'Atlanta Department of Transportation',name:'Atlanta utility permits',
       url:'https://dpwgis.atlantaga.gov/hostingserver/rest/services/Utility_Permit_Present_and_Future_new/MapServer/0',viewer:'https://atldot.atlantaga.gov/resources-2/peach-portal/',
       where:"APPLICATION_STATUS IN ('approved','current')",outFields:'OBJECTID,PERMIT_NUMBER,COMPANY_NAME,PROJECT_NAME,LOCATION_NAME,CROSS_STREET_1,CROSS_STREET_2,SIDE_OF_STREET,START_DATE,END_DATE,NUMBER_OF_LANES,LANE_CLOSURE_TYPE,CLOSE_SIDEWALK,TIME_RESTRICTION,APPLICATION_STATUS,LAST_EDITED_DATE',
       geometryBasis:'Permitted street segment',coverage:'City of Atlanta only. Approved and current utility permits, grouped by permit number. Verify field activity and restrictions with the utility.'},
+    {id:'atl-traffic',group:'atl-traffic',kind:'traffic-permit',jurisdiction:'Atlanta',agency:'Atlanta Department of Transportation',name:'Atlanta traffic control permits',
+      url:'https://dpwgis.atlantaga.gov/hostingserver/rest/services/Traffic_Control_Permit_Present_and_Future_new/MapServer/0',viewer:'https://atldot.atlantaga.gov/resources-2/peach-portal/',
+      where:"APPLICATION_STATUS IN ('approved','current')",
+      outFields:'OBJECTID,PERMIT_NUMBER,COMPANY_NAME,PROJECT_TITLE,LOCATION_NAME,SIDE_OF_STREET,START_DATE,END_DATE,TIME,WEEKEND_START,WEEKEND_END,LSSC_CLOSURE_TYPE,LANES_CLOSED,APPLICATION_STATUS,LAST_EDITED_DATE,NATURE_OF_WORK',
+      geometryBasis:'Permitted street segment',coverage:'City of Atlanta only. Traffic restrictions listed on a permit require confirmation.'},
+    sandy(1),sandy(0),
     {id:'dk-splost-lines',group:'dk-splost',kind:'splost',jurisdiction:'DeKalb',agency:'DeKalb County SPLOST',name:'DeKalb SPLOST lines',url:'https://dcgis.dekalbcountyga.gov/hosted/rest/services/SPLOSTProjectLines/FeatureServer/1',viewer:'https://experience.arcgis.com/experience/541b6d8e1f1249a0ab98f01c62fffce0'},
     {id:'dk-splost-points',group:'dk-splost',kind:'splost',jurisdiction:'DeKalb',agency:'DeKalb County SPLOST',name:'DeKalb SPLOST points',url:'https://dcgis.dekalbcountyga.gov/hosted/rest/services/SPLOSTProjectPoint/FeatureServer/0',viewer:'https://experience.arcgis.com/experience/541b6d8e1f1249a0ab98f01c62fffce0'},
     {id:'dk-water-lines',group:'dk-water-lines',kind:'watershed',jurisdiction:'DeKalb',agency:'DeKalb Department of Watershed Management',name:'DeKalb water/sewer lines',url:'https://services2.arcgis.com/IxVN2oUE9EYLSnPE/arcgis/rest/services/Projects/FeatureServer/0',viewer:'https://experience.arcgis.com/experience/541b6d8e1f1249a0ab98f01c62fffce0'},

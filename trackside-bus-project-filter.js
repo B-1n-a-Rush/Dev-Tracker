@@ -432,7 +432,7 @@ function showInfrastructure(state){
   const view=()=>window.TracksideAreaNavigation.openStopWork(r);
   const pedestrian=/sidewalk|crossing|pedestrian/i.test(r.category+' '+r.name);
   const color=pedestrian?'#087e7c':r.permit?'#80459c':'#875323';
-  state.symbols.set(pedestrian?'Sidewalk / crossing':r.permit?'Utility permit':'Other infrastructure',color);
+  state.symbols.set(pedestrian?'Sidewalk / crossing':r.permit?'Permit':'Other infrastructure',color);
   const style={color,weight:3,opacity:.88,fillOpacity:.1,dashArray:'5 5',interactive:false};
   L.geoJSON(r.geometry,{style,pointToLayer:(_,ll)=>L.circleMarker(ll,{...style,radius:5})}).addTo(layers);
   const el=row(r.name,[r.category,P.feetLabel(distance),timing.label].filter(Boolean).join(' · '),view,color);

@@ -1,0 +1,76 @@
+'use strict';
+const {test}=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
+const {trace,index,center,areaHint}=require('../scripts/discovery-locations.cjs');
+const {store,geometry}=require('../scripts/discovery-review.cjs');
+const A=[-84.35,33.87],B=[-84.349,33.871],C=[-84.348,33.87],D=[-84.349,33.872];
+const road='Davidson Ave NE',cross1='W Club Ln NE',cross2='E Club Ln NE';
+const edge=(name,from,to,...coords)=>({id:name+from+to,name,from,to,coords});
+const ab=edge(road,'b','a',B,A),bc=edge(road,'b','c',B,C);
+const first=edge(cross1,'a','d',A,D),second=edge(cross2,'c','d',C,D);
+const sample=[ab,bc,first,second];
+const agency='Davidson Avenue NE between West Club Lane NE and East Club Lane NE';
+const match=(limits,edges=sample)=>center({name:'Advisory',limits},index(edges),{bounds:[-84.6,33.5,-84.1,33.95]});
+test('Two named crossings yield a single editable street centerline, with direction and intermediate vertices preserved',()=>{
+ const result=match('4350 '+agency);
+ assert.equal(result.kind,'alignment');
+ assert.deepEqual(geometry(result.geometry),{type:'LineString',coordinates:[A,B,C]});
+ assert.deepEqual(result.ids,[ab.id,bc.id]);
+ assert.deepEqual(match('Davidson Ave NE path project from East Club Lane to West Club Lane').geometry.coordinates,[C,B,A]);
+ assert.deepEqual(ab.coords,[B,A]);
+});
+test('Never join gaps or suggest one branch of an ambiguous street',()=>{
+ assert.equal(trace([ab,edge(road,'detached','c',B,C)],'a','c'),null);
+ assert.equal(trace([ab,edge(road,'b','c',D,C)],'a','c'),null);
+ assert.equal(trace([ab,bc,edge(road,'a','c',A,C)],'a','c'),null);
+ assert.equal(match(agency,[...sample,edge(cross1,'b','d',B,D)]).kind,'limits');
+ assert.equal(match(agency,[ab,bc,first,edge(cross2,'x','y',C,D)]).kind,'limits');
+ assert.equal(match(agency.replace('East Club Lane','East Club Drive')).kind,'limits');
+ assert.equal(match(agency.replace('Avenue NE','Avenue SW')).kind,'region');
+ assert.equal(match('Davidson Ave from West Club Ln to just north of East Club Ln').kind,'limits');
+});
+test('Other hints provide context only and a mismatched address cannot suggest a line',()=>{
+ const far=edge(road,'far','a',[-84.351,33.87],A);far.ranges=[[4000,4400]];
+ const conflict=match('4350 '+agency,[...sample,far]);
+ assert.equal(conflict.kind,'limits');assert.equal(conflict.geometry,undefined);
+ assert.match(conflict.note,/outside/);
+ assert.equal(match('4350 Davidson Avenue NE',[...sample,far]).kind,'block');
+ const corner=match('Davidson Avenue at West Club Lane intersection improvement');
+ assert.equal(corner.kind,'junction');assert.deepEqual(corner.bounds,[...A,...A]);
+ assert.equal(match('Davidson Avenue water main replacement').kind,'street');
+ assert.equal(match('General citywide sewer improvements').kind,'region');
+});
+test('Reference files never replace GIS, decisions or updated project evidence',t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'tracker-location-test-'));
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const put=(name,v)=>fs.writeFileSync(path.join(dir,name+'.json'),JSON.stringify(v));
+ const row={id:'x',revision:'v1',name:agency};
+ const report=fields=>put('latest',{checked:'now',items:[{...row,...fields}]});
+ const hints={x:{...match(agency),revision:'v1'}};
+ const ref=checked=>put('locations',{checked,hints,edition:'2025'});
+ const s=store(dir),read=()=>s.read().items[0];
+ report({});assert.equal(read().location,null);
+ ref('now');assert.equal(read().location.kind,'alignment');
+ assert.equal(read().review,null);assert.equal(read().state,'pending');assert.ok(!read().geometry);
+ assert.throws(()=>s.save({id:'x',revision:'v1',version:0,state:'approved',changes:{}}));
+ assert.equal(fs.existsSync(path.join(dir,'decisions.json')),false);
+ report({geometry:{type:'LineString',coordinates:[D,A]}});assert.equal(read().location,null);
+ report({revision:'v2'});assert.equal(read().location,null);
+ report({stale:true});assert.equal(read().location,null);
+ report({});ref('old');assert.equal(read().location,null);
+ fs.writeFileSync(path.join(dir,'locations.json'),'{');
+ assert.equal(read().state,'pending');assert.match(s.read().roadWarning,/unavailable/);
+});
+
+test('A nearby city project outline is useful for zoom only with an exact phase match',()=>{
+ const item={name:'Peachtree Creek Greenway Phase II',feed:'brook'};
+ const outline={feed:'projects',geometry:{type:'Polygon',coordinates:[[A,B,C,A]]},name:'Peachtree Creek Greenway - Phase II'};
+ const locate=(...items)=>areaHint(item,{items},{counties:[]});
+ const result=locate(outline);
+ assert.equal(result.kind,'outline');
+ assert.equal(result.geometry,undefined);
+ assert.equal(locate({...outline,name:item.name+'I'}),null);
+ assert.equal(locate({...outline,stale:true}),null);
+ assert.equal(locate(outline,outline),null);
+});

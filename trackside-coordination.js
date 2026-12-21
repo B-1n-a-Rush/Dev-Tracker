@@ -166,7 +166,7 @@ function screen(){
  filtered=result.rows.filter(r=>matches(r)&&(!$('coordReviewFilter').value||($('coordReviewFilter').value==='needs-recheck'?needsRecheck(reviews.get(r.row.id),r.row):(reviews.get(r.row.id)?.status||'unreviewed')===$('coordReviewFilter').value)));
  const successful=A.sourceResults.filter(s=>s.ok||s.cached).length;
  const permitCount=result.rows.filter(r=>r.row.permit).length;
- let message=busy?'Loading sources…':!successful?'Infrastructure unavailable — no proximity conclusion can be drawn.':result.rows.length+(permitCount?' nearby findings including '+permitCount+' utility permit'+(permitCount===1?'':'s'):' nearby infrastructure projects')+' · '+filtered.length+' match the current filters.';
+ let message=busy?'Loading sources…':!successful?'Infrastructure unavailable — no proximity conclusion can be drawn.':result.rows.length+(permitCount?' nearby findings including '+permitCount+' permit'+(permitCount===1?'':'s'):' nearby infrastructure projects')+' · '+filtered.length+' match the current filters.';
  if(A.coverageWarning)message+=' '+A.coverageWarning;
  message+=' '+result.unmapped+' unmapped records not proximity-screened. '+result.duplicates+' possible duplicates excluded.';
  if(studyActive())message+=' Using your temporary study window.';
@@ -190,9 +190,9 @@ function renderList(){
  const root=$('coordList');root.replaceChildren();const slice=filtered.slice(page*20,(page+1)*20);
  for(const item of slice){const r=item.row,card=B('',()=>selectCoordinationItem(r.id),'coord-row'+(selection===r.id?' selected':''));card.append(N('strong','',r.name),N('small','',[r.jurisdiction,r.category,r.agency].filter(Boolean).join(' · ')),N('span','land-badge '+item.state,C.matchSummary(item)),N('strong','',D.constructionOutlook(r).label),N('small','',D.scheduleSummary(r)));if(item.overlap)card.append(N('small','','Potential shared window · '+C.overlapLabel(item.overlap)));if(admin()){card.append(N('span','coord-review-state',C.statuses[reviews.get(r.id)?.status||'unreviewed']));const changed=alignmentChanges.get(r.id);if(changed)card.append(N('small','coord-recheck-warning',alignmentReason(changed)));if(needsScheduleRecheck(reviews.get(r.id))||D.reviewNeeded(reviews.get(r.id),r))card.append(N('small','coord-recheck-warning','Schedule changed / review checkpoint missing'));}root.append(card);}
  if(!slice.length){
-  const permitOnly=$('coordFilter').value.startsWith('permit-')||$('coordCategory').value==='Utility work permits';
+  const permitOnly=$('coordFilter').value.startsWith('permit-')||D.permitCategory($('coordCategory').value);
   const empty=A.coverageWarning?'No matches in the available data. Refresh sources before ruling out work here.':'No mapped projects match these filters. See Sources & method for coverage.';
-  root.append(P((permitOnly&&D.permitCoverage(A.sourceResults,0))||empty));
+  root.append(P((permitOnly&&D.permitCoverage(A.sourceResults,0,$('coordCategory').value))||empty));
  }
  const pager=$('coordPagination');pager.replaceChildren();const previous=B('← Previous',()=>{page--;renderList();renderTimeline();}),next=B('Next →',()=>{page++;renderList();renderTimeline();});previous.disabled=page===0;next.disabled=(page+1)*20>=filtered.length;pager.append(previous,P(filtered.length?'Showing '+(page*20+1)+'–'+Math.min((page+1)*20,filtered.length)+' of '+filtered.length:'0 matching results'),next);
  const extras=[...reviews.values()].filter(r=>!result.rows.some(item=>item.row.id===r.infrastructure_id));
@@ -248,6 +248,7 @@ function renderDetail(savedOnly){
   for(const message of item.warnings)root.append(N('p','land-banner',message));
   if(row.description)root.append(P(row.description));root.append(link(row.permit?'Permit record ↗':'Published source record ↗',sourceRecord(row)),B('View this project on the map',()=>{if(!allowNavigation())return;notesDirty=false;scheduleDirty=false;dialog.close();A.focusInfrastructure(row.projectId?A.infrastructureRows.find(p=>p.id===row.projectId):row);}));
  }else{root.append(P('Saved coordination item outside the currently loaded/filtered results. Its absence is not evidence that work is complete.'),link('Saved source record ↗',saved.source_url));}
+ if(row?.localDiscovery){root.append(P('Local preview. Edit this record in Admin → New infrastructure.'));return;}
  if(row?.reviewedActivity){root.append(P('Review these work limits in Admin → Construction activity.'));return;}
  if(!admin()){root.append(P('Sign in as an administrator to save contacts, notes and coordination status.'),B('Admin sign in',()=>{dialog.close();openAuthModal();}));return;}
  if(reviewsError||!reviewsReady){root.append(N('p','land-banner',reviewsError||'Loading saved coordination notes…'));return;}

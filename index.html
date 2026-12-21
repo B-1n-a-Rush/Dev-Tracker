@@ -24,7 +24,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&family=Fraunces:opsz,wght@9..144,600;9..144,700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-  <link rel="stylesheet" href="./trackside-land.css?v=20261221-activity-page">
+  <link rel="stylesheet" href="./trackside-land.css?v=20261221-traffic-checks">
   <link rel="stylesheet" href="./trackside-here.css?v=20261118-interface-palette">
   <style>
     #brandHome{min-width:0;flex-shrink:1}
@@ -520,7 +520,9 @@
         </div>
       </section>
       <section class="data-health-dashboard infra-review" id="adminInfrastructureReview" aria-label="Infrastructure Review" hidden><div id="adminInfrastructureReviewHost"></div></section>
-      <section class="data-health-dashboard infra-review" id="adminConstructionActivity" aria-label="Construction activity" hidden><div id="adminConstructionActivityHost"></div></section>
+      <section id="adminDiscovery" class="data-health-dashboard source-admin" aria-label="New infrastructure" hidden></section>
+<section id="adminSourceHealth" class="data-health-dashboard source-admin" aria-label="Source health" hidden></section>
+<section class="data-health-dashboard infra-review" id="adminConstructionActivity" aria-label="Construction activity" hidden><div id="adminConstructionActivityHost"></div></section>
       <section class="report-review-queue" id="adminReports" hidden aria-live="polite"><div class="report-review-heading"><div><h3>Public submission review</h3><p>Review corrections and new-project suggestions. Status changes never edit the public map automatically.</p></div><button type="button" class="history-refresh" id="refreshAdminReports">Refresh</button></div><div class="report-review-controls public-submission-filters"><input id="adminReportSearch" type="search" aria-label="Search public submissions" placeholder="Project name, address, or tracking code"><select id="adminReportType" aria-label="Submission type"><option value="">All types</option><option value="discovery">Automated discoveries</option><option value="new_project">All new projects</option><option value="correction">Corrections</option></select><select id="adminReportStatus" aria-label="Filter public submissions"><option value="pending">Pending review</option><option value="in_review">In review</option><option value="all">All submissions</option><option value="resolved">Resolved</option><option value="dismissed">Dismissed</option></select></div><p id="adminReportCount" class="history-details" role="status"></p><div class="report-review-list" id="adminReportList"><p class="history-details">Loading public submissions…</p></div></section>
       <section class="news-review-queue" id="adminNewsReview" hidden aria-live="polite"><div class="news-review-heading"><div><h3>Project news review</h3><p>Approve strong article matches for the public News page, or reject questionable coverage. Public project facts never change here.</p></div></div><div class="news-review-controls"><select id="adminNewsStatus" aria-label="Filter project news review status"><option value="pending">Pending review</option><option value="approved">Approved</option><option value="rejected">Rejected</option><option value="all">All matches</option></select><button type="button" class="history-refresh" id="refreshAdminNews">Refresh</button></div><div class="news-review-list" id="adminNewsList"><p class="history-details">Loading project news matches…</p></div></section>
       <section class="proposal-queue" id="adminProposals" hidden aria-live="polite"><div class="proposal-heading"><div><h3>Suggested project changes</h3><p>Review each field independently. Nothing reaches the public map until an administrator publishes it.</p></div><button type="button" class="history-refresh" id="refreshAdminProposals">Refresh</button></div><div class="proposal-bulk-bar"><label class="proposal-select-safe"><input type="checkbox" id="proposalSelectAllSafe" /> Select all eligible high-confidence suggestions</label><button type="button" class="proposal-bulk-approve" id="approveSelectedProposals" disabled>Approve selected</button></div><div class="proposal-list" id="adminProposalList"><p class="history-details">Loading suggestions…</p></div></section>
@@ -2382,19 +2384,19 @@ document.getElementById('clear').addEventListener('click',clearAllFilters);
 document.getElementById('search').addEventListener('input',render);stationSelect.addEventListener('change',()=>{focusedStationName='';handleStationSelection()});document.getElementById('clear').addEventListener('click',clearAllFilters);document.querySelectorAll('nav button[data-page]').forEach(button=>button.addEventListener('click',()=>setPage(button.dataset.page)));document.getElementById('brandHome').addEventListener('click',event=>{event.preventDefault();setPage('explore')});document.querySelectorAll('.view-switch button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.view-switch button').forEach(x=>x.classList.remove('active'));b.classList.add('active');document.querySelector('.shell').classList.toggle('list-mode',b.dataset.view==='list');if(b.dataset.view==='map')setTimeout(()=>map.invalidateSize(),80)});addProjectButton.addEventListener('click',()=>supabaseAdmin&&!pendingInviteActivation?openProjectModal():openNewProjectSuggestion());document.getElementById('closeModal').addEventListener('click',closeProjectModal);document.getElementById('placePoint').addEventListener('click',startPinPlacement);document.getElementById('selectParcels').addEventListener('click',startParcelSelection);document.getElementById('finishParcels').addEventListener('click',finishParcelSelection);document.getElementById('deleteProject').addEventListener('click',deleteProject);document.getElementById('saveProjectToggle').addEventListener('click',toggleSavedProject);editProjectButton.addEventListener('click',()=>{if(selected)openEditProject(selected)});reportProjectButton.addEventListener('click',openReportModal);document.getElementById('closeReportModal').addEventListener('click',closeReportModal);document.getElementById('cancelReport').addEventListener('click',closeReportModal);reportForm.addEventListener('submit',submitInformationReport);reportModal.addEventListener('click',event=>{if(event.target===reportModal)closeReportModal()});form.addEventListener('submit',saveProject);modal.addEventListener('click',e=>{if(e.target===modal)closeProjectModal()});adminButton.addEventListener('click',openAuthModal);document.getElementById('closeAuthModal').addEventListener('click',closeAuthModal);document.getElementById('signOutButton').addEventListener('click',handleAdminSignOut);document.getElementById('refreshAdminProposals').addEventListener('click',loadAdminProposals);document.getElementById('refreshAdminHistory').addEventListener('click',loadAdminHistory);authForm.addEventListener('submit',handleAdminSignIn);authModal.addEventListener('click',event=>{if(event.target===authModal)closeAuthModal()});if(normalizeProjectDescriptions())persistProjects();async function startTrackerApp(){updateAdminUi();render();try{await initializeAuthRedirect();}catch(error){console.warn('Login link could not be checked.',error);}await initializeSupabaseSync();if(pendingInviteActivation)openAuthModal()}window.tracksideAppReady=startTrackerApp();
 </script>
 <script src="./trackside-discovery-review.js?v=20261209-review-exit"></script>
-<script src="./trackside-land-core.js?v=20261221-activity"></script>
-<script src="./trackside-infrastructure-dates.js?v=20261221-activity"></script>
-<script src="./trackside-activity.js?v=20261221-activity"></script>
+<script src="./trackside-land-core.js?v=20261221-discovery"></script>
+<script src="./trackside-infrastructure-dates.js?v=20261221-discovery"></script>
+<script src="./trackside-activity.js?v=20261221-traffic-checks"></script>
 <script src="./trackside-atlanta-project-schedules.js?v=20261124-infrastructure-dates"></script>
-<script src="./trackside-infrastructure-sources.js?v=20261218-permits"></script>
-<script src="./trackside-infrastructure-cache.js?v=20261220-planner-checks"></script>
+<script src="./trackside-infrastructure-sources.js?v=20261221-discovery"></script>
+<script src="./trackside-infrastructure-cache.js?v=20261221-discovery"></script>
 <script src="./trackside-gdot-schedules.js?v=20261218-gdot-dates"></script>
-<script src="./trackside-land.js?v=20261221-activity"></script>
+<script src="./trackside-land.js?v=20261221-discovery"></script>
 <script src="./trackside-here-core.js?v=20261215-stops"></script>
 <script src="./trackside-here.js?v=20261206-share-address"></script>
 <link rel="stylesheet" href="./trackside-coordination.css?v=20261207-tool-alignment">
 <script src="./trackside-route-schedules.js?v=20261024"></script>
-<script src="./trackside-coordination-core.js?v=20261220-planner-checks"></script>
+<script src="./trackside-coordination-core.js?v=20261221-discovery"></script>
 <script src="./trackside-coordination-timeline.js?v=20261218-permits"></script>
 <script src="./trackside-coordination-views-core.js?v=20261219-coverage"></script>
 <script src="./trackside-coordination-views.js?v=20261025-views"></script>
@@ -2402,7 +2404,7 @@ document.getElementById('search').addEventListener('input',render);stationSelect
 <script src="./trackside-coordination-briefing.js?v=20261025-briefing"></script>
 <script src="./trackside-schedule-coverage-core.js?v=20261025-coverage"></script>
 <script src="./trackside-overview-actions.js?v=20261207-overview-actions"></script>
-<script src="./trackside-coordination.js?v=20261221-activity-page"></script>
+<script src="./trackside-coordination.js?v=20261221-discovery"></script>
 <link rel="stylesheet" href="./trackside-schedule-coverage.css?v=20261208-watchlist-tools">
 <script src="./trackside-schedule-coverage.js?v=20261209-route-renames"></script>
 <link rel="stylesheet" href="./trackside-coordination-hotspots.css?v=20261208-watchlist-tools">
@@ -2411,11 +2413,11 @@ document.getElementById('search').addEventListener('input',render);stationSelect
 <link rel="stylesheet" href="./trackside-local-bus.css?v=20261219-stop-share-recovery">
 <script src="./trackside-bus-mode-reference.js?v=20261026"></script>
 <script src="./trackside-bus-import.js?v=20261026"></script>
-<script src="./trackside-bus-core.js?v=20261221-activity"></script>
+<script src="./trackside-bus-core.js?v=20261221-discovery"></script>
 <script src="./trackside-bus-view-state.js?v=20261101-1"></script>
-<script src="./trackside-local-bus.js?v=20261221-activity-page"></script>
+<script src="./trackside-local-bus.js?v=20261221-discovery"></script>
 <script src="./trackside-bus-proximity.js?v=20261219-route-back"></script>
-<script src="./trackside-bus-project-filter.js?v=20261219-stop-share-recovery"></script>
+<script src="./trackside-bus-project-filter.js?v=20261221-discovery"></script>
 <link rel="stylesheet" href="./trackside-walk.css?v=20261221-route-checks">
 <script src="./trackside-walk-core.js?v=20261221-route-checks"></script>
 <script src="./trackside-rapid-a-stops.js?v=20261207-walking-route-map"></script>
@@ -2429,8 +2431,10 @@ document.getElementById('search').addEventListener('input',render);stationSelect
 <script src="./trackside-sr2t-core.js?v=20261215-network"></script>
 <link rel="stylesheet" href="./trackside-field-visits.css?v=20261117-coordination-theme">
 <script src="./trackside-editor-react.js?v=20261219-impact-filters"></script>
-<script src="./trackside-infrastructure-queue.js?v=20261221-activity-page"></script>
-<script src="./trackside-infrastructure-review.js?v=20261221-activity-page"></script>
+<script src="./trackside-infrastructure-queue.js?v=20261221-traffic-checks"></script>
+<link rel="stylesheet" href="./trackside-source-admin.css?v=20261221-locations">
+<script src="./trackside-source-admin.js?v=20261221-locations"></script>
+<script src="./trackside-infrastructure-review.js?v=20261221-discovery"></script>
 <script src="./trackside-project-state.js?v=20261123-sourced-history"></script>
 <script src="./trackside-news-core.js?v=20261103-1"></script>
 <script src="./trackside-project-details.js?v=20261209-project-area"></script>
@@ -2446,12 +2450,12 @@ document.getElementById('search').addEventListener('input',render);stationSelect
 <script src="./trackside-digest.js?v=20261221-route-checks"></script>
 <link rel="stylesheet" href="./trackside-owner-tools.css?v=20261119-owner-check">
 <script src="./trackside-owner-tools.js?v=20261210-compact-map-links"></script>
-<script src="./workspace.js?v=20261221-activity-page"></script>
+<script src="./workspace.js?v=20261221-discovery"></script>
 <link rel="stylesheet" href="trackside-shape-export.css?v=20261220-planner-checks">
 <script src="trackside-shapefile.js?v=20261215-stops"></script>
 <script src="trackside-shape-data.js?v=20261220-planner-checks"></script>
 <script src="./trackside-shape-state.js?v=20261219-impact-filters"></script>
-<script src="trackside-shape-export.js?v=20261220-planner-checks"></script>
+<script src="trackside-shape-export.js?v=20261221-discovery"></script>
 <link rel="stylesheet" href="./trackside-controls-guide.css?v=20261118-interface-palette">
 <script src="./trackside-controls-guide.js?v=20261221-route-checks"></script>
 <link rel="stylesheet" href="./trackside-map-view.css?v=20261209-share-actions">
@@ -2475,7 +2479,7 @@ document.getElementById('search').addEventListener('input',render);stationSelect
 <link rel="stylesheet" href="./trackside-data-status.css?v=20261118-interface-palette">
 <script src="./trackside-data-status-ui.js?v=20261219-coverage"></script>
 <link rel="stylesheet" href="./trackside-map-legend.css?v=20261209-context-legend">
-<script src="./trackside-legend-core.js?v=20261221-activity"></script>
+<script src="./trackside-legend-core.js?v=20261221-discovery"></script>
 <script src="./trackside-map-legend.js?v=20261219-stop-overview"></script>
 <link rel="stylesheet" href="./trackside-ui-polish.css?v=20261208-capital-impacts">
 </body></html>

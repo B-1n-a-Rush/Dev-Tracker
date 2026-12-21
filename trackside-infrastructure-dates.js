@@ -18,7 +18,7 @@
   const clean = value => String(value ?? '').trim();
 
   function eligible(row) {
-    return !row.permit && Boolean(row.sourceId && row.id.length <= 250 && row.name.length <= 500);
+    return !row.localDiscovery && !row.permit && Boolean(row.sourceId && row.id.length <= 250 && row.name.length <= 500);
   }
 
   function agencyConstructionDate(row, endpoint) {
@@ -84,7 +84,7 @@
 
   function scheduleSummary(row){
     if(row.reviewedActivity)return row.scheduleType+' · '+row.start+' – '+row.finish;
-    if(row.permit)return 'Permitted utility work · '+land.dateLabel(row.start)+' – '+land.dateLabel(row.finish);
+    if(row.permit)return (row.source?.kind==='traffic-permit'?'Traffic control permit':'Permitted utility work')+' · '+land.dateLabel(row.start)+' – '+land.dateLabel(row.finish);
     if(row.gdotSchedule&&!row.manualSchedule)return gdotSummary(row.gdotSchedule);
     const kind=dateKind(row);
     if(kind==='finish-only')return 'Finish only · '+endpointLabel(row,'finish');
@@ -223,12 +223,16 @@
     return Date.UTC(part('year'), part('month')-1, part('day'));
   }
 
-  function permitCoverage(results,matched){
-    const feed=results.find(s=>s.source?.kind==='utility-permit');
-    if(!feed)return '';
-    if(!feed.ok)return feed.cached?'Atlanta permit refresh failed. Showing the last successful check.':'Atlanta utility permits are unavailable. Retry the source.';
-    if(feed.truncated)return 'Atlanta utility permit coverage is incomplete.';
-    return matched?'Permit coverage is limited to the City of Atlanta.':'No matching permits in the City of Atlanta feed. Other cities are outside its coverage.';
+  const permitKinds={'atl-utility':'Utility work permits','atl-traffic':'Traffic control permits'};
+  const permitCategory=value=>Object.values(permitKinds).includes(value);
+  function permitCoverage(results,matched,category='',program=''){
+    const feeds=results.filter(s=>['utility-permit','traffic-permit'].includes(s.source?.kind)&&
+      (!permitCategory(category)||permitKinds[s.source.id]===category)&&(!permitKinds[program]||s.source.id===program));
+    if(!feeds.length)return '';
+    const warnings=feeds.flatMap(f=>!f.ok?[(f.source.name||'Atlanta permits')+(f.cached?' refresh failed. Showing the last successful check.':' unavailable. Retry the source.')]:
+      f.truncated?[(f.source.name||'Atlanta permits')+' coverage is incomplete.']:[]);
+    if(warnings.length)return warnings.join(' ');
+    return matched?'Permit coverage is limited to the City of Atlanta.':'No matching Atlanta permits. Other cities are outside its coverage.';
   }
 
   const outlookLabels = Object.freeze({
@@ -237,8 +241,8 @@
     'estimated-current': 'Within estimated work window',
     'starts-next-90': 'Starting in the next 90 days',
     upcoming: 'Starting later',
-    'permit-current': 'Current utility permit window',
-    'permit-upcoming': 'Upcoming utility permit window',
+    'permit-current': 'Current permit window',
+    'permit-upcoming': 'Upcoming permit window',
     'timing-unknown': 'Timing unknown or incomplete',
     'timing-review': 'Timing needs review',
     overdue: 'Overdue finish',
@@ -253,7 +257,7 @@
   // Capital comparison filters use the selected window regardless of its source.
   function timingAllowed(value,category='',program=''){
     if(!value||['overlap','outside','unknown'].includes(value))return true;
-    const permits=category==='Utility work permits'||program==='atl-utility';
+    const permits=permitCategory(category)||!!permitKinds[program];
     if(permits)return value.startsWith('permit-');
     return !(category||program)||!value.startsWith('permit-');
   }
@@ -286,10 +290,10 @@
     const conflict=reason=>flag('schedule-conflict',reason);
     if(row.permit){
       const start=land.dateRange(row.start),finish=land.dateRange(row.finish);
-      if(!start||!finish||finish.last<start.first)return conflict('Check the permit dates with the utility.');
+      if(!start||!finish||finish.last<start.first)return conflict('Check the permit dates with the issuing agency.');
       if(finish.last<today)return result('inactive','Permit window ended. Refresh the source before relying on it.');
       return result(start.first>today?'permit-upcoming':'permit-current',
-        'The permit allows work during these dates. Verify field activity, closures and stop access with the utility.');
+        'The permit allows work during these dates. Verify field activity, closures and stop access with the issuing agency.');
     }
     const phase = clean(row.sourceStatus);
     if (/\b(?:on[ -]hold|suspended|deferred|cancelled|canceled|postponed)\b/i.test(phase))
@@ -454,5 +458,5 @@
     return record;
   }
 
-  return {segmentsDisagree, eligible, apply, verifiedReview, endpointLabel, gdotSummary, gdotDetails, scheduleSummary, routeEndpointLabel, routeConstructionLabel, projectDateSources, routeDateSources, agencyChanged, reviewSnapshot, reviewNeeded, coverage, dateLabels, dateKind, scheduleCounts, atlantaDay, permitCoverage, outlookLabels, reviewPriority, reviewActions, impactFilters, timingAllowed, constructionOutlook, matchesOutlook, matchesFilter, matchesSearch, validate, findingSchedule, verifiedSchedule, certainty};
+  return {permitCategory,permitKinds,segmentsDisagree, eligible, apply, verifiedReview, endpointLabel, gdotSummary, gdotDetails, scheduleSummary, routeEndpointLabel, routeConstructionLabel, projectDateSources, routeDateSources, agencyChanged, reviewSnapshot, reviewNeeded, coverage, dateLabels, dateKind, scheduleCounts, atlantaDay, permitCoverage, outlookLabels, reviewPriority, reviewActions, impactFilters, timingAllowed, constructionOutlook, matchesOutlook, matchesFilter, matchesSearch, validate, findingSchedule, verifiedSchedule, certainty};
 });

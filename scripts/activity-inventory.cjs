@@ -49,7 +49,7 @@ async function inventory(){
  }
  const atl=bundled('trackside-atlanta-reviewed'),projectPages=bundled('trackside-atlanta-project-schedules'),gdot=bundled('trackside-gdot-schedules');
  const today=new Date(D.atlantaDay()).toISOString().slice(0,10);
- const sources=catalog.filter(s=>['atlanta','gdot','splost','watershed','fulton'].includes(s.kind));
+ const sources=catalog.filter(s=>['atlanta','gdot','splost','watershed','fulton','sandy'].includes(s.kind));
  const [maps,reviewed,network,sites,routes]=await Promise.all([
   Promise.all(sources.map(async s=>{
    if(s.kind==='atlanta')return atl.features;
@@ -80,6 +80,7 @@ async function inventory(){
    if(!old)merged.set(r.id,r);
    else{
     if(D.segmentsDisagree(old,r))old.segmentConflict=true;
+    if(source.kind==='sandy'&&r.geometry.type==='Point'&&old.source.id==='sandy-lines')continue;
     old.geometry={type:'GeometryCollection',geometries:[...(old.geometry.geometries||[old.geometry]),r.geometry]};
    }
   }

@@ -145,6 +145,7 @@
       filter.add(new Option('Deferred','agency_confirmation'));
       filter.add(new Option('Approved','verified_update'));
       filter.add(new Option('Rejected','keep_current'));
+      if(localPilot)filter.add(new Option('Reviewed updates','acknowledged'));
       filter.add(new Option('All findings','all'));
     }else{
       filter.add(new Option('Needs agency confirmation','agency_confirmation'));
@@ -242,7 +243,7 @@
         let state=activity.state(raw);
         if(state==='approved'&&(!project||!activity.shapeMatches(project,raw.activity)||!activity.cadence(project)))state='pending';
         return {...raw,kind:'activity',reason:raw.evidence.match,activityState:state,
-          decision:({pending:'pending',deferred:'agency_confirmation',approved:'verified_update',rejected:'keep_current'})[state]};
+          decision:({pending:'pending',deferred:'agency_confirmation',approved:'verified_update',rejected:'keep_current',reviewed:'acknowledged'})[state]};
       });
     }
     function showActivity(){
@@ -285,12 +286,17 @@
       const card=node('details','proposal-item infra-review-item activity-card');
       const summary=node('summary','proposal-title-row'),name=node('span','data-health-project proposal-title',row.project_name);
       const expired=e.finish&&e.finish<now;
-      const claim=expired?'Notice window ended':({verify:'Verify match',scheduled:'Scheduled work',active:'Reported in progress'})[e.claim];
+      const updates=activity.labels(e);
+      const claim=e.reviewOnly?'Review only':expired?'Notice window ended':({verify:'Verify match',scheduled:'Scheduled work',active:'Reported in progress'})[e.claim];
       const displayDate=stamp=>new Date(stamp+'T12:00:00Z').toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'America/New_York'});
       const windowLabel=activity.validDate(e.start)&&activity.validDate(e.finish)?' · Work window '+displayDate(e.start)+' – '+displayDate(e.finish):' · Verify work dates';
-      name.append(node('span','data-health-meta',e.limits),node('span','data-health-meta activity-publisher',row.source_name+' · Published '+displayDate(e.published)+windowLabel));
-      summary.append(name,node('span','data-health-badge',claim+' · '+e.confidence+' confidence'),
-        node('span','data-health-badge activity-decision '+row.activityState,({pending:'Needs review',approved:'Approved',rejected:'Rejected',deferred:'Deferred'})[row.activityState]+(row.recheck_on?' · '+row.recheck_on:'')));
+      const sourceLabel=e.reminder?'Schedule check · '+e.checks[0].finish:
+        'Published '+displayDate(e.published)+(e.reviewOnly?'':windowLabel);
+      if(updates.length)name.append(node('span','data-health-meta activity-signal',updates.join(' · ')));
+      if(e.limits!==row.project_name)name.append(node('span','data-health-meta',e.limits));
+      name.append(node('span','data-health-meta activity-publisher',row.source_name+' · '+sourceLabel));
+      summary.append(name,node('span','data-health-badge',e.reviewOnly?claim:claim+' · '+e.confidence+' confidence'),
+        node('span','data-health-badge activity-decision '+row.activityState,({pending:'Needs review',approved:'Approved',rejected:'Rejected',deferred:'Deferred',reviewed:'Reviewed'})[row.activityState]+(row.recheck_on?' · '+row.recheck_on:'')));
       const content=node('div','activity-detail');
       card.append(summary,content);
       if(!mapReview)card.addEventListener('toggle',()=>{
@@ -302,14 +308,35 @@
         return card;
       }
       const near=e.near||{};
-      content.append(node('strong','',row.source_name+' · '+e.published+' · '+row.infrastructure_id),
+      content.append(node('strong','',[row.source_name,e.published,row.infrastructure_id].filter(Boolean).join(' · ')),
         node('p','history-meta',e.match+' · '+(e.timing||'Timing unknown')+' · '+(e.schedule||'Dates unavailable')),
-        node('blockquote','',e.excerpt),sourceLink(row.source_url,'Read the notice ↗'),
+        node(e.reminder?'p':'blockquote',e.reminder?'land-banner':'',e.excerpt),
+        sourceLink(row.source_url,e.reminder==='project'?'Check project source ↗':'Read the notice ↗'),
         node('p','history-meta',Object.entries(typeNames).map(([k,label])=>label+' '+(near[k]??'unchecked')).join(' · ')+' near the full project.'));
+      if(e.reviewOnly&&!e.reminder){
+        const traffic=e.signals?.traffic,projectSignal=e.signals?.project;
+        const label=scope=>activity.labels({signals:{[scope]:e.signals?.[scope]}})[0];
+        const note=node('div','activity-change');
+        note.append(node('strong','','Traffic access'),node('span','',label('traffic')||'Reopening unverified'),
+          node('strong','','Project status'),node('span','',label('project')||'Completion unverified'));
+        content.append(note);
+        for(const quote of new Set([traffic?.quote,projectSignal?.quote])){
+          if(quote&&!e.excerpt.includes(quote)&&!e.limits.includes(quote))content.append(node('blockquote','',quote));
+        }
+      }
+      for(const check of e.checks||[]){
+        const label=activity.checkLabel(check);
+        if(label)content.append(node('p','history-meta',label+(check.limits&&check.limits!==e.limits?' · '+check.limits:'')));
+      }
+      if(e.window||e.hours)content.append(node('p','history-meta',[e.window,e.hours].filter(Boolean).join(' · ')));
+      for(const doc of e.documents||[]){
+        if(window.TracksideActivity.safeUrl(doc.url)){content.append(sourceLink(doc.url,doc.label+' ↗'));if(doc.excerpt)content.append(node('blockquote','',doc.excerpt));}
+      }
       if(row.activityState==='pending'&&row.recheck_on)content.append(node('p','land-banner','Recheck due. Verify the latest evidence and alignment before renewing.'));
-      if(expired)content.append(node('p','land-banner','The reported window has ended. A newer dated source is needed to extend these limits.'));
-      if(e.blocked||e.confidence==='Low')content.append(node('p','land-banner','Uncertain match or conflicting notice. A separate dated source is required.'));
-      content.append(node('p','', 'Approval applies only to the selected segment and time window. The project phase and dates stay unchanged.'));
+      if(expired&&!e.reviewOnly)content.append(node('p','land-banner','The reported window has ended. A newer dated source is needed to extend these limits.'));
+      if(!e.reviewOnly&&(e.blocked||e.confidence==='Low'))content.append(node('p','land-banner','Uncertain match or conflicting notice. A separate dated source is required.'));
+      if(e.reviewOnly)content.append(node('p','', 'Verify the location, date and scope with the agency. Marking this reviewed leaves traffic access, project phase and work limits unchanged.'));
+      else content.append(node('p','', 'Approval applies only to the selected segment and time window. The project phase and dates stay unchanged.'));
       const preview=node('div','activity-map'),hint=node('p','history-meta');
       hint.setAttribute('role','status');
       const initial='Click the mapped line at the start and end of the work. Both points must be on the same piece.';
@@ -341,20 +368,35 @@
         mini=L.map(preview,{scrollWheelZoom:false,preferCanvas:true,maxZoom:20});
         if(typeof cartoBasemapUrl==='string')L.tileLayer(cartoBasemapUrl,{attribution:'© OpenStreetMap contributors © CARTO',maxZoom:20}).addTo(mini);
         const base=L.featureGroup().addTo(mini);
-        lines.forEach((line,i)=>L.polyline(line.map(([x,y])=>[y,x]),{color:'#18578f',weight:8,opacity:.76})
-          .on('click',ev=>pick(i,ev.latlng)).addTo(base));
+        lines.forEach((line,i)=>{
+          const route=L.polyline(line.map(([x,y])=>[y,x]),{color:'#18578f',weight:8,opacity:.76,interactive:!e.reviewOnly}).addTo(base);
+          if(!e.reviewOnly)route.on('click',ev=>pick(i,ev.latlng));
+        });
         mini.fitBounds(base.getBounds(),{padding:[20,20],maxZoom:17});
         if(selected)draw();
       }
       if(lines.length){
-        hint.textContent=initial;content.append(preview,hint,reset);
+        hint.textContent=e.reviewOnly?'The blue line shows the full project. Verify the affected section in the source.':initial;
+        content.append(preview,hint);
+        if(!e.reviewOnly)content.append(reset);
         card.addEventListener('toggle',()=>{if(card.open)requestAnimationFrame(mountMap);});
         if(expanded||mapReview)requestAnimationFrame(mountMap);
-      }else content.append(node('p','land-banner','No current line available. Defer or reject until the work can be located.'));
+      }else content.append(node('p','land-banner',e.reviewOnly?'No current line available. Check the source location.':'No current line available. Defer or reject until the work can be located.'));
       const grid=node('div','activity-fields');
       const input=(label,value,type='text')=>{
         const el=node('input');el.type=type;el.value=value||'';grid.append(fieldLabel(label,el));return el;
       };
+      const feedback=node('p','land-message');feedback.setAttribute('role','status');
+      const actions=node('div','infra-review-header-actions');
+      let recheck;
+      if(e.reviewOnly){
+        recheck=input('Recheck on',activity.add(now,1),'date');
+        if(localPilot)actions.append(button('Mark reviewed',()=>save('reviewed')));
+        actions.append(button('Defer for recheck',()=>save('deferred')),button('Reject finding',()=>save('rejected')));
+        content.append(grid,feedback,actions);
+        card.open=!!(expanded||mapReview);
+        return card;
+      }
       const status=node('select');
       status.add(new Option('Select status',''));status.add(new Option('Scheduled · unconfirmed start','scheduled'));status.add(new Option('Active work','active'));
       status.value=previous.status||(e.claim==='scheduled'?'scheduled':'');
@@ -364,15 +406,13 @@
       const url=input('Evidence URL',previous.url||row.source_url,'url'),published=input('Published',previous.published||e.published,'date');
       const excerpt=node('textarea');excerpt.rows=3;excerpt.value=previous.excerpt||e.excerpt;
       grid.append(fieldLabel('Supporting excerpt',excerpt));
-      const recheck=input('Recheck on',activity.add(now,1),'date');
+      recheck=input('Recheck on',activity.add(now,1),'date');
       const verified=node('input'),field=node('input');
       verified.type=field.type='checkbox';
       const confirm=(box,label)=>{const wrap=node('label','activity-confirm');wrap.append(box,node('span','',label));return wrap;};
       const activeCheck=confirm(field,'The dated source explicitly confirms work in progress here.');
       const sync=()=>{activeCheck.hidden=status.value!=='active';};
       sync();status.addEventListener('change',sync);
-      const feedback=node('p','land-message');feedback.setAttribute('role','status');
-      const actions=node('div','infra-review-header-actions');
       const approve=button('Approve activity',()=>save('approved'));
       approve.disabled=!lines.length;
       actions.append(approve,button('Reject finding',()=>save('rejected')),button('Defer for recheck',()=>save('deferred')));
@@ -382,7 +422,7 @@
         saving=true;updateHeader();actions.inert=true;
         try{
           if(!raw||raw.review_version!==row.review_version||!pilot.includes(raw))throw Error('Refresh before reviewing this finding.');
-          const changes={decision,activity:null,recheck_on:decision==='rejected'?null:recheck.value};
+          const changes={decision,activity:null,recheck_on:['reviewed','rejected'].includes(decision)?null:recheck.value};
           if(decision==='deferred'&&(!activity.validDate(recheck.value)||recheck.value<=activity.today()||recheck.value>activity.add(activity.today(),30)))
             throw Error('Choose a recheck date within 30 days.');
           if(decision==='approved'){
@@ -431,7 +471,7 @@
       if(kind==='priority'?!priority(row).priority:kind==='unknown'?near&&!near.unmapped:kind&&!near?.[kind]?.length)return false;
       if(!q)return true;
       const matches=v=>String(v??'').toLowerCase().includes(q);
-      return [row.project_name,row.source_name,row.infrastructure_id,row.reason,row.evidence?.limits,row.evidence?.excerpt,sourceOf(row),info?.timing.label].some(matches)||
+      return [row.project_name,row.source_name,row.infrastructure_id,row.reason,row.evidence?.limits,row.evidence?.excerpt,...(row.evidence&&activity?activity.labels(row.evidence):[]),sourceOf(row),info?.timing.label].some(matches)||
         Object.keys(typeNames).some(key=>near?.[key]?.some(v=>matches(v.name)||matches(v.id)));
     }
 
@@ -457,7 +497,8 @@
       else if (loadError) message.textContent = loadError;
       else {
         const counts = activityOnly?rows.filter(pending).length+' to review · '+rows.filter(awaitingAgency).length+' deferred · '+
-          rows.filter(row=>row.activityState==='approved').length+' approved · '+rows.filter(row=>row.activityState==='rejected').length+' rejected':
+          rows.filter(row=>row.activityState==='approved').length+' approved · '+rows.filter(row=>row.activityState==='rejected').length+' rejected'+
+          (rows.some(row=>row.activityState==='reviewed')?' · '+rows.filter(row=>row.activityState==='reviewed').length+' reviewed updates':''):
           live()?filteredRows().length+' current schedule checks':rows.filter(pending).length+' to review · '+rows.filter(awaitingAgency).length+' awaiting agency confirmation · '+rows.filter(reviewed).length+' reviewed';
         message.textContent = notice ? notice+' '+counts : counts;
       }

@@ -78,6 +78,7 @@ function projectIndex(rows){
  return index;
 }
 function validate(row,finding,a,asOf=today()){
+ if(finding.evidence?.reviewOnly)throw Error('This update is for review only. It cannot approve a work window.');
  if(!row||![row.id,row.gdotId].includes(finding.infrastructure_id)||!cadence(row,asOf))throw Error('Recheck the current project before approving.');
  if(!shapeMatches(row,a))throw Error('The alignment changed or the work limits are missing. Select the limits again.');
  if(!validDate(a.start)||!validDate(a.finish)||a.start>a.finish||a.finish<asOf)throw Error('Choose a current or upcoming work window with a valid end date.');
@@ -128,17 +129,40 @@ function state(row,asOf=today()){
  if(row.decision==='deferred'&&row.recheck_on<=asOf)return 'pending';
  return row.decision;
 }
+// Traffic and project statements are independent, including when they appear
+// in the same notice. Only display fixed labels for recognized signal types.
+const updates={
+ traffic:{planned:'Reopening planned',reopened:'Reopening reported',partial:'Partial reopening reported',extended:'Closure extended',closed:'Still closed',verify:'Verify reopening'},
+ project:{planned:'Completion planned',complete:'Project completion reported',ongoing:'Work continuing',continuing:'More work planned',delay:'Possible schedule change',verify:'Verify work status'}
+};
+function labels(e){
+ if(e.reminder)return [e.reminder==='closure'?'Check reopening':'Check project finish'];
+ return ['traffic','project'].map(key=>updates[key][e.signals?.[key]?.kind]).filter(label=>typeof label==='string');
+}
+function checkLabel(c){
+ const task=({starting:'Check for delays or a confirmed start',progress:'Check progress and revised dates',
+  ending:c.scope==='project'?'Look for a completion notice or revised finish':'Check for reopening or extended restrictions',
+  overdue:c.scope==='project'?'Finish passed · verify completion':'Window ended · verify access and remaining work'})[c.stage];
+ const subject=({segment:'Reviewed work',closure:'Closure notice',project:'Project',notice:'Notice'})[c.scope];
+ if(!subject||!task&&!c.recheck)return '';
+ return [subject,c.start&&'Start '+c.start,c.finish&&'End '+c.finish,c.recheck&&(c.due?'Recheck due ':'Recheck ')+c.recheck,task].filter(Boolean).join(' · ');
+}
 // Never accept a decision or arbitrary fields from a scanner file.
 function parseReport(report){
  if(report?.schema!=='tracker.activity.1'||!Array.isArray(report.findings)||report.findings.length>1000)throw Error('Select a Tracker construction activity report.');
  const byId=new Map();
  for(const {id,infrastructure_id,project_name,source_name,source_url,checked_at,priority,evidence:e} of report.findings){
+  const reminder=e?.reminder;
+  if(reminder&&(!['project','closure'].includes(reminder)||!e.reviewOnly||e.published!==null||e.checks?.[0]?.scope!==reminder||!e.checks[0].finish)||
+    e?.reviewOnly&&(e.claim!=='verify'||e.blocked!==true||e.confidence!=='Low')||
+    e?.checks&&(!Array.isArray(e.checks)||e.checks.some(c=>!c||!['segment','closure','project','notice'].includes(c.scope))))
+    throw Error('Invalid activity check.');
   if(!/^[0-9a-f]{64}$/.test(id)||!safeUrl(source_url)||!Number.isInteger(priority)||!Number.isFinite(Date.parse(checked_at))||
-   !['Low','Medium','High'].includes(e?.confidence)||!['verify','scheduled','active'].includes(e.claim)||!validDate(e.published)||typeof e.blocked!=='boolean'||
+   !['Low','Medium','High'].includes(e?.confidence)||!['verify','scheduled','active'].includes(e.claim)||(!reminder&&!validDate(e.published))||typeof e.blocked!=='boolean'||
    ![infrastructure_id,project_name,source_name,e.limits,e.excerpt,e.match].every(s=>typeof s==='string'&&s.trim()&&s.length<2000))throw Error('Invalid activity evidence. Re-run the source check.');
   byId.set(id,{id,infrastructure_id,project_name,source_name,source_url,checked_at,priority,evidence:e});
  }
  return [...byId.values()];
 }
-return {projectIndex,parseReport,add,iso,today,validDate,safeUrl,cadence,parts,selection,projectClick,shapeMatches,validate,current,attach,state};
+return {labels,checkLabel,projectIndex,parseReport,add,iso,today,validDate,safeUrl,cadence,parts,selection,projectClick,shapeMatches,validate,current,attach,state};
 });

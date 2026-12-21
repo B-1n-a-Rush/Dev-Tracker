@@ -343,11 +343,13 @@ const adminGroups=[
   ['Review',[
     ['adminProposals','Suggested changes','chart-bar',true],
     ['adminInfrastructureReview','Infrastructure Review','path',true],
+    ['adminDiscovery','New infrastructure','path'],
     ['adminConstructionActivity','Construction activity','map-trifold',true],
     ['adminReports','Public reports','bookmark-simple',true],
     ['adminNewsReview','News review','newspaper',true]
   ]],
   ['Data & map',[
+    ['adminSourceHealth','Source health','chart-bar'],
     ['qualityWorkspace','Data quality','chart-bar'],
     ['adminRouteManager','Route files','path'],
     ['adminSR2T','SR2T sites','map-trifold']
@@ -507,6 +509,7 @@ function syncAdmin(){
   }
   if(!active)for(const id of reviewBadges.keys())setAdminCount(id,null);
   syncAdminMenu();
+  window.TracksideSourceAdmin?.select(open?activeAdminModule:'');
   window.TracksideInfrastructureReview?.select(open&&activeAdminModule==='adminInfrastructureReview',open&&activeAdminModule==='adminConstructionActivity');
   window.TracksideOwnerTools?.select(open&&activeAdminModule==='adminOwnerTools');
 }

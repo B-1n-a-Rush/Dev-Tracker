@@ -34,7 +34,7 @@ async function access(source,entry){
 function usable(source,value){
  const rows=value?.features;
  if(value?.truncated||!Array.isArray(rows))return false;
- if(!rows.length)return source.kind==='utility-permit';
+ if(!rows.length)return ['utility-permit','traffic-permit'].includes(source.kind);
  if(!rows.every(f=>f?.properties&&typeof f.properties==='object'))return false;
  return source.kind!=='fulton'||rows.some(f=>f.geometry);
 }
@@ -54,7 +54,7 @@ async function retrieve(source,read,delay=()=>new Promise(resolve=>setTimeout(re
  for(let attempt=0;attempt<2;attempt++){
   try{
    const value=await read(source);
-   if(!value?.features?.length&&source.kind!=='utility-permit')throw Error('Empty inventory');
+   if(!Array.isArray(value?.features)||!value.features.length&&!['utility-permit','traffic-permit'].includes(source.kind))throw Error('Empty inventory');
    if(source.kind==='fulton'&&!usable(source,value))throw Error('Incomplete Fulton records or locations');
    return value;
   }catch(error){

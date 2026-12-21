@@ -57,7 +57,7 @@
   // only receives public project geometry and published transit locations.
   function screenContext(input,signal) {
     return new Promise((resolve,reject)=>{
-      const worker=new Worker('./trackside-bus-worker.js?v=20261218-review');
+      const worker=new Worker('./trackside-bus-worker.js?v=20261221-discovery');
       function finish(error,value) {
         clearTimeout(timer);
         signal.removeEventListener('abort',cancel);
@@ -300,6 +300,7 @@
     get mapOpen() { return Boolean(reviewMap); },
     sync(active) {
       section.hidden = !active;
+      window.TracksideSourceAdmin?.sync(active);
       if(activitySection)activitySection.hidden=!active||!(window.tracksideSupabase?.activityEnabled||window.TracksideInfrastructureQueue?.localPilot);
       if (active) return;
       closeMap();

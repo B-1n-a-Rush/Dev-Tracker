@@ -102,7 +102,7 @@ function compareSource(source, previous, capture, checkedAt) {
   const rows=combine(capture.value.records);
   // The city removes expired permits from its rolling inventory. Monitor the
   // feed's health without creating missing-project or construction review items.
-  const permits=source.id==='atl-utility';
+  const permits=['atl-utility','atl-traffic'].includes(source.id);
   if(!rows.length || (!permits && previous?.records?.length>=20 && rows.length<previous.records.length*.75)) {
     return compareSource(source,previous,{status:'rejected',reason:Error('The source inventory shrank unexpectedly. Verify coverage before accepting removals.')},checkedAt);
   }

@@ -146,5 +146,7 @@
     };
   }
 
+  // Local road indexing also needs the DBF attributes paired with each shape.
+  if(typeof module==='object'&&module.exports)module.exports={unzip};
   globalThis.tracksideRouteFileParser = Object.freeze({ parseZip });
 })();
