@@ -123,7 +123,7 @@
   let lastAttempt=0,refreshError='';
   function coverageWarning(){
     const sources=recovery?.warning(sourceResults)||(sourceResults.some(r=>!r.ok||r.truncated)?'Some infrastructure sources are incomplete.':'');
-    return [refreshError,sources,manualDateError,activityError,activityStale.length?"Some reviewed work limits need a new alignment check.":""].filter(Boolean).join(' ');
+    return [refreshError,sources,manualDateError,publicationError,activityError,activityStale.length?"Some reviewed work limits need a new alignment check.":""].filter(Boolean).join(' ');
   }
   async function savedFulton(){
     const copy=await fetchJson('trackside-fulton-snapshot.json?v=20261218');
@@ -321,16 +321,16 @@
     return {features,truncated:records.value.truncated||(locations.status==='fulfilled'&&locations.value.truncated),sourceUpdated:metadata.status==='fulfilled'?metadata.value.rowsUpdatedAt*1000:null,geometryUpdated:geometryDate,notes};
   }
   function refreshInventoryChoices(){
-    for(const [id,values,label]of [['infraMunicipality',[...new Set(infrastructureRows.flatMap(rowMunicipalities))].sort(),'All / not published'],['infraProgram',infrastructureSources.map(s=>s.id).concat(localProjects.length?['discovered']:[]),'All connected sources']]){
+    for(const [id,values,label]of [['infraMunicipality',[...new Set(infrastructureRows.flatMap(rowMunicipalities))].sort(),'All / not published'],['infraProgram',infrastructureSources.map(s=>s.id).concat(localProjects.length||publishedProjects.length||$('infraProgram').value==='discovered'?['discovered']:[]),'All connected sources']]){
       const select=$(id),previous=select.value;select.replaceChildren(new Option(label,''));
-      for(const value of values)select.add(new Option(id==='infraProgram'?(infrastructureSources.find(s=>s.id===value)?.name||'Reviewed discoveries · admin'):value,value));
+      for(const value of values)select.add(new Option(id==='infraProgram'?(infrastructureSources.find(s=>s.id===value)?.name||(localProjects.length&&!publishedProjects.length?'Reviewed discoveries · admin':'Published by Tracker admins')):value,value));
       if([...select.options].some(o=>o.value===previous))select.value=previous;
     }
   }
   async function loadInfrastructure(force=false){
     if(infrastructureLoad)return infrastructureLoad;
     const retryDue=!!coverageWarning()&&Date.now()-lastAttempt>300000;
-    if(loadedAt&&!force&&!retryDue&&D.atlantaDay(lastAttempt)===D.atlantaDay())return;
+    if(loadedAt&&!force&&!retryDue&&D.atlantaDay(lastAttempt)===D.atlantaDay())return refreshPublished();
     lastAttempt=Date.now();
     if(force)for(const source of infrastructureSources)metadataCache.delete(source.url);
     layerHelp.textContent='Loading official infrastructure sources…';$('infraMessage').textContent='Loading official infrastructure sources…';$('infraRefresh').disabled=true;
@@ -338,9 +338,10 @@
     infrastructureLoad=(async()=>{
       const version=manualDateVersion;
       const [results,[dates,activity]]=await Promise.all([
+        // This feed only contains snapshots explicitly released by an administrator.
         Promise.allSettled(infrastructureSources.map(s=>recovery?recovery.retrieve(s,readInfrastructureSource):readInfrastructureSource(s))),
         Promise.allSettled([Promise.resolve().then(()=>api?.enabled?api.listInfrastructureDates():[]),
-          Promise.resolve().then(()=>api?.activityEnabled?api.activityRecords(false):[])])
+          Promise.resolve().then(()=>api?.activityEnabled?api.activityRecords(false):[])]),refreshPublished(true)
       ]),at=new Date().toISOString();
       approvedSegments=activity.status==='fulfilled'?activity.value:[];
       activityError=activity.status==='fulfilled'?'':'Reviewed segments unavailable. Showing project records only.';
@@ -366,7 +367,33 @@
     notifyMapLayer();
     return infrastructureLoad;
   }
-  let localProjects=[];
+  let localProjects=[],publishedProjects=[],publicationRequest=null,publicationTime=0,publicationGeneration=0,publicationError='';
+  // Keep this feed separate from agency caches. A withdrawn snapshot must not be
+  // restored by a fallback file or by an older request still in flight.
+  function setPublished(projects,error='',initial=false){
+    const rows=projects.map(window.TracksideActivity.publishedProject);
+    ++publicationGeneration;
+    publicationTime=Date.now();
+    const changed=publicationError!==error||rows.length!==publishedProjects.length||
+      rows.some((row,i)=>row.id!==publishedProjects[i].id||row.updated!==publishedProjects[i].updated);
+    publishedProjects=rows;
+    publicationError=error;
+    if(!changed||initial||!loadedAt)return;
+    if(selectedInfrastructureId?.startsWith('discovered:'))clearInfrastructureDetail();
+    applyManualDates();refreshInventoryChoices();distanceCache.clear();screenInfrastructure();notifyInfrastructureLoaded();
+  }
+  function refreshPublished(initial=false){
+    if(!api?.publishedInfrastructure||!window.TracksideActivity?.publishedProject)return;
+    if(publicationRequest)return publicationRequest;
+    if(!initial&&Date.now()-publicationTime<60000)return;
+    const generation=publicationGeneration;
+    publicationRequest=api.publishedInfrastructure().then(rows=>{
+      if(generation===publicationGeneration)setPublished(rows,'',initial);
+    },()=>{
+      if(generation===publicationGeneration)setPublished([],'Admin-published projects unavailable. Refresh to retry.',initial);
+    }).finally(()=>{publicationRequest=null;});
+    return publicationRequest;
+  }
   function setDiscoveries(items){
     if(!localProjects.length&&!items.length)return;
     if(selectedInfrastructureId?.startsWith('discovered:'))clearInfrastructureDetail();
@@ -386,7 +413,8 @@
   function applyManualDates(){
     const rows=baseInfrastructureRows.map(row=>D.apply(row,manualDates.get(row.id)||manualDates.get(row.gdotId)));
     activityDay=D.atlantaDay();
-    for(const r of localProjects)if(r.recheck>new Date(activityDay).toISOString().slice(0,10))rows.push(r);
+    rows.push(...publishedProjects);
+    for(const r of localProjects)if(!publishedProjects.some(p=>p.id===r.id)&&r.recheck>new Date(activityDay).toISOString().slice(0,10))rows.push(r);
     const result=window.TracksideActivity?.attach(rows,previewSegments??approvedSegments);
     infrastructureRows=result?.mapped||rows;
     impactRows=result?.impacts||rows;
@@ -403,6 +431,7 @@
   }
   // Refresh expiring limits when a tab is reopened after midnight in Atlanta.
   if(window.TracksideActivity)document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden&&loadedAt&&!infrastructureLoad)void refreshPublished();
     if(!document.hidden&&loadedAt&&activityDay!==D.atlantaDay()&&(approvedSegments.length||previewSegments?.length)){
       clearInfrastructureDetail();applyManualDates();screenInfrastructure();notifyInfrastructureLoaded();
     }
@@ -586,7 +615,7 @@
     root.append(note('Connected programs are not a complete inventory of every jurisdiction. Fulton and Clayton utility capital-project feeds are not connected. Plans and phases may have changed; confirm with the publishing agency.'),note(loadedAt?'Latest successful feed retrieval '+loadedAt.toLocaleString()+'. Individual feeds can be older; retrieval is not source verification.':'No infrastructure feed has loaded successfully in this session.'));
   }
   function recordUrl(row){
-    if(row.localDiscovery)return row.source.url;
+    if(row.source.kind==='discovered')return row.source.url;
     if(row.permit)return row.source.url+'/query?'+new URLSearchParams({f:'html',where:"PERMIT_NUMBER='"+row.sourceId+"'",outFields:row.source.outFields,returnGeometry:'false'});
     if(row.source.kind==='sandy')return row.source.url+'/query?'+new URLSearchParams({f:'html',objectIds:String(row.raw.OBJECTID),outFields:row.source.outFields,returnGeometry:'false'});
     if(row.source.kind==='gdot')return row.projectUrl;
@@ -730,6 +759,7 @@
     $('infraMessage').textContent=message;$('infraExport').disabled=!loadedAt||!lastScreened.length;
     if(schedule==='current')$('infraMessage').textContent+=' · Estimated dates help with planning. Verify field activity with the agency.';
     if(cityView?.active)$('infraMessage').textContent+=' · '+cityView.label+' boundary. Unmapped records are outside this view.';
+    if(publicationError)$('infraMessage').textContent+=' · '+publicationError;
     if(activityError||activityStale.length)$('infraMessage').textContent+=' · '+(activityError||'Some reviewed work limits need rechecking.');
     if(previewSegments?.length)$('infraMessage').textContent+=' · Admin activity preview';
     if(manualDateError)$('infraMessage').textContent+=' · '+manualDateError;
@@ -852,7 +882,7 @@
     const overall=[['Project start',project.start],['Project finish',project.finish]]
       .filter(([,date])=>C.dateRange(date)).map(([label,date])=>[label,C.dateLabel(date)]);
     if(overall.length)detail.append(node('h4','','Overall project dates'),facts(overall),note('These dates are for context. Only construction dates are used for screening.'));
-    if(!row.localDiscovery&&!row.permit)renderManualDates(detail,row);
+    if(row.source.kind!=='discovered'&&!row.permit)renderManualDates(detail,row);
     if(row.permit)detail.append(facts([['Lane restriction',row.permit.lanes],['Sidewalk closure',row.permit.sidewalk?'Listed on permit':'None indicated'],['Hours',row.permit.hours],['Side of street',row.raw.SIDE_OF_STREET]]));
     else if(row.description)detail.append(note(row.description));
     for(const a of row.activities||[]){
@@ -862,6 +892,10 @@
     appendArcDetails(detail,row);
     if(window.TracksideHere&&row.geometry)detail.append(button('What’s happening here?',()=>window.TracksideHere.openInfrastructure(row)));
     for(const message of warnings(row))detail.append(node('p','land-banner',message));
+    if(row.source.kind==='discovered'){
+      detail.append(link('Project source ↗',recordUrl(row)),button('Close project detail',clearInfrastructureDetail));
+      detail.scrollIntoView({block:'nearest',behavior:'smooth'});return;
+    }
     detail.append(link(row.permit?'Atlanta Peach Portal ↗':'Official project map / inventory ↗',row.source.viewer),link(row.permit?'Permit record ↗':'Published source record ↗',recordUrl(row)));
     if(row.projectUrl&&!['arc','gdot'].includes(row.source.kind))detail.append(link('Agency project website ↗',row.projectUrl));
     detail.append(rawDetails(row.raw),button('Close project detail',clearInfrastructureDetail));detail.scrollIntoView({block:reviewPanel?'start':'nearest',behavior:'smooth'});
@@ -978,6 +1012,6 @@
   $('infraExportDuplicates').addEventListener('click',()=>exportInfrastructure('duplicates'));
   function refreshCityView(){if(loadedAt){clearInfrastructureDetail();screenInfrastructure();}}
   // Public diagnostics support end-to-end verification without changing source records.
-  window.TracksideLand={setDiscoveries,refreshCityView,infrastructureDateContext,syncInfrastructureDates,closeInfrastructureReview,get mapLayerStatus(){return {loading:!!infrastructureLoad,available:!!loadedAt,count:lastScreened.length,partial:!!coverageWarning()};},get coverageWarning(){return coverageWarning();},get manualDateError(){return manualDateError;},get shareFilters(){return publicFilters();},showSharedInfrastructure,get legendState(){return {enabled:layerInput.checked,activity:[...new Set(lastScreened.flatMap(r=>(r.activities||[]).map(a=>a.status)))],categories:[...new Set(lastScreened.map(r=>r.category))]};},applyMapView,get selectedInfrastructureId(){return selectedInfrastructureId;},version:'20261024-here',recordUrl,openContextProfile(panel){profileGeneration++;parcelHighlight.clearLayers();infraHighlight.clearLayers();openProfile(panel);},focusInfrastructure,get parcelFeatures(){return parcelExportFeatures;},get loadedAt(){return loadedAt;},showInfrastructure,showParcel,parcelConfig,atlantaParcels,infrastructureSources,queryFeatures,readInfrastructureSource,loadInfrastructure,setActivityPreview,get activityPreview(){return previewSegments!==null;},get impactRows(){if(loadedAt&&activityDay!==D.atlantaDay())applyManualDates();return impactRows;},get infrastructureRows(){return infrastructureRows;},get sourceResults(){return sourceResults;},get screenedRows(){return lastScreened;},get unlocatedRows(){return lastUnlocated;},get possibleRows(){return lastPotential;},get excludedRapidTransitRows(){return reconciliation.excludedRapidTransitRows||[];},get reconciliation(){return {gdot:reconciliation.gdot,matchedArcCount:reconciliation.matchedArcCount,possibleArcCount:reconciliation.possibleArcCount,newArcCount:reconciliation.newArcCount};}};
+  window.TracksideLand={setDiscoveries,setPublished,refreshPublished,refreshCityView,infrastructureDateContext,syncInfrastructureDates,closeInfrastructureReview,get mapLayerStatus(){return {loading:!!infrastructureLoad,available:!!loadedAt,count:lastScreened.length,partial:!!coverageWarning()};},get coverageWarning(){return coverageWarning();},get manualDateError(){return manualDateError;},get shareFilters(){return publicFilters();},showSharedInfrastructure,get legendState(){return {enabled:layerInput.checked,activity:[...new Set(lastScreened.flatMap(r=>(r.activities||[]).map(a=>a.status)))],categories:[...new Set(lastScreened.map(r=>r.category))]};},applyMapView,get selectedInfrastructureId(){return selectedInfrastructureId;},version:'20261024-here',recordUrl,openContextProfile(panel){profileGeneration++;parcelHighlight.clearLayers();infraHighlight.clearLayers();openProfile(panel);},focusInfrastructure,get parcelFeatures(){return parcelExportFeatures;},get loadedAt(){return loadedAt;},showInfrastructure,showParcel,parcelConfig,atlantaParcels,infrastructureSources,queryFeatures,readInfrastructureSource,loadInfrastructure,setActivityPreview,get activityPreview(){return previewSegments!==null;},get impactRows(){if(loadedAt&&activityDay!==D.atlantaDay())applyManualDates();return impactRows;},get infrastructureRows(){return infrastructureRows;},get sourceResults(){return sourceResults;},get screenedRows(){return lastScreened;},get unlocatedRows(){return lastUnlocated;},get possibleRows(){return lastPotential;},get excludedRapidTransitRows(){return reconciliation.excludedRapidTransitRows||[];},get reconciliation(){return {gdot:reconciliation.gdot,matchedArcCount:reconciliation.matchedArcCount,possibleArcCount:reconciliation.possibleArcCount,newArcCount:reconciliation.newArcCount};}};
   if(parcelsEnabled)loadParcels();
 })();

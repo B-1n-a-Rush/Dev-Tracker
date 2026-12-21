@@ -463,11 +463,20 @@
   const sharedReviewEnabled=!!config&&['b-1n-a-rush.github.io','127.0.0.1','localhost','[::1]'].includes(window.location?.hostname);
   async function sharedReview(queue,edit=null,signal){
     if(!sharedReviewEnabled||!['activity','discovery'].includes(queue))throw Error('Shared review is unavailable.');
-    const result=await dataRequest('rpc/tracker_review_inbox',{
+    const discovery=queue==='discovery';
+    const result=await dataRequest(discovery?'rpc/tracker_discovery_review':'rpc/tracker_review_inbox',{
       method:'POST',headers:{'Content-Type':'application/json'},cache:'no-store',signal,
-      body:JSON.stringify({p_queue:queue,p_edit:edit})
+      body:JSON.stringify(discovery?{p_edit:edit}:{p_queue:queue,p_edit:edit})
     },true);
     return window.TracksideActivity.mergeInbox(queue,result);
+  }
+
+  async function publishedInfrastructure(){
+    const projects=await request(restUrl+'/rpc/tracker_published_infrastructure',{
+      headers:{apikey:config.publishableKey},cache:'no-store',signal:AbortSignal.timeout(15000)
+    });
+    if(!Array.isArray(projects))throw Error('Published infrastructure unavailable.');
+    return projects;
   }
 
   const activityEnabled=config?.activityEnabled===true&&!['127.0.0.1','localhost','[::1]'].includes(window.location?.hostname);
@@ -1214,7 +1223,7 @@
     changeOwnerRoute,
     listRouteSchedules,
     countAdminReviewQueue,
-    sharedReviewEnabled,sharedReview,
+    sharedReviewEnabled,sharedReview,publishedInfrastructure,
     activityEnabled,activityRecords,importActivity,saveActivityDecision,
     listInfrastructureSourceFindings,
     saveInfrastructureSourceReview,

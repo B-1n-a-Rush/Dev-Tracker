@@ -18,7 +18,7 @@
   const clean = value => String(value ?? '').trim();
 
   function eligible(row) {
-    return !row.localDiscovery && !row.permit && Boolean(row.sourceId && row.id.length <= 250 && row.name.length <= 500);
+    return !row.localDiscovery && row.source?.kind!=='discovered' && !row.permit && Boolean(row.sourceId && row.id.length <= 250 && row.name.length <= 500);
   }
 
   function agencyConstructionDate(row, endpoint) {

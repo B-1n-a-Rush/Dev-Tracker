@@ -165,13 +165,23 @@ function parseReport(report){
  return [...byId.values()];
 }
 // A scanner snapshot never supplies decisions. Keep older reviews when notices rotate off.
-function mergeInbox(queue,{report,decisions},asOf=today()){
+function mergeInbox(queue,{report,decisions,publications={}},asOf=today()){
  if(!Array.isArray(report?.items)||!decisions||typeof decisions!=='object')throw Error('Shared review unavailable. Refresh to retry.');
- if(queue==='discovery')return {...report,items:report.items.map(r=>{
+ if(queue==='discovery'){
+  // An administrator must still be able to withdraw a project after the source drops it.
+  const byId=new Map(report.items.map(r=>[r.id,r]));
+  const published=[];
+  for(const [id,p] of Object.entries(publications)){
+   if(!p.project)continue;
+   published.push(p.project);
+   if(!byId.has(id))byId.set(id,{...p.project,matches:[],stale:true});
+  }
+  return {...report,published,items:[...byId.values()].map(r=>{
   const review=decisions[r.id]||null,changed=!!review&&review.revision!==r.revision;
   const state=r.stale?'stale':!review||changed||review.recheck&&review.recheck<=asOf?'pending':review.state;
-  return {...r,version:review?.version||0,review,state,changed};
- })};
+  return {...r,version:review?.version||0,review,state,changed,publication:publications[r.id]||null};
+  })};
+ }
  if(queue!=='activity')throw Error('Unknown review queue.');
  const rows=new Map(report.items.map(r=>[r.id,{...r,decision:'pending',review_version:0}]));
  for(const item of Object.values(decisions)){
@@ -181,5 +191,15 @@ function mergeInbox(queue,{report,decisions},asOf=today()){
  }
  return {...report,items:[...rows.values()]};
 }
-return {mergeInbox,labels,checkLabel,projectIndex,parseReport,add,iso,today,validDate,safeUrl,cadence,parts,selection,projectClick,shapeMatches,validate,current,attach,state};
+// Transform only the public snapshot. Review-only evidence and rechecks stay out of map data.
+function publishedProject(p){
+ const source={id:'discovered',kind:'discovered',name:'Published by Tracker admins',url:p.url,viewer:p.url};
+ return {id:'discovered:'+p.id,source,sourceId:p.id.slice(0,12),raw:{},geometry:p.geometry,
+  geometryBasis:p.geometry.type==='Point'?'Reviewed location':'Reviewed alignment',
+  locationNote:'Admin-reviewed location. Work dates are estimates.',name:p.name,agency:p.agency,
+  jurisdiction:p.jurisdiction,municipality:p.municipality,program:'Infrastructure discovery',category:p.category,
+  kind:p.category,complete:false,sourceStatus:'Phase unconfirmed',limits:p.limits,projectUrl:p.url,
+  start:p.start||null,finish:p.finish||null,updated:p.publishedAt,scheduleType:p.start||p.finish?'Estimated construction window':'Construction dates not published',date_certainty:'estimated'};
+}
+return {mergeInbox,publishedProject,labels,checkLabel,projectIndex,parseReport,add,iso,today,validDate,safeUrl,cadence,parts,selection,projectClick,shapeMatches,validate,current,attach,state};
 });
