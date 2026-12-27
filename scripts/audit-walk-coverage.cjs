@@ -42,12 +42,12 @@ function inspect(graph,stop){
  const entrance=stop.rail&&C.entranceCandidates(graph,stop.point)[0];
  const hit=C.nearest(graph,stop.point,100);
  const start=entrance?{node_id:entrance.id}:hit?{point:hit.point,edge_id:hit.edge.id}:null;
- if(!start)return {reach:null};
+ if(!start)return {reach:null,closest:C.nearest(graph,stop.point)?.distance??null};
  const result=C.reach(graph,start,1080);
  const reach=C.maxWalkDistance(C.bandedFeatureCollection(result,{speed:1.2}));
  const ways=new Set(result.segments.map(s=>s.edge.way_id));
  const crossing=result.segments.some(s=>s.edge.tags.footway==='crossing');
- return {reach,offset:C.distance(stop.point,result.startPoint),ways:ways.size,crossing,
+ return {reach,otherPaths:!stop.rail&&C.limitedCoverage(reach,720)&&C.otherPaths(graph,stop.point,result).length>0,offset:C.distance(stop.point,result.startPoint),ways:ways.size,crossing,
   origin:entrance?'entrance':stop.rail?'manual proxy candidate':'nearest path'};
 }
 for(const [area,stops] of snapshots){
@@ -57,7 +57,7 @@ for(const [area,stops] of snapshots){
  for(const stop of stops){
   const report=inspect(graph,stop);
   const avoid=stairs?inspect(withoutSteps,stop):report;
-  rows.push({route:stop.route,name:stop.name,source:area.provider||'osm',...report,avoid:avoid.reach});
+  rows.push({route:stop.route,name:stop.name,source:area.provider||'osm',...report,avoid:avoid.reach,avoidOrigin:avoid.origin});
   // A rail path proxy is only a candidate until the user chooses it.
   const automatic=r=>stop.rail&&r.origin!=='entrance'?null:r.reach;
   (area.stop_reach??={})[stop.point.join(',')]=[automatic(report),automatic(avoid)];

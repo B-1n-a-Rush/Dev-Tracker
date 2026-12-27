@@ -67,14 +67,14 @@ function walkField(text,control){
  label.append(document.createTextNode(text),control);
  return label;
 }
-function presentWalkingResult(host,status,point,result,run,{stop,sourceDate}={}){
+function presentWalkingResult(host,status,point,result,run,{stop,sourceDate,sourceLabel,sourceUrl}={}){
  const minutes=Math.round(result.minutes),summary=document.createElement('strong'),source=document.createElement('a');
  summary.textContent=(minutes>0?'About '+minutes+' min':'Under 1 min')+' · '+(result.meters/1609.344).toFixed(2)+' mi'+
   (stop?' on mapped sidewalks and crossings':' on mapped paths');
- source.href=stop?'https://www.openstreetmap.org/copyright':'https://www.openstreetmap.org/node/'+result.entranceId;
+ source.href=stop?(/^https:\/\//.test(sourceUrl)?sourceUrl:'https://www.openstreetmap.org/copyright'):'https://www.openstreetmap.org/node/'+result.entranceId;
  source.target='_blank';
  source.rel='noopener noreferrer';
- source.textContent=stop?'OpenStreetMap sidewalk data'+(/^\d{4}-\d{2}-\d{2}/.test(sourceDate||'')?' · '+sourceDate.slice(0,10):'')+' ↗':'Mapped entrance (OpenStreetMap) ↗';
+ source.textContent=stop?(sourceLabel?sourceLabel+' · retrieved':'OpenStreetMap sidewalk data')+(/^\d{4}-\d{2}-\d{2}/.test(sourceDate||'')?' · '+sourceDate.slice(0,10):'')+' ↗':'Mapped entrance (OpenStreetMap) ↗';
  let gap;
  if(stop){
   const gaps=[];
@@ -132,7 +132,7 @@ async function showBusWalking(host,heading,status,point,run,service,context){
    try{
     const result=await service.estimateBusStop(point,stop.point,context.project);
     if(walkRun!==attempt)return;
-    if(result.state==='found')presentWalkingResult(paths,estimate,point,result.trace,attempt,{stop,sourceDate:result.sourceDate});
+    if(result.state==='found')presentWalkingResult(paths,estimate,point,result.trace,attempt,{stop,sourceDate:result.sourceDate,sourceLabel:result.sourceLabel,sourceUrl:result.sourceUrl});
     else{
      const comparison=window.TracksideWalkCompare;
      estimate.textContent='Walking time unavailable. '+comparison.reason(result);

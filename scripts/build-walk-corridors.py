@@ -22,8 +22,10 @@ STOPS = json.loads(PLAN_PATH.read_text('utf-8').split(' = ', 1)[1].strip().remov
 CORRIDORS = {'Buford ART':'buford', 'Candler Road ART':'candler', 'MARTA Rapid Campbellton':'campbellton','MARTA Rapid B-Line (Southlake)':'southlake','Cleveland Ave ART':'cleveland','Metropolitan ART':'metropolitan'}
 EDGE_MARGIN_METERS = 1300
 GROUP_OFFSET_METERS = 760
-OUT = HERE / 'walk-data'
-OUT.mkdir(exist_ok=True)
+LOCAL = len(sys.argv)>2 and sys.argv[2]=='--local'
+DEST = Path(sys.argv[4]).resolve() if LOCAL else HERE
+OUT = DEST / 'walk-data'
+OUT.mkdir(exist_ok=True, parents=True)
 
 with osmium.io.Reader(str(SOURCE)) as reader:
     source_timestamp = reader.header().get('osmosis_replication_timestamp') or None
@@ -67,7 +69,32 @@ for plan in STOPS:
             '_nodes':{},'_ways':[],
         })
 
+# The comparison screen uses sidewalks and crossings only. Its 1,800 m
+# search must fit around each stop, including the 20 m boarding-point offset.
+if LOCAL:
+    network=json.loads(Path(sys.argv[3]).read_text('utf-8'))['data']
+    tiles={}
+    for stop in network['stops']:
+        lon,lat=stop['geometry']['coordinates'][:2]
+        if not (-85.3 < lon < -83.5 and 33 < lat < 34.6):
+            raise ValueError('Check bus stop coordinates before preparing coverage')
+        key=(math.floor(lon*20),math.floor(lat*25))
+        tiles.setdefault(key,[]).append((lon,lat))
+    targets=[]
+    for (x,y),points in sorted(tiles.items()):
+        center=[(x+.5)/20,(y+.5)/25]
+        radius=math.ceil(max(distance(center,p) for p in points))+1850
+        dx,dy=radius/90000,radius/111000
+        stem=f'local-{abs(x)}-{y}'
+        targets.append(dict(id=stem,name='Local bus sidewalk coverage',center=center,radius_m=radius,
+                            file='walk-data/'+stem+'.json',origins=[],local_bus=True,provider='osm',
+                            _bounds=(center[0]-dx,center[1]-dy,center[0]+dx,center[1]+dy),_nodes={},_ways=[]))
+    if not targets:
+        raise ValueError('No stop locations')
+
 def allowed(tags):
+    if LOCAL and (tags.get('footway') not in ('sidewalk','crossing') or tags.get('crossing')=='no'):
+        return False
     foot = tags.get('foot', '')
     if foot in ('no','private','customers','destination','permit') or tags.get('foot:conditional'):
         return False
@@ -85,7 +112,7 @@ class PedestrianWays(osmium.SimpleHandler):
     def node(self, node):
         if not node.tags or not node.location.valid():
             return
-        if -84.57 < node.location.lon < -84.15 and 33.42 < node.location.lat < 34.04 and any(k in node.tags for k in ['barrier', 'foot', 'access', 'foot:conditional', 'access:conditional','highway', 'railway']):
+        if (LOCAL or (-84.57 < node.location.lon < -84.15 and 33.42 < node.location.lat < 34.04)) and any(k in node.tags for k in ['barrier', 'foot', 'access', 'foot:conditional', 'access:conditional','highway', 'railway']):
             node_tags[node.id] = dict(node.tags)
 
     def way(self, way):
@@ -111,7 +138,7 @@ class PedestrianWays(osmium.SimpleHandler):
             for ref,lon,lat in points:
                 target['_nodes'][ref] = {'type':'node','id':ref,'lon':lon,'lat':lat, **({'tags':node_tags[ref]} if ref in node_tags else {})}
 
-print(f"Building {len(targets)} snapshots for {sum(len(t['origins']) for t in targets)} stop areas",flush=True)
+print(f"Building {len(targets)} snapshots",flush=True)
 started=time.monotonic()
 PedestrianWays().apply_file(str(SOURCE),locations=True,idx='flex_mem')
 prepared = datetime.now(timezone.utc).isoformat()
@@ -122,13 +149,13 @@ for target in targets:
         'retrieved_at':PROVENANCE['retrieved_at'],'prepared_at':prepared,
         'source_url':PROVENANCE['url'],'source_file_sha256':PROVENANCE['sha256'],
         'source_timestamp':source_timestamp,
-        'coverage_basis':'Complete mapped pedestrian ways intersecting each analysis envelope. Source node IDs preserved.',
+        'coverage_basis':'Mapped sidewalks and crossings from the Georgia extract. Source node IDs preserved.' if LOCAL else 'Complete mapped pedestrian ways intersecting each analysis envelope. Source node IDs preserved.',
         'data':{'elements':elements,'osm3s':{'timestamp_osm_base':source_timestamp}},
     }
     raw = json.dumps(snapshot,ensure_ascii=False,separators=(',',':')).encode('utf-8')
     if len(elements) > 200_000:
         raise ValueError('Snapshot exceeds the supported graph size: ' + target['id'])
-    (HERE / target['file']).write_bytes(raw)
+    (DEST / target['file']).write_bytes(raw)
     target['sha256']=hashlib.sha256(raw).hexdigest()
     target['data_status']='available' if target['_ways'] else 'mapping_gap'
     target['source_way_count']=len(target.pop('_ways'))
@@ -136,5 +163,5 @@ for target in targets:
     target['retrieved_at']=PROVENANCE['retrieved_at']
     target.pop('_bounds')
     print(f"{target['id']}: {len(elements)} elements, {len(raw)} bytes",flush=True)
-(HERE/'corridor-snapshots.json').write_text(json.dumps(targets,indent=2)+'\n','utf-8')
+(DEST/('local-snapshots.json' if LOCAL else 'corridor-snapshots.json')).write_text(json.dumps(targets,indent=2)+'\n','utf-8')
 print(f"Prepared in {time.monotonic()-started:.1f} seconds",flush=True)

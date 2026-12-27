@@ -119,6 +119,7 @@
    distance.append(document.createTextNode(miles(destination.meters)));
    if(result.trace){
     walk.append(el('strong',walkTime(result.trace.minutes)),el('small',miles(result.trace.meters)+' along mapped paths'));
+    if(result.sourceLabel)walk.append(el('small',result.sourceLabel));
     if(result.trace.origin==='parcel-frontage')walk.append(el('small','Estimated from parcel frontage. On-site walking is excluded.'));
     walk.append(action('Show route on map',closeThen(()=>context.onRoute(result.trace,kind==='bus'?destination:null))));
    }else{

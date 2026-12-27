@@ -21,6 +21,8 @@ function stamp(value){
  const d=value&&new Date(value);return d&&Number.isFinite(+d)?d.toLocaleString('en-US',{timeZone:'America/New_York',month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}):'No successful check';
 }
 let active=false,current='',ticket=0,report=null,mini=null,query='',scope='',state='pending',locationFilter='',page=0;
+const expanded=new Set();
+let returnTo='';
 const labels={gis:'GIS available',suggestion:'Suggested alignment',needed:'Location needed',saved:'Location saved'};
 function locationKind(item){
  if(item.geometry)return 'gis';
@@ -71,7 +73,7 @@ function row(title,description,status,issue=false){
 function health(error){
  const L=land(),sources=L.sourceResults,rows=L.infrastructureRows||[];
  const header=node('div',null,'ds-head');header.append(node('h2','Source health'),action('Refresh sources',()=>load(true)));
- dashboard.replaceChildren(header,node('p','Last successful checks use Atlanta time. Source edits and retrievals can differ. Counts below are source records before reconciliation.'));
+ dashboard.replaceChildren(header,node('p','Times are Eastern. Map feeds refresh here. Discovery and activity show the latest shared scan. Counts below are source records before reconciliation.'));
  if(error)dashboard.append(node('p',error,'land-banner'));
  const issues=sources.filter(s=>!s.ok||s.truncated).length+(report?.health.filter(s=>s.error).length||0)+(report?.pilot?.coverage.filter(s=>s.error).length||0);
  const jobs=rows.filter(r=>!r.permit&&!r.possibleMatches?.length&&!r.complete&&!r.localDiscovery);
@@ -79,7 +81,7 @@ function health(error){
  dashboard.append(node('p',sources.length?issues+' feeds needing attention · '+dates.length+' projects missing one or both dates · '+rows.filter(r=>r.possibleMatches?.length).length+' possible duplicates':'Infrastructure feeds have not loaded.','ds-summary'));
  for(const s of [...sources].sort((a,b)=>Number(a.ok&&!a.truncated)-Number(b.ok&&!b.truncated))){
   const status=!s.ok?s.cached?'Saved copy':'Unavailable':s.truncated?'Partial':'Available';
-  const text=[s.count+' records',stamp(s.lastSuccess),s.sourceUpdated?'Edited '+stamp(s.sourceUpdated):'',s.error].filter(Boolean).join(' · ');
+  const text=[s.count+' records',s.checkedAt?'Checked '+stamp(s.checkedAt):'',!s.ok&&s.lastSuccess?'Last success '+stamp(s.lastSuccess):'',s.sourceUpdated?'Edited '+stamp(s.sourceUpdated):'',s.error].filter(Boolean).join(' · ');
   const card=row(s.source.name,text,status,!s.ok||s.truncated);
   if(s.source.viewer)card.append(link('Agency source',s.source.viewer));
   dashboard.append(card);
@@ -88,14 +90,14 @@ function health(error){
  dashboard.append(node('h3','Project discovery'));
  if(report.roadWarning)dashboard.append(node('p',report.roadWarning,'land-banner'));
  for(const s of report.health){
-  dashboard.append(row(s.name,[s.count!=null?s.count+' leads':'',s.manual?'Manually indexed planning documents':stamp(s.success),s.error].filter(Boolean).join(' · '),
+  dashboard.append(row(s.name,[s.count!=null?s.count+' leads':'',s.manual?'Manually indexed planning documents':s.checked?'Checked '+stamp(s.checked):stamp(s.success),s.error&&s.success?'Last success '+stamp(s.success):'',s.error].filter(Boolean).join(' · '),
     s.manual?'Reference':s.error?'Check source':'Checked',!!s.error));
  }
  const p=report.pilot;
  if(p){
   dashboard.append(node('h3','Construction activity'),node('p',stamp(p.checked)+' · '+p.projects+' projects screened · '+p.findings+' findings'));
   for(const message of p.warnings)dashboard.append(node('p',message,'land-banner'));
-  for(const item of p.coverage)dashboard.append(row(item.source,item.error||item.count+' notices',item.error?'Unavailable':'Checked',!!item.error));
+  for(const item of p.coverage)dashboard.append(row(item.source,'Checked '+stamp(p.checked)+' · '+(item.error||item.count+' notices'),item.error?'Unavailable':'Checked',!!item.error));
  }
 }
 async function load(force=false){
@@ -168,26 +170,48 @@ function list(note='',justApproved=null){
  const draw=()=>{
   const matches=report.items.filter(r=>(state==='published'?!!r.publication?.project:!state||r.state===state)&&(!scope||r.feed===scope)&&(!locationFilter||locationKind(r)===locationFilter)&&[r.name,r.agency,r.limits].join(' ').toLowerCase().includes(query.toLowerCase()))
    .sort((a,b)=>Number(a.feed==='walk')-Number(b.feed==='walk')||Number(!!b.start)-Number(!!a.start)||a.name.localeCompare(b.name));
-  page=Math.min(page,Math.max(0,Math.ceil(matches.length/15)-1));
-  count.textContent=matches.length?matches.length+' matches · '+(1+page*15)+'–'+Math.min((page+1)*15,matches.length):'No matches for these filters.';
+  const groups=D.discoveryGroups(matches);
+  page=Math.min(page,Math.max(0,Math.ceil(groups.length/15)-1));
+  const start=page*15;
+  count.textContent=groups.length?matches.length+' findings · '+groups.length+' review groups · showing '+(start+1)+'–'+Math.min(start+15,groups.length):'No matches for these filters.';
   content.replaceChildren();
-  for(const item of matches.slice(page*15,page*15+15)){
-   const card=row(item.name,[item.agency,item.limits||item.basis,item.matches.length?item.matches.length+' possible matches':''].filter(Boolean).join(' · '),
-    item.changed?'Changed':item.state,item.changed||item.stale||item.suspended);
-   const info=card.querySelector('.ds-head');
-   if(item.state==='pending'&&!item.changed&&!item.suspended)info.querySelector('.ds-pill').remove();
-   info.append(locationBadge(item));
-   card.append(action('Review on map',()=>edit(item)),link('Source',item.url));
-   if(shared&&(item.publication?.project||item.state==='approved')&&item.id!==justApproved?.id)card.append(publicationActions(item));
-   content.append(card);
+  for(const group of groups.slice(start,start+15)){
+   const {key,label,members,kind}=group;
+   let parent=content;
+   if(members.length>1){
+    const details=node('details',null,'ds-group');
+    details.open=expanded.has(key);
+    details.addEventListener('toggle',()=>{if(details.isConnected){if(details.open)expanded.add(key);else expanded.delete(key);}});
+    const summary=node('summary'),issues=members.filter(m=>m.changed||m.suspended||m.stale).length;
+    summary.append(node('strong',label),node('span',members.length+' findings','ds-pill'));
+    if(issues)summary.append(node('span',issues+' to verify','ds-pill ds-issue'));
+    details.append(summary,node('p',members[0].agency+' · '+(kind==='street'?'Same street':kind==='project'?'Same project ID':'Same title')+'. Check each location and decision separately.'));
+    content.append(details);
+    parent=details;
+   }
+   for(const [i,item] of members.entries()){
+    const number=members.length>1?(i+1)+' · ':'';
+    const card=row(number+item.name,[item.agency,item.limits||item.basis,item.matches.length?item.matches.length+' possible matches':''].filter(Boolean).join(' · '),
+     item.changed?'Changed':item.state,item.changed||item.stale||item.suspended);
+    const info=card.querySelector('.ds-head');
+    if(item.state==='pending'&&!item.changed&&!item.suspended)info.querySelector('.ds-pill').remove();
+    info.append(locationBadge(item));
+    const open=action('Review on map',()=>{returnTo=item.id;edit(item,group);});
+    open.setAttribute('aria-label','Review on map · '+number+item.name);
+    card.append(open,link('Source',item.url));
+    if(shared&&(item.publication?.project||item.state==='approved')&&item.id!==justApproved?.id)card.append(publicationActions(item));
+    parent.append(card);
+    if(returnTo===item.id&&!note)open.focus();
+   }
   }
+  returnTo='';
   if(page)content.append(action('Previous',()=>{page--;draw();count.scrollIntoView({block:'nearest'});}));
-  if((page+1)*15<matches.length)content.append(action('Next',()=>{page++;draw();count.scrollIntoView({block:'nearest'});}));
+  if((page+1)*15<groups.length)content.append(action('Next',()=>{page++;draw();count.scrollIntoView({block:'nearest'});}));
  };
  const update=()=>{if(justApproved){inbox.querySelector(':scope > .ds-release')?.remove();justApproved=null;}page=0;scope=f.value;locationFilter=locationChoice.value;query=q.value.trim();state=filter.value;draw();};
  q.oninput=filter.onchange=locationChoice.onchange=f.onchange=update;draw();
 }
-function edit(item){
+function edit(item,group){
  const {review:prior}=item,d=prior||{},id=++ticket;
  const head=node('div',null,'ds-head');head.append(action('← All discoveries',()=>{ticket++;list();}),link('Agency source',item.url));
  if(item.document)head.append(link('Supporting document',item.document));
@@ -203,6 +227,16 @@ function edit(item){
  const guide=node('div',null,'ds-guide');
  guide.append(locationBadge(item),node('span',guidance(item)));
  if(match&&!['region','outline'].includes(match.kind))guide.append(link('Census roads '+report.roadEdition,'https://www2.census.gov/geo/tiger/TIGER'+report.roadEdition+'/EDGES/'));
+ const context=group.members.filter(m=>m!==item&&m.geometry&&!m.stale);
+ const showContext=input('checkbox');
+ if(group.members.length>1){
+  guide.append(node('strong','Finding '+(group.members.indexOf(item)+1)+' of '+group.members.length+' · decisions apply only to this finding.'));
+  if(context.length){
+   const control=node('label',null,'ds-check');
+   control.append(showContext,node('span','Show other locations in this group ('+context.length+') in purple'));
+   guide.append(control);
+  }
+ }
  inbox.append(guide);
  let pts=d.geometry?structuredClone(mode.value==='Point'?[d.geometry.coordinates]:d.geometry.coordinates):[];
  const coords=node('textarea');coords.rows=2;coords.placeholder='33.7490, -84.3880';
@@ -258,6 +292,22 @@ function edit(item){
    const [w,s,e,n]=match.bounds;
    extent.extend([s,w]);extent.extend([n,e]);
   }
+  if(context.length){
+   const others=L.featureGroup();
+   for(const m of context)L.geoJSON(m.geometry,{style:{color:'#784ca2',weight:3,opacity:.8,fillOpacity:.08},
+     pointToLayer:(_,p)=>L.circleMarker(p,{radius:6,color:'#784ca2',interactive:false}),interactive:false}).addTo(others);
+   showContext.onchange=()=>{
+    if(!mini||ticket!==id)return;
+    const bounds=L.latLngBounds([]);
+    if(extent.isValid())bounds.extend(extent);
+    if(drawn.getBounds().isValid())bounds.extend(drawn.getBounds());
+    if(showContext.checked){
+     others.addTo(mini);
+     if(others.getBounds().isValid())bounds.extend(others.getBounds());
+    }else mini.removeLayer(others);
+    if(bounds.isValid())mini.fitBounds(bounds,{padding:[28,28],maxZoom:17,animate:false});
+   };
+  }
   if(extent.isValid())mini.fitBounds(extent,{maxZoom:match?.kind==='limits'?16:17,padding:[28,28],animate:false});
   else mini.setView([33.76,-84.39],10);
   mini.on('click',e=>{if(!line())pts=[];pts.push([e.latlng.lng,e.latlng.lat]);draw();});
@@ -308,7 +358,7 @@ function edit(item){
 window.TracksideSourceAdmin={
  sync(value){
   active=value;dashboard.hidden=!active;inbox.hidden=!active||!enabled;
-  if(!active){ticket++;current='';query=scope=locationFilter='';state='pending';page=0;closeMap();report=null;inbox.replaceChildren();dashboard.replaceChildren();land()?.setDiscoveries([]);}
+  if(!active){expanded.clear();returnTo='';ticket++;current='';query=scope=locationFilter='';state='pending';page=0;closeMap();report=null;inbox.replaceChildren();dashboard.replaceChildren();land()?.setDiscoveries([]);}
  },
  select(id){
   const next=active&&[inbox.id,dashboard.id].includes(id)?id:'';

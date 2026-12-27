@@ -78,6 +78,19 @@ function maxWalkDistance(bands){
 function limitedCoverage(distanceMeters,budget){
  return Number.isFinite(distanceMeters)&&distanceMeters<budget*.25;
 }
+// Only offer paths disconnected from the default estimate. Do not bridge
+// the gap or silently replace the closest path with a longer walk.
+function otherPaths(graph,center,result,limit=100){
+ const current=new Set(result.segments.map(s=>s.edge));
+ return graph.edges.filter(e=>!current.has(e)&&
+  project(center,graph.nodes.get(e.a).point,graph.nodes.get(e.b).point).distance<=limit);
+}
+function pickProxy(graph,center,edge,click,limit=100){
+ if(!edge||!valid(click)||!graph.edges.includes(edge))return null;
+ const hit=project(click,graph.nodes.get(edge.a).point,graph.nodes.get(edge.b).point);
+ if(hit.distance>5||distance(center,hit.point)>limit)return null;
+ return {point:hit.point,edge_id:edge.id,manual:true,selectedProxy:true};
+}
 function origins(stations,routes,legacy=[]){
  const out=stations.map(s=>({
   id:'rail:'+s[0],label:s[0]+' Station',
@@ -229,5 +242,5 @@ function localBusStops(data,classifiedRoutes){
   routes:[...routesByStop.get(stop.stop_id)].sort((a,b)=>a.localeCompare(b,'en',{numeric:true}))
  }));
 }
-return{valid,distance,project,railEntranceAccess,busStopAccess,busStopAssessment,localBusStops,permittedWay,blockedNode,build,nearest,entranceCandidates,reach,projectAccess,featureCollection,bandedFeatureCollection,timeBands,origins,maxWalkDistance,limitedCoverage};
+return{valid,distance,project,otherPaths,pickProxy,railEntranceAccess,busStopAccess,busStopAssessment,localBusStops,permittedWay,blockedNode,build,nearest,entranceCandidates,reach,projectAccess,featureCollection,bandedFeatureCollection,timeBands,origins,maxWalkDistance,limitedCoverage};
 });

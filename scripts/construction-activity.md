@@ -2,16 +2,26 @@
 
 The pilot checks for dated public notices on a small set of infrastructure projects. A road name can match several jobs. A planned closure can be cancelled or moved. Treat the results as leads for an administrator to verify.
 
-## Using the local pilot
+## Seven successful mornings
+
+Run `node scripts/construction-trial.cjs` for status. The [morning scan](morning-review.md) runs at 7 am Eastern with an 11 am recovery check. Only a complete scan followed by a verified private import counts toward seven distinct mornings. Permit feeds remain in source health and cannot justify active construction.
+
+The local ledger counts repeated matches separately from reminders to check traffic access or project completion. The shared queues preserve prior decisions. Approval and public map publication are separate administrator actions.
+
+## Reviewing related discoveries
+
+The New infrastructure screen groups filtered findings by agency and jurisdiction. It uses an explicit project ID where available, then a declared street or exact title. Expand a group to inspect individual source records. The optional purple overlay shows other mapped records for context. It cannot change the editable geometry or submit other decisions. Each record retains its own approval, version, source and publication state.
+
+## Reviewing the shared queues
 
 1. Run `node scripts/check-construction-activity.cjs` from the Tracker checkout. It reads public inventories, transit data, public advisories and RSS. The command writes private reports under `work/infrastructure-refresh/activity/` and `work/infrastructure-refresh/discovery/`. Use `--activity-only` for a run that leaves the discovery inbox unchanged. The existing activity check runs both by default.
-2. Run `node scripts/serve-activity-pilot.cjs` and visit [the loopback preview](http://127.0.0.1:4219/). Sign in with a Tracker administrator account. Go to **Admin → Construction activity** under **Review**. Refresh the queue after each scan. The preview server checks the admin session before reading findings or saving decisions.
+2. After a successful sync, sign in to the Tracker on GitHub Pages or the [local preview](http://127.0.0.1:4219/). Go to **Admin → Review → New infrastructure** or **Construction activity**. Refresh the report to pick up new findings.
 3. Read the notice. Match the agency ID, street, direction, exact limits, work type and dates. Locate the two ends of the work by clicking twice on the same blue line in the review card. Check the orange highlight. A point, an area or two disconnected pieces cannot establish a continuous work zone.
 4. Select **Scheduled** for a published work window. Use **Active work** only when a recent source explicitly confirms work underway. A permit or the passage of a start date cannot confirm that. Supply the verified evidence and dates, including the recheck date. Approval applies to that segment. The parent project retains its published phase and schedule.
 5. Reject a false match. Defer unresolved evidence for up to 30 days. Open **All findings** to revisit a decision. A rejection or deferral withdraws any approval on that finding. Repeated imports preserve decisions for identical evidence.
-6. Inspect **Public infrastructure**, **Local bus construction impacts** and **Capital construction impacts**. Solid teal indicates reviewed active work and dashed orange indicates scheduled work. The rest of the alignment fades on the infrastructure map. During a reviewed window the impact tools screen only reviewed limits on that project. When no current segment is available the standard project-level screen applies. Proximity does not establish a service disruption.
+6. After a separate publication decision, inspect **Public infrastructure**, **Local bus construction impacts** and **Capital construction impacts**. Solid teal indicates reviewed active work and dashed orange indicates scheduled work. The rest of the alignment fades on the infrastructure map. During a reviewed window the impact tools screen only reviewed limits on that project. When no current segment is available the standard project-level screen applies. Proximity does not establish a service disruption.
 
-Local decisions persist in the ignored pilot directory. They are applied to the local map after opening Construction activity and cleared from the preview on sign-out. This does not change the behavior of unrelated Tracker controls, which can still use the shared backend. The ordinary static preview can open a JSON report manually on loopback. Decisions there last only for that tab.
+The shared deployment reads and saves administrator decisions in Supabase. Scanner reports and local caches stay out of the GitHub checkout’s published files. Refresh **Admin → Data & map → Source health** to compare the current map feeds with the last synced discovery and activity checks.
 
 ## Checking road access and project progress
 

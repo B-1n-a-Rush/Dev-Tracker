@@ -62,6 +62,7 @@ function createPilot(request=fetch,dir=path.join(root,'work/infrastructure-refre
  const discovery=require('./discovery-review.cjs').store(path.join(dir,'../discovery'));
  const files=new Set(execFileSync('git',['ls-files'],{cwd:root,encoding:'utf8'}).split(/\r?\n/));
  files.add('trackside-activity.js');
+ files.add('trackside-automation-health.js');
  files.add('trackside-source-admin.js');
  files.add('trackside-source-admin.css');
  for(const item of JSON.parse(fs.readFileSync(path.join(root,'walk-data/catalog.json'),'utf8')).snapshots){

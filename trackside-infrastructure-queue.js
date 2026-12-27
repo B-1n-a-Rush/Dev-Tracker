@@ -166,6 +166,10 @@
     }
     const list = node('div','proposal-list infra-review-list');
     controls.append(search,filter);
+    const urgency=node('select');
+    urgency.setAttribute('aria-label','Filter by review priority');
+    for(const [key,label] of Object.entries({'':'All priorities',conflict:'Source or schedule conflicts',soon:'Current or next 90 days',stops:'Near stops or SR2T'}))
+      urgency.add(new Option(label,key));
     const exposure=node('select'),agency=node('select'),scope=node('div','infra-checks');
     const checkStatus=node('p','history-meta'),checkFilters=node('div','infra-check-filters');
     const checkWarning=node('p','history-meta infra-check-warning');
@@ -180,7 +184,7 @@
       if(!loadContext||!active)return;
       mapChecks=new Set(ids);
       filter.value='schedule';
-      search.value=agency.value=exposure.value=issue=notice='';
+      search.value=agency.value=exposure.value=urgency.value=issue=notice='';
       limit=pageSize;
       currentId=null;
       render();
@@ -195,8 +199,8 @@
         exposure.add(new Option(label,key));
       controls.append(agency,exposure);
       scope.append(checkFilters,checkStatus,checkWarning);
-      if(!activityOnly)controls.append(scope);
-      search.placeholder=activityOnly?'Search projects, roads or notices':'Project, agency, route, stop or site';
+      if(!activityOnly)controls.append(urgency,scope);
+      search.placeholder=activityOnly?'Search projects, roads or notices':'Project, route or stop';
       if(activityOnly)search.setAttribute('aria-label','Search construction activity');
     }
     const checkRows=()=>inspection?.problems.map(({project,timing})=>({
@@ -229,15 +233,15 @@
       for(const [key,label] of Object.entries(choices)){
         const option=button(label+' · '+issues.filter(r=>!key||r.issue===key).length,()=>{
           issue=key;
-          filter.value='schedule';
+          filter.value='schedule';urgency.value='';
           limit=pageSize;currentId=null;notice='';render();
         });
         option.setAttribute('aria-pressed',String(live()&&issue===key));
         option.disabled=saving||loading;
         checkFilters.append(option);
       }
-      const note=live()?'Current project checks are separate from saved review decisions. ':'Priority goes to schedule findings near transit. ';
-      checkStatus.textContent=note+stats.checked.toLocaleString()+' projects checked · '+stats.unlocated+' without geometry · '+stats.held+' possible duplicates excluded.';
+      const note=live()?'Current project checks are separate from saved review decisions. ':'Live inventory · ';
+      checkStatus.textContent=note+stats.checked.toLocaleString()+(stats.checked===1?' project checked · ':' projects checked · ')+stats.unlocated+' without geometry · '+stats.held+' possible duplicates excluded.';
       checkWarning.textContent=warnings.join(' ');
     }
     const activity=window.TracksideActivity;
@@ -509,9 +513,10 @@
       card.open=!!(expanded||mapReview);
       return card;
     }
-    for (const [control,event] of [[search,'input'],[filter,'change'],[agency,'change'],[exposure,'change']]) {
+    for (const [control,event] of [[search,'input'],[filter,'change'],[agency,'change'],[exposure,'change'],[urgency,'change']]) {
       control.addEventListener(event, () => {
-        if(control===filter){issue='';mapChecks=null;}
+        if(control===filter){issue='';mapChecks=null;if(live())urgency.value='';}
+        if(control===search)selectedSource.clear();
         limit = pageSize;
         currentId = null;
         notice = '';
@@ -535,32 +540,126 @@
         Object.keys(typeNames).some(key=>near?.[key]?.some(v=>matches(v.name)||matches(v.id)));
     }
 
+    const selectedSource=new Map();
+    function projectRows(){
+      // Decision filters narrow the available actions. Keep the other open
+      // evidence in view even when a name or a source only matches one row.
+      const mode=filter.value;
+      const candidates=rows.filter(row=>mode==='all'||(mode==='reviewed'?reviewed(row):
+        ['pending','agency_confirmation','conflicts'].includes(mode)?!reviewed(row):row.decision===mode));
+      const projects=dates.reviewGroups(candidates,inspection?.byId);
+      const result=[];
+      for(const group of projects){
+        if(mode==='conflicts'&&!group.conflict||urgency.value&&!group[urgency.value])continue;
+        if(!group.members.some(matchesControls))continue;
+        const choices=group.checks.map(check=>check.row).filter(row=>!['pending','agency_confirmation'].includes(mode)||row.decision===mode);
+        if(!choices.length)continue;
+        const preferred=choices.find(r=>r.id===selectedSource.get(group.key))||
+          choices.find(r=>matchesControls(r)&&pending(r))||choices.find(matchesControls)||choices[0];
+        result.push({...preferred,group,choices});
+      }
+      return result;
+    }
+
+    function comparison(view,card,context,mapReview,remember){
+      const {group,choices}=view;
+      const section=node('section','infra-source-grid');
+      const caption=node('h4','','Phase and construction dates');
+      const table=node('table'),head=node('thead'),body=node('tbody'),headers=node('tr');
+      for(const label of ['Source','Phase','Start','Finish']){
+        const th=node('th','',label);
+        th.scope='col';
+        headers.append(th);
+      }
+      head.append(headers);
+      const line=(name,phase,start,finish,description,active,url)=>{
+        const row=node('tr',active?'infra-source-current':'');
+        const source=node('th');
+        const link=sourceLink(url,name+' ↗');
+        if(link)source.append(link);
+        else source.textContent=name;
+        source.scope='row';
+        if(description)source.append(node('small','',description));
+        row.append(source);
+        for(const [i,v] of [phase,start,finish].entries()){
+          const cell=node('td','',v);
+          cell.setAttribute('data-label',['Phase','Start','Finish'][i]);
+          row.append(cell);
+        }
+        body.append(row);
+      };
+      const project=group.record?.project;
+      if(project){
+        const endpoint=(record,key)=>record.permit?'—':dates.endpointLabel(record,key);
+        line('Tracker',project.sourceStatus||'Unknown',endpoint(project,'start'),endpoint(project,'finish'));
+        for(const ref of [project.localReference,project.gdotReference,...(project.arcReferences||[])].filter(Boolean)){
+          line(ref.source.name,ref.sourceStatus||'Unknown',endpoint(ref,'start'),endpoint(ref,'finish'),
+            'Linked inventory',false,ref.projectUrl||ref.source.viewer);
+        }
+      }else line('Tracker','Unavailable','Unavailable','Unavailable');
+      const evidence=(items,isDate=false)=>items===undefined?'—':items.length?
+        items.map(v=>isDate&&landCore.dateRange(v)?landCore.dateLabel(v):v).join(' / '):'Not reported';
+      const stamp=r=>Number.isFinite(Date.parse(r.checked_at))?new Date(r.checked_at).toLocaleDateString('en-US',{timeZone:'America/New_York'}):'Check date unknown';
+      for(const check of group.checks){
+        const {row,phase,start,finish,earlier}=check;
+        line(row.source_name,evidence(phase),evidence(start,true)+(check.notice?' (notice to proceed)':''),evidence(finish,true)+(check.scheduled?' (scheduled)':''),
+          [stamp(row),earlier?'Earlier check':'',decisions[row.decision]].filter(Boolean).join(' · '),view.id===row.id,row.source_url);
+      }
+      table.append(head,body);
+      section.append(caption,table,node('p','history-meta','— means this check did not compare that field. Verify estimated dates before assuming active work.'));
+      if(choices.length>1){
+        const picker=node('select','infra-source-picker');
+        picker.setAttribute('aria-label','Finding to review');
+        for(const [i,r] of choices.entries()){
+          picker.add(new Option((i+1)+' · '+r.source_name+' · '+stamp(r)+' · '+decisions[r.decision],r.id));
+        }
+        picker.value=view.id;
+        picker.addEventListener('change',()=>{
+          const chosen=choices.find(r=>r.id===picker.value);
+          if(saving||!chosen){picker.value=view.id;return;}
+          remember();
+          selectedSource.set(group.key,chosen.id);
+          const next=finding({...chosen,group,choices},mapReview,true);
+          if(!mapReview)currentId=chosen.id;
+          card.replaceWith(next);
+          next.querySelector('.infra-source-picker').focus();
+        });
+        section.append(fieldLabel('Finding to review',picker),node('p','history-meta','Each decision applies only to the selected finding.'));
+      }else if(group.members.length>1){
+        section.append(node('p','history-meta','Reviewing '+view.source_name+'. Other findings keep their own decisions.'));
+      }
+      context.append(section);
+    }
+
+
     function filteredRows() {
+      if(!live()&&!activityOnly)return projectRows();
       const selected=(live()?checkRows():rows).filter(row => {
         if(!matchesControls(row))return false;
         if(live())return !issue||row.issue===issue;
         if (filter.value === 'all') return true;
         if (filter.value === 'published') return !!row.publication?.segment;
         if (filter.value === 'reviewed') return reviewed(row);
-        if (filter.value === 'conflicts') return row.kind === 'discrepancy' && !reviewed(row);
         return row.decision === filter.value;
       });
       if(inspection)selected.sort((a,b)=>priority(b).rank-priority(a).rank||(b.priority||0)-(a.priority||0));
       return selected;
     }
 
-    function updateHeader() {
+    function updateHeader(displayed=filteredRows()) {
+      urgency.hidden=live();
+      urgency.disabled=saving;
       refreshButton.disabled = loading || saving;
       search.disabled = filter.disabled = agency.disabled = exposure.disabled = saving;
       if(activityOnly)showActivity();else showChecks();
-      if (mapButton) mapButton.disabled = loading || saving || activityOnly&&!inspection||!filteredRows().some(row => inspection?getRecord(row)?.project.geometry:row.infrastructure_id);
+      if (mapButton) mapButton.disabled = loading || saving || activityOnly&&!inspection||!displayed.some(row => inspection?getRecord(row)?.project.geometry:row.infrastructure_id);
       if (loading) message.textContent = activityOnly?(loaded?'Checking work limits and nearby transit…':'Loading construction notices…'):'Loading infrastructure findings…';
       else if (loadError) message.textContent = loadError;
       else {
         const counts = activityOnly?rows.filter(pending).length+' to review · '+rows.filter(awaitingAgency).length+' deferred · '+
           rows.filter(row=>row.activityState==='approved').length+' approved · '+(shared?rows.filter(r=>r.released).length+' published · ':'')+rows.filter(row=>row.activityState==='rejected').length+' rejected'+
           (rows.some(row=>row.activityState==='reviewed')?' · '+rows.filter(row=>row.activityState==='reviewed').length+' reviewed updates':''):
-          live()?filteredRows().length+' current schedule checks':rows.filter(pending).length+' to review · '+rows.filter(awaitingAgency).length+' awaiting agency confirmation · '+rows.filter(reviewed).length+' reviewed';
+          live()?displayed.length+' current schedule checks':displayed.length+' project'+(displayed.length===1?'':'s')+' shown · '+displayed.reduce((n,p)=>n+p.choices.length,0)+' matching findings. Total findings · '+rows.filter(pending).length+' to review · '+rows.filter(awaitingAgency).length+' awaiting agency confirmation · '+rows.filter(reviewed).length+' reviewed';
         message.textContent = notice ? notice+' '+counts : counts;
       }
     }
@@ -571,19 +670,22 @@
       const {priority:urgent,categories,action}=priority(row);
       if(item){
         const {project,timing}=item;
-        if(urgent)badges.append(node('span','data-health-badge infra-urgent','Priority near transit'));
-        badges.append(node('span','data-health-badge'+(timing.issue?' infra-check-alert':''),timing.label));
+        if(urgent)(row.group?context:badges).append(node('span','data-health-badge infra-urgent','Priority near transit'));
+        (row.group?context:badges).append(node('span','data-health-badge'+(timing.issue?' infra-check-alert':''),timing.label));
         if(categories.length)names.append(node('span','data-health-meta',categories.map(k=>{
           const n=near[k].length;
           return n+' '+({routes:'route',stops:'stop',sr2t:'SR2T site',capital:'capital project'})[k]+(n===1?'':'s');
         }).join(' · ')));
-        context.append(node('strong','proposal-section-label','Current Tracker schedule'),
+        if(!row.group)context.append(node('strong','proposal-section-label','Current Tracker schedule'),
           node('p','',[project.sourceStatus||'Phase unavailable',dates.scheduleSummary(project)].join(' · ')));
         if(!row.liveCheck&&timing.issue&&timing.reason!==row.reason)context.append(node('p','',timing.reason));
         for(const ref of [project.localReference,project.gdotReference,...(project.arcReferences||[])].filter(Boolean)){
-          context.append(node('p','history-meta',ref.source.name+' · '+(ref.sourceStatus||'Phase unavailable')+' · '+dates.scheduleSummary(ref)));
+          if(!row.group)context.append(node('p','history-meta',ref.source.name+' · '+(ref.sourceStatus||'Phase unavailable')+' · '+dates.scheduleSummary(ref)));
         }
-        if(project.manualSchedule)context.append(node('p','history-meta','Agency dates · '+landCore.dateLabel(project.agencySchedule.start)+' → '+landCore.dateLabel(project.agencySchedule.finish)));
+        if(project.manualSchedule){
+          const agency=landCore.constructionDates({...project,...project.agencySchedule,manualSchedule:null});
+          context.append(node('p','history-meta','Agency construction dates · '+landCore.dateLabel(agency.start)+' → '+landCore.dateLabel(agency.finish)));
+        }
         if(categories.length){
           const details=node('section','infra-near');
           details.append(node('strong','proposal-section-label','Within 250 feet'));
@@ -607,7 +709,7 @@
           context.append(node('p','history-meta',location));
         }
       }else context.append(node('p','history-meta','No matching project in the loaded inventory. Verify the project ID and source coverage.'));
-      context.append(node('strong','proposal-section-label','Recommended action'),node('p','',action));
+      if(!row.group)context.append(node('strong','proposal-section-label','Recommended action'),node('p','',action));
     }
 
     function currentCheck(row,card,summary,names,badges,mapReview,expanded){
@@ -624,7 +726,8 @@
       const linked=saved.find(pending)||saved.find(awaitingAgency)||saved[0];
       if(linked&&!mapReview)actions.append(button('Open saved finding · '+decisions[linked.decision],()=>{
         filter.value=linked.decision;issue='';currentId=linked.id;
-        search.value=agency.value=exposure.value='';
+        search.value=agency.value=exposure.value=urgency.value='';
+        selectedSource.set('project:'+record.project.id,linked.id);
         render(true);
       }));
       if(!mapReview&&openMap)actions.append(button(record.project.geometry?'Review on map':'Open project details',
@@ -635,18 +738,32 @@
       return card;
     }
 
-    function finding(row, mapReview, expanded = false) {
+    function finding(view, mapReview, expanded = false) {
+      const {group}=view;
+      const row=group?view.choices.find(r=>r.id===view.id):view;
       if(row.kind==='activity')return activityCard(row,mapReview,expandedNotices.has(row.id));
       const card = node('details','proposal-item infra-review-item');
       const summary = node('summary','proposal-title-row');
-      const names = node('span','data-health-project proposal-title',row.project_name);
+      const names = node('span','data-health-project proposal-title',group?.record?.project.name||row.project_name);
       names.append(node('span','data-health-meta',row.source_name + (row.infrastructure_id ? ' · '+row.infrastructure_id.split(':').slice(1).join(':') : '')));
       const badges = node('span','proposal-title-tools');
       if(row.liveCheck)return currentCheck(row,card,summary,names,badges,mapReview,expanded);
+      if(group){
+        card.className+=' infra-project-card';
+        if(group.members.length>1){
+          const count=new Set(group.members.map(r=>r.source_name)).size;
+          names.append(node('span','data-health-meta',group.members.length+' findings · '+count+(count===1?' source':' sources')));
+        }
+        if(group.flags.length)names.append(node('span','infra-project-flags',group.flags.join(' · ')));
+      }
       const state = node('span','data-health-badge infra-review-decision',decisions[row.decision]);
       state.setAttribute('data-decision',row.decision);
-      badges.append(node('span','data-health-badge',kinds[row.kind] || 'Source finding'),state);
+      badges.append(state);
       const assessment = sourceConfidence(row);
+      if(group?.caution && assessment.score>35){
+        assessment.score=35;
+        assessment.detail='Resolve the project or schedule warning before accepting this source.';
+      }
       if (assessment.score !== null) {
         badges.append(node('span','proposal-confidence '+(assessment.score < 50 ? 'low' : 'medium'),
           'Evidence confidence '+assessment.score+'/100'));
@@ -654,11 +771,15 @@
       summary.append(names,badges);
 
       const context = node('div','infra-review-context');
-      context.append(node('strong','proposal-section-label','Why it was flagged'),
+      if(group){
+        context.append(node('strong','proposal-section-label','Recommended action'),node('p','',group.action));
+        comparison(view,card,context,mapReview,remember);
+      }
+      context.append(node('strong','proposal-section-label',(kinds[row.kind]||'Source finding')+' · '+row.source_name),
         node('p','',row.reason),node('p','proposal-summary',assessment.detail));
-      describeReview(row,names,badges,context);
+      describeReview(view,names,badges,context);
       const date = new Date(row.checked_at);
-      if (!Number.isNaN(date.getTime())) {
+      if (!group&&!Number.isNaN(date.getTime())) {
         const checked = new Intl.DateTimeFormat('en-US',{dateStyle:'medium',timeZone:'America/New_York'}).format(date);
         context.append(node('p','history-meta','Source checked '+checked));
       }
@@ -668,11 +789,13 @@
       comparisonSection.append(node('h4','','Changed-field comparison'));
       const schedule = dates.findingSchedule(row);
       const dateEvidence = new Map(schedule.map(item => [item.evidence,item]));
-      const editable = !!row.infrastructure_id && !['missing','reverted'].includes(row.kind);
+      // A saved finding must publish against its original source ID. A legacy
+      // layer alias can locate a project but cannot safely write its schedule.
+      const linkedReference=group?.record?.project?.arcReferences?.some(r=>r.id===row.infrastructure_id);
+      const editable = !!row.infrastructure_id && !row.legacyLayerId && !linkedReference && !['missing','reverted'].includes(row.kind);
+      if(row.legacyLayerId||linkedReference)comparisonSection.append(node('p','history-meta','Reference record only. Review the evidence here and edit the linked project schedule in Public infrastructure.'));
       const conflict = row.kind === 'discrepancy';
-      const phaseComparisons = (row.comparisons || []).filter(item =>
-        /^(?:(?:published|project|construction) phase|phase|RATL_STATUS|current stage(?: of project)?|current_stage_of_project|(?:project|published|current) status|status)$/i.test(item.field || item.label));
-      const phaseEvidence = phaseComparisons.length === 1 ? phaseComparisons[0] : null;
+      const phaseEvidence = dates.findingPhase(row);
       const phaseChoice = node('select','infra-review-phase-decision');
       const phaseOptions = new Map();
       const phaseOption = (key,label,evidence,url) => {
@@ -777,7 +900,7 @@
       if (gis) links.append(gis);
       const unmapped=getRecord(row)&&!getRecord(row).project.geometry;
       const onMap = row.infrastructure_id && (!inspection||getRecord(row)) && !mapReview && openMap &&
-        button(unmapped?'Open project details':'Review on map', () => { remember(); openMap(unmapped?[row]:filteredRows(),row); });
+        button(unmapped?'Open project details':'Review on map', () => { remember(); openMap(unmapped?[view]:filteredRows(),view); });
       if (onMap) links.append(onMap);
       if (links.children.length) {
         evidence.append(node('strong','proposal-section-label','Source evidence'),links);
@@ -929,6 +1052,7 @@
             result = await api.saveInfrastructureSourceReview(row.id,row.review_version,decision,note.value.trim());
           }
           if (!active) return;
+          if(row.legacyLayerId)result={...result,infrastructure_id:row.infrastructure_id};
           Object.assign(row,result);
           // A refresh can replace the row objects while the map view is still open.
           const current = rows.find(item=>item.id === row.id);
@@ -976,11 +1100,14 @@
             notice += ' Reload the map to see the updated project fields.';
           }
         }
+        const remaining=view.choices?.find(item=>item.id!==row.id&&pending(item));
+        if(remaining)selectedSource.set(group.key,remaining.id);
         const after = filteredRows();
-        const position = before.findIndex(item => item.id === row.id);
+        const position = before.findIndex(item => item.id === row.id||group&&item.group?.key===group.key);
         const available = after.filter(item => item.id !== row.id);
         const availableIds = new Set(available.map(item=>item.id));
-        const next = before.slice(position+1).find(item => availableIds.has(item.id)) || available[0];
+        const next = available.find(item=>group&&item.group?.key===group.key) ||
+          before.slice(position+1).find(item => availableIds.has(item.id)) || available[0];
         currentId = next?.id;
         render(!mapReview);
         mapReview?.onSaved?.(after,next);
@@ -1011,7 +1138,7 @@
         list.append(node('p','history-details',empty));
       }
       if (limit < displayed.length) list.append(button('Show more findings',() => { limit += pageSize; render(); }));
-      updateHeader();
+      updateHeader(displayed);
       if (focus) {
         const next = cards[displayed.findIndex(row => row.id === currentId)]?.children[0] || filter;
         next.focus?.();
@@ -1025,6 +1152,14 @@
       updateHeader();
       try {
         const next=activityOnly?[]:await api.listInfrastructureSourceFindings();
+        // Older scans stored layer IDs instead of the inventory's group ID.
+        // Retain the original finding ID and version for every review operation.
+        for(const row of next){
+          if(/^sandy-(lines|points):/.test(row.infrastructure_id)){
+            row.legacyLayerId=row.infrastructure_id;
+            row.infrastructure_id=row.infrastructure_id.replace(/^sandy-(lines|points):/,'sandy:');
+          }
+        }
         if(activityOnly&&connectedPilot){
           const data=await reviewActivity(null,controller.signal);
           if(!active)return;
@@ -1046,7 +1181,7 @@
             contextError='';
           }catch{
             inspection=null;
-            contextError='Schedule checks unavailable. Showing saved findings in source order.';
+            contextError='Schedule checks unavailable. Showing saved evidence without transit screening.';
             if(activityOnly)activityError='Map data unavailable. Refresh before approving any work limits.';
           }
           if(!active)return;

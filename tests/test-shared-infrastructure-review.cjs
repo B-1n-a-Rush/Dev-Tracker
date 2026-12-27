@@ -319,3 +319,33 @@ test('Schedule checks prioritize transit exposure and keep missing locations and
   assert.ok(saved.every(r=>r.decision==='pending'));
   queue.destroy();
 });
+
+test('Regional projects keep one queue and map entry, with independent notes and decisions',async()=>{
+  const input=[
+    fixture('1',{source_name:'Sandy Springs points',kind:'changed',infrastructure_id:'sandy-points:12'}),
+    fixture('2',{source_name:'Sandy Springs lines',kind:'changed',infrastructure_id:'sandy-lines:12'}),
+    fixture('3',{source_name:'Fulton',kind:'changed',infrastructure_id:'fulton-tsplost:12'})
+  ];
+  let mapped;
+  const calls=[];
+  const {host,queue}=startQueue({rows:()=>input,onMap:rows=>{mapped=rows;},save:async(id,version,decision,note)=>{
+    calls.push({id,version,decision,note});
+    return {...input.find(f=>f.id===id),decision,review_version:version+1};
+  }});
+  await new Promise(setImmediate);
+  const list=host.children[3];
+  assert.equal(list.children.length,2);
+  const first=list.children[0];
+  assert.match(first.textContent,/2 findings · 2 sources/);
+  await first.querySelector('.data-health-actions').children.find(b=>b.textContent==='Review on map').click();
+  assert.equal(mapped.length,2);
+  assert.equal(mapped[0].infrastructure_id,'sandy:12');
+  const form=first.querySelector('.infra-review-form');
+  form.children[0].children[0].value='Only the point record';
+  await form.querySelector('.proposal-reject').click();
+  assert.deepEqual(calls,[{id:'1',version:0,decision:'keep_current',note:'Only the point record'}]);
+  assert.ok(list.children[0].open);
+  assert.match(list.children[0].textContent,/Sandy Springs lines/);
+  assert.equal(list.children[0].querySelector('.infra-review-form').children[0].children[0].value,'');
+  queue.destroy();
+});

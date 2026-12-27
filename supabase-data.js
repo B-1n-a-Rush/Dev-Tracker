@@ -659,7 +659,20 @@
   }
 
   async function listOwnerAutomationStatus() {
-    return dataRequest('rpc/tracker_automation_status', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'}, true);
+    const rpc=name=>dataRequest('rpc/tracker_automation_'+name, {method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}, true);
+    const status=await rpc('status');
+    // Older installations still provide the last run while the history
+    // migration is pending. Never substitute an empty history on failure.
+    let history;
+    try{ history=await rpc('history'); }
+    catch(error){
+      if(error.status===401||error.status===403)throw error;
+      return status;
+    }
+    if(!Array.isArray(history))return status;
+    const rows=status.map(run=>({...run,history:history.filter(r=>r.automation_id===run.automation_id)}));
+    if(window.TracksideAutomationHealth?.pilotStatus)rows.push(window.TracksideAutomationHealth.pilotStatus(history));
+    return rows;
   }
 
   async function listOwnerRouteChanges() {

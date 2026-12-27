@@ -629,5 +629,5 @@
     if(!results.some(r=>r.ok||r.cached))return 'failed';
     return results.some(r=>!r.ok||r.truncated)?'partial':'covered';
   }
-  return {coverageState,text,pick,numeric,http,parcel,groupParcels,dateRange,dateLabel,schedule,constructionDates,projectDates,category,completeStatus,infrastructurePhase,infrastructure,permitInventory,applyAtlantaProjectPage,applyGdotSchedule,gdotExportValues,joinFulton,geometryDistance,prepareIntersector,arcJurisdictions,projectPhase,officialIdentifiers,reconcileInfrastructure,isImportedRapidTransit};
+  return {coverageState,text,pick,numeric,http,parcel,groupParcels,dateRange,dateLabel,schedule,constructionDates,projectDates,category,completeStatus,infrastructurePhase,infrastructure,permitInventory,applyAtlantaProjectPage,applyGdotSchedule,gdotExportValues,projectKey,joinFulton,geometryDistance,prepareIntersector,arcJurisdictions,projectPhase,officialIdentifiers,reconcileInfrastructure,isImportedRapidTransit};
 });

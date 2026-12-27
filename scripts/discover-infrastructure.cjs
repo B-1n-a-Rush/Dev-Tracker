@@ -167,4 +167,4 @@ async function run({inventory=[],read:request=read,dir=root,notices=[],waterFeed
 }
 // Always use the same project inventory and notice matching as the daily pilot.
 if(require.main===module)require('./check-construction-activity.cjs').run().catch(e=>{console.error(e.message);process.exitCode=1;});
-module.exports={run,root,load,related,planLeads,summaries,gis,waterNotices};
+module.exports={run,root,sources,load,related,planLeads,summaries,gis,waterNotices};

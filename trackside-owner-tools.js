@@ -399,24 +399,33 @@
       const rows = await supabaseApi.listOwnerAutomationStatus();
       if (version !== automationVersion || !canManage()) return;
       automationList.replaceChildren();
-      const timestamp = value => value ? new Date(value).toLocaleString() : 'No recorded run';
+      const timestamp = value => value ? new Date(value).toLocaleString('en-US',{dateStyle:'medium',timeStyle:'short',timeZone:'America/New_York'})+' ET' : 'No recorded run';
+      const now=new Date();
       for (const run of rows) {
         const item = node('li', '');
-        const lastSuccess = Date.parse(run.last_success_at);
-        const overdue = Number.isFinite(lastSuccess) && Date.now() - lastSuccess > run.overdue_days * 86400000;
-        const states = [];
-        if (run.outcome === 'in_progress') states.push('Review in progress');
-        else if (run.outcome === 'failed') states.push('Last run failed');
-        else if (run.outcome === 'partial') states.push('Last run completed with gaps');
-        if (overdue) states.push('Overdue');
-        if (!states.length) states.push(run.last_success_at ? 'Up to date' : 'No successful run recorded');
-        item.append(node('strong', run.name), node('span', states.join(' · ')),
-          node('small', 'Last success: ' + timestamp(run.last_success_at)));
-        if (run.outcome !== 'in_progress') item.append(node('small', 'Last recorded run: ' + timestamp(run.last_finished_at)));
+        const info=window.TracksideAutomationHealth?.health(run,now);
+        const states=info?.states||[run.outcome||'No run recorded'];
+        if(info?.attention)item.setAttribute('data-attention','true');
+        item.append(node('strong', info?.name||run.name), node('span', states.join(' · ')));
+        if(run.automation_id==='construction-pilot'){
+          item.append(node('small',run.days+' of 7 mornings synced'),
+            node('small','Shared queues checked · '+timestamp(run.last_sync_at)));
+        }
+        if(info?.next)item.append(node('small',info.next));
+        if(run.last_success_at||run.outcome)item.append(node('small','Last success · '+timestamp(run.last_success_at)));
+        if (run.last_finished_at && run.last_finished_at!==run.last_success_at) item.append(node('small', 'Last recorded run · ' + timestamp(run.last_finished_at)));
+        for(const detail of info?.details||[])item.append(node('small',detail));
         if (run.pending_news != null) item.append(node('small', run.pending + ' project changes · ' + run.pending_news + ' news matches awaiting review'));
         else if (run.pending != null) item.append(node('small', run.pending + ' project suggestions awaiting review'));
         if (run.new_items != null) item.append(node('small', run.new_items + (run.outcome === 'in_progress' ? ' items found so far' : ' items in the last run')));
         if (run.note) item.append(node('p', run.note));
+        if(run.history?.length){
+          const details=node('details','');
+          details.append(node('summary','Recent runs'));
+          const labels={succeeded:'Succeeded',failed:'Failed',partial:'Partial',in_progress:'Unfinished'};
+          for(const h of run.history.slice(0,5))details.append(node('p',timestamp(h.run_at)+' · '+(labels[h.outcome]||'Unknown')));
+          item.append(details);
+        }
         automationList.append(item);
       }
       automationMessage.textContent = '';

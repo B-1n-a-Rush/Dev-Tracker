@@ -11,6 +11,11 @@
 .source-admin :focus-visible {outline:3px solid #266cb5;outline-offset:2px}
 .source-admin .ds-check input {width:17px;height:17px;accent-color:#14518e}
 .ds-check {margin:12px 0}
+.source-admin .ds-group {margin:10px 0;border:1px solid #cbd9ed;border-radius:9px;padding:0 12px;background:#fff}
+.source-admin .ds-group summary {padding:12px 0;cursor:pointer;color:#153860;line-height:1.8}
+.source-admin .ds-group summary:hover {color:#185ca3}
+.source-admin .ds-group summary span {margin-left:8px;display:inline-block}
+.source-admin .ds-group>p {font-size:13px;color:#465c75}
 .source-admin .ds-row {border-top:1px solid #d6e0ee;padding:13px 0}
 .source-admin .ds-row p {color:#425676;font-size:13px}
 .ds-row .land-button {margin-right:14px}

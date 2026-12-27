@@ -6,7 +6,7 @@ const monitor=require('./activity-monitor.cjs');
 const discovery=require('./discover-infrastructure.cjs');
 const {inventory}=require('./activity-inventory.cjs');
 const {atomicWrite}=require('./check-infrastructure-source.cjs');
-const dir=path.join(__dirname,'../work/infrastructure-refresh/activity');
+const defaultDir=path.join(__dirname,'../work/infrastructure-refresh/activity');
 const digest=x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const plain=s=>String(s||'').replace(/<script\b[^>]*>[\s\S]*?<\/script>|<style\b[^>]*>[\s\S]*?<\/style>/gi,' ')
  .replace(/<[^>]+>|&nbsp;|&#160;/gi,' ').replace(/&amp;/gi,'&').replace(/&#821[12];/g,'-').replace(/\s+/g,' ').trim();
@@ -23,7 +23,15 @@ const feeds=[
  ['Rough Draft Atlanta','https://roughdraftatlanta.com/feed/','news']
 ];
 const gdotViewer='https://www.dot.ga.gov/GDOT/Pages/WeekendLaneClosures.aspx';
+// A transient timeout on one notice would otherwise discard both morning reports.
 async function read(url,headers={}){
+ try{return await readOnce(url,headers);}
+ catch(e){
+  if(e.name!=='TimeoutError'&&e.cause?.code!=='UND_ERR_CONNECT_TIMEOUT')throw e;
+  return readOnce(url,headers);
+ }
+}
+async function readOnce(url,headers){
  const res=await fetch(url,{headers,signal:AbortSignal.timeout(16000),redirect:'error'});
  if(!res.ok)throw Error('HTTP '+res.status);
  const value=await res.text();
@@ -226,7 +234,7 @@ function followUps(p,found,refs,asOf){
  }
  return items;
 }
-async function run(){
+async function run({dir=defaultDir}={}){
  fs.mkdirSync(dir,{recursive:true});
  const asOf=A.today(),readFile=(name,fallback)=>fs.existsSync(path.join(dir,name))?JSON.parse(fs.readFileSync(path.join(dir,name),'utf8')):fallback;
  const history=readFile('history.json',{}),coverage=[];
@@ -275,13 +283,13 @@ async function run(){
   findings:[...findings.values()]};
  // Keep the discovery backlog separate from matches to existing projects.
  if(!process.argv.includes('--activity-only')){
-  try{const result=await discovery.run({inventory:data.rows,read,waterFeed,notices:[...details.values()].filter(n=>n.kind!=='dwm'&&!projects.some(p=>p.matches.some(m=>m.notice.url===n.url)))});
+  try{const result=await discovery.run({dir:path.join(dir,'../discovery'),inventory:data.rows,read,waterFeed,notices:[...details.values()].filter(n=>n.kind!=='dwm'&&!projects.some(p=>p.matches.some(m=>m.notice.url===n.url)))});
    for(const h of result.health)if(h.error)report.warnings.push(h.name+' · '+h.error);
   }
   catch(error){report.warnings.push('Infrastructure discovery: '+error.message);}
  }
  A.parseReport(report); // Validate before replacing the local review inbox.
- const partial=data.warnings.length||coverage.some(s=>s.error);
+ const partial=!!report.warnings.length||coverage.some(s=>s.error);
  if(!partial)for(const p of projects)history[p.id]=asOf;
  const json=JSON.stringify(report,null,2)+'\n';
  atomicWrite(path.join(dir,report.checked_at.replace(/[:.]/g,'-')+'.json'),json);
@@ -289,6 +297,7 @@ async function run(){
  if(!partial){atomicWrite(path.join(dir,'history.json'),JSON.stringify(history));atomicWrite(path.join(dir,'last-complete.json'),json);}
  console.log(JSON.stringify({projects:projects.length,findings:findings.size,coverage,warnings:data.warnings,transit:data.transit,partial:!!partial}));
  if(partial)process.exitCode=2;
+ return report;
 }
 if(require.main===module)run().catch(e=>{console.error(e.message);process.exitCode=1;});
-module.exports={run,choose,match,classify,finding,parseFeed,followUps,recentReports};
+module.exports={run,feeds,choose,match,classify,finding,parseFeed,followUps,recentReports};

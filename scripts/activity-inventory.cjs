@@ -49,7 +49,9 @@ async function inventory(){
  }
  const atl=bundled('trackside-atlanta-reviewed'),projectPages=bundled('trackside-atlanta-project-schedules'),gdot=bundled('trackside-gdot-schedules');
  const today=new Date(D.atlantaDay()).toISOString().slice(0,10);
- const sources=catalog.filter(s=>['atlanta','gdot','splost','watershed','fulton','sandy'].includes(s.kind));
+ // Include the full regional catalog. Permits are monitored for source
+ // health separately and can never serve as evidence of work on a project.
+ const sources=catalog.filter(s=>!s.kind.endsWith('-permit'));
  const [maps,reviewed,network,sites,routes]=await Promise.all([
   Promise.all(sources.map(async s=>{
    if(s.kind==='atlanta')return atl.features;

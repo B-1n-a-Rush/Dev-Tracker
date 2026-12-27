@@ -6,6 +6,7 @@ function walk(dir,prefix,allowed){for(const item of fs.readdirSync(dir,{withFile
 for(const item of fs.readdirSync(runtime,{withFileTypes:true})){if(item.isDirectory()){if(runtimeDirs.has(item.name))walk(path.join(runtime,item.name),item.name,runtimeExtensions);}else if(runtimeExtensions.has(path.extname(item.name)))add(path.relative(root,path.join(runtime,item.name)),item.name);}
 for(const name of ['package.json','pnpm-lock.yaml','tsconfig.react.json','vite.react.config.mts','.gitignore'])add(name,name);
 add('scripts/local-bus-preview.js','scripts/local-bus-preview.js');
+add('scripts/build-walk-corridors.py','scripts/build-walk-corridors.py');
 for(const folder of ['src/react','scripts','tests'])if(fs.existsSync(path.join(root,folder)))walk(path.join(root,folder),folder,new Set(['.ts','.tsx','.mts','.cjs','.md']));
 for(const item of fs.readdirSync(root))if(item.endsWith('.md'))add(item,item);
 for(const folder of ['supabase/migrations','supabase/functions'])if(fs.existsSync(path.join(root,folder)))walk(path.join(root,folder),folder,new Set(['.sql','.ts','.json']));

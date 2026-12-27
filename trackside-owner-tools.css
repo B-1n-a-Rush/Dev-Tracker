@@ -56,4 +56,8 @@
 #ownerAutomationRuns li { border: 1px solid var(--brand-blue-line); border-radius: 8px; padding: 10px; overflow-wrap: anywhere; }
 #ownerAutomationRuns li > * { display: block; margin-bottom: 4px; }
 #ownerAutomationRuns li > span { color: var(--brand-blue); }
+#ownerAutomationRuns summary { cursor: pointer; color: var(--brand-blue); font-size: 13px; font-weight: 650; }
+#ownerAutomationRuns details p { font-size: 12px; margin: 5px 0; }
+#ownerAutomationRuns li[data-attention] { border-color: #dcac67; background: #fffbf3; }
+#ownerAutomationRuns li[data-attention] > span { color: #814300; font-weight: 650; }
 @media (max-width: 520px) { .owner-tools { padding: 12px; } }

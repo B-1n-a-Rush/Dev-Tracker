@@ -193,7 +193,7 @@
         const shapes = new Map();
         for (const row of entries) {
           const project = projects.get(row.infrastructure_id);
-          picker.add(new Option(row.project_name+' · '+row.source_name,row.id));
+          picker.add(new Option(row.project_name+' · '+(row.group?.members.length>1?row.group.members.length+' findings':row.source_name),row.id));
           if (shapes.has(project.id)||!project.geometry) continue;
           const shape = L.geoJSON(project.geometry,{
             style:{color:'#1d60a3',weight:7,opacity:.8},

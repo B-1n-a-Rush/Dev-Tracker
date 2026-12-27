@@ -1,12 +1,12 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
-const { atomicWrite } = require('./check-infrastructure-source.cjs');
+const { atomicWrite, runtimeFile } = require('./check-infrastructure-source.cjs');
 
+const {projectKey}=require(runtimeFile('trackside-land-core.js'));
 const groups = {
   'atl-project-pages':'atl-capital',
-  'dk-splost-lines':'dk-splost',
-  'dk-splost-points':'dk-splost'
+  ...Object.fromEntries(require(runtimeFile('trackside-infrastructure-sources.js')).map(s=>[s.id,s.group||s.id]))
 };
 const list = value => Array.isArray(value) ? value.slice(0,8).map(item => item == null ? null : String(item).slice(0,400)) : [];
 function link(value) {
@@ -62,6 +62,16 @@ function formatGisDates(values, field) {
 }
 function monitoringFindings(report, gis) {
   const findings = [];
+  // Use the same agency project key as the map. A location without a unique
+  // current parent stays unlinked and cannot change any project's fields.
+  const parents=new Map();
+  const fulton=report.sources.find(s=>s.id==='fulton-tsplost');
+  if(['checked','baseline'].includes(fulton?.status)){
+    for(const project of fulton.records||[]){
+      const key=projectKey(project.id);
+      if(key)parents.set(key,parents.has(key)?null:'fulton-tsplost:'+project.id);
+    }
+  }
   for (const source of report.sources) {
     if(!['checked','baseline'].includes(source.status))continue;
     for (const record of source.changes) {
@@ -72,7 +82,7 @@ function monitoringFindings(report, gis) {
       const reason = {new:'Newly listed by this source.',missing:'The previous source record was absent from this complete check. Verify its current status.',changed:'Published fields changed since the previous successful source check.'}[record.kind];
       findings.push(item({
         sourceName:source.name,sourceUrl:url,sourceKey:source.id,record,
-        infrastructureId:source.id==='fulton-tsplost-locations'?null:(groups[source.id]||source.id)+':'+record.id,
+        infrastructureId:source.id==='fulton-tsplost-locations'?parents.get(projectKey(record.id))||null:(groups[source.id]||source.id)+':'+record.id,
         reason:record.reason||reason,previousLabel:'Previous source check',incomingLabel:'Current source check',checkedAt:source.checkedAt,kind:record.kind,
         comparisons:record.changes,eventAt:report.checkedAt
       }));

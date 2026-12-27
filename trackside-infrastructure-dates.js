@@ -419,6 +419,135 @@
     });
   }
 
+  // Compare project evidence by identity, never by a name, street or proximity.
+  // Earlier checks remain individually reviewable, but are not another agency vote.
+  function findingPhase(row) {
+    const fields=row.comparisons||[];
+    for(const pattern of [
+      /^(?:(?:published|project|construction) phase|phase|RATL_STATUS|current stage(?: of project)?|current_stage_of_project)$/i,
+      /^(?:(?:project|published|current) status|status)$/i
+    ]) {
+      const matches=fields.filter(c=>pattern.test(c.field||c.label));
+      if(matches.length)return matches.length===1?matches[0]:null;
+    }
+    return null;
+  }
+
+  function reviewEvidence(row) {
+    const schedule=findingSchedule(row);
+    const incoming=field=>field?.after?.map(clean).filter(Boolean);
+    const get=endpoint=>incoming(schedule.find(s=>s.endpoint===endpoint)?.evidence);
+    // These are contract milestones, not proof of field work. Keep them out
+    // of the construction date editor and identify them in the comparison.
+    const field=name=>incoming(row.comparisons?.find(c=>c.field===name));
+    const notice=field('Notice to proceed'),scheduled=field('Scheduled completion');
+    const start=get('start'),finish=get('finish');
+    return {row,phase:incoming(findingPhase(row)),notice:!start?.length&&notice?.length,
+      scheduled:!finish?.length&&scheduled?.length,start:start?.length?start:notice||start,finish:finish?.length?finish:scheduled||finish};
+  }
+
+  // Discovery records may predate an official project. These are reversible
+  // display groups only. Scope them to the agency and jurisdiction, and
+  // keep the original record, phase, version and geometry for each action.
+  function discoveryGroups(items) {
+    const groups=new Map();
+    const cleanText=v=>String(v??'').trim().replace(/\s+/g,' ');
+    const normalized=v=>cleanText(v).toLowerCase();
+    const canonicalStreet=v=>normalized(v).replace(/\.$/,'').replace(/\b(road|drive|street|avenue|boulevard|parkway|lane|trail|court|highway|way)$/i,
+      word=>({road:'rd',drive:'dr',street:'st',avenue:'ave',boulevard:'blvd',parkway:'pkwy',lane:'ln',trail:'trl',court:'ct',highway:'hwy',way:'way'})[word]);
+    for(const item of items){
+      const agency=normalized(item.agency||item.feed),place=normalized(item.jurisdiction);
+      const project=cleanText(item.infrastructure_id||item.project_id||item.projectId);
+      const title=cleanText(item.name);
+      // A GlobalID/key identifies one feature. A fuzzy match or a guessed
+      // road centerline cannot establish a shared project identity.
+      const street=cleanText(item.street||item.streetName||title.match(/^(.+?)\s+·\s+proposed sidewalk\b/i)?.[1]);
+      const kind=project?'project':street?'street':'title';
+      const subject=project||(street?canonicalStreet(street):normalized(title));
+      const safe=agency&&subject&&(place||project)&&!['unknown','unnamed','n/a','various','tbd'].includes(subject);
+      const key=safe?JSON.stringify([agency,place,kind,subject]):'single:'+item.id;
+      if(!groups.has(key))groups.set(key,{key,kind,label:street||title,members:[]});
+      groups.get(key).members.push(item);
+    }
+    return [...groups.values()];
+  }
+
+  function reviewGroups(rows,byId,today=atlantaDay()) {
+    const groups=new Map();
+    for(const row of rows){
+      const id=row.infrastructure_id;
+      const record=id&&byId?.get(id);
+      const canonical=record?.project?.possibleMatches?.length?null:record?.project?.id;
+      const key=id?'project:'+(canonical||id):'unlinked:'+row.id;
+      if(!groups.has(key))groups.set(key,{key,record,members:[]});
+      groups.get(key).members.push(row);
+    }
+    const horizon=today+91*86400000;
+    const rangesDiffer=ranges=>ranges.length>1&&Math.max(...ranges.map(d=>d.first))>Math.min(...ranges.map(d=>d.last));
+    const phaseKey=v=>clean(v).toLowerCase().replace(/\s+/g,' ').replace(/^under construction$/,'construction').replace(/^completed$/,'complete');
+    const list=[...groups.values()];
+    for(const group of list){
+      const {record,members}=group;
+      const project=record?.project,timing=record?.timing;
+      const tracker=project&&!project.permit?land.constructionDates(project):{};
+      const checks=members.slice().sort((a,b)=>Date.parse(b.checked_at)-Date.parse(a.checked_at)).map(reviewEvidence);
+      const latest=new Set();
+      const plans=[];
+      for(const check of checks){
+        const {row}=check,source=JSON.stringify([row.infrastructure_id,row.source_name]);
+        check.earlier=latest.has(source);
+        latest.add(source);
+        if(!check.earlier&&!['missing','reverted'].includes(row.kind))plans.push(check);
+      }
+      const stops=Boolean(record?.near?.stops?.length||record?.near?.sr2t?.length);
+      const flags=[], conflicts=[];
+      const phaseSet=new Set(plans.flatMap(p=>p.phase||[]).map(phaseKey).filter(p=>p&&!/^(unknown|not published|tbd|unpublished)$/.test(p)));
+      if(phaseSet.size>1)conflicts.push('phase');
+      let differs=Boolean(project?.sourceStatus&&phaseSet.size&&!phaseSet.has(phaseKey(project.sourceStatus)));
+      let soon=['under-construction','estimated-current'].includes(timing?.group);
+      const upcoming=(start,finish)=>start&&start.last<horizon&&(start.first>=today||
+        (start.last<today+86400000&&finish?.first>=today));
+      const start=land.dateRange(tracker.start),finish=land.dateRange(tracker.finish);
+      const inactive=['inactive','completed'].includes(timing?.group);
+      const canScreen=!inactive&&!project?.longRange&&!project?.studyOnly&&!project?.permit;
+      if(canScreen&&upcoming(start,finish))soon=true;
+      for(const endpoint of endpoints){
+        const values=plans.flatMap(p=>p[endpoint]||[]).map(manualRange).filter(Boolean);
+        if(rangesDiffer(values))conflicts.push(endpoint);
+        const current=land.dateRange(tracker[endpoint]);
+        if(current&&values.some(v=>rangesDiffer([v,current])))differs=true;
+      }
+      for(const plan of plans){
+        const a=plan.start?.length===1&&manualRange(plan.start[0]);
+        const b=plan.finish?.length===1&&manualRange(plan.finish[0]);
+        if(a&&b&&a.first>b.last)conflicts.push('invalid window');
+        else if(canScreen&&upcoming(a,b)&&!plan.phase?.some(v=>/^(?:complete|completed|closed|cancelled|canceled|on hold|postponed)$/i.test(v)))soon=true;
+      }
+      const conflict=Boolean(conflicts.length||['completion-conflict','schedule-conflict'].includes(timing?.issue)||
+        plans.some(({row})=>row.kind==='discrepancy'||row.comparisons?.some(c=>
+          c.field==='Schedule review'&&c.after?.some(v=>/conflict|disagree|discrepancy|precedes|remains open/i.test(v)))));
+      const uncertain=checks.some(c=>!c.earlier&&['missing','reverted'].includes(c.row.kind));
+      const needsId=!members[0].infrastructure_id||project?.possibleMatches?.length;
+      if(conflict)flags.push(conflicts.length?'Check '+[...new Set(conflicts)].join(' / '):'Source conflict');
+      else if(differs)flags.push('Differs from Tracker');
+      if(soon)flags.push('Current or next 90 days');
+      if(stops)flags.push('Near stops or SR2T');
+      const priority=Math.max(...members.map(r=>reviewPriority(r,record).rank));
+      const rank=(conflict?100:0)+(soon?40:0)+(stops?20:0)+(differs?5:0)+priority;
+      const action=needsId?'Check the project identity before applying changes.':
+        uncertain?'Verify source coverage with the agency before changing the record.':
+        conflict?'Request agency confirmation of conflicting fields. Keep the current values until verified.':
+        timing?.issue?timing.action||timing.reason:
+        differs?'Verify the difference against the dated source. Publish only the fields you can confirm.':
+        soon?'Verify the work window and whether construction has started.':
+        'Check the source and keep the current record unless the change is verified.';
+      Object.assign(group,{checks,flags,rank,conflict,soon,stops,action,
+        caution:Boolean(needsId||conflict||uncertain||timing?.issue)});
+    }
+    return list.sort((a,b)=>b.rank-a.rank);
+  }
+
+
   function verifiedSchedule(agency, saved, sourceUrl, selection, confidence = {}) {
     const values = {...saved, source_url: sourceUrl};
     for (const [endpoint, date] of Object.entries(selection)) {
@@ -458,5 +587,5 @@
     return record;
   }
 
-  return {permitCategory,permitKinds,segmentsDisagree, eligible, apply, verifiedReview, endpointLabel, gdotSummary, gdotDetails, scheduleSummary, routeEndpointLabel, routeConstructionLabel, projectDateSources, routeDateSources, agencyChanged, reviewSnapshot, reviewNeeded, coverage, dateLabels, dateKind, scheduleCounts, atlantaDay, permitCoverage, outlookLabels, reviewPriority, reviewActions, impactFilters, timingAllowed, constructionOutlook, matchesOutlook, matchesFilter, matchesSearch, validate, findingSchedule, verifiedSchedule, certainty};
+  return {permitCategory,permitKinds,segmentsDisagree, eligible, apply, verifiedReview, endpointLabel, gdotSummary, gdotDetails, scheduleSummary, routeEndpointLabel, routeConstructionLabel, projectDateSources, routeDateSources, agencyChanged, reviewSnapshot, reviewNeeded, coverage, dateLabels, dateKind, scheduleCounts, atlantaDay, permitCoverage, outlookLabels, reviewPriority, reviewActions, impactFilters, timingAllowed, constructionOutlook, matchesOutlook, matchesFilter, matchesSearch, validate, discoveryGroups, reviewGroups, findingPhase, findingSchedule, verifiedSchedule, certainty};
 });

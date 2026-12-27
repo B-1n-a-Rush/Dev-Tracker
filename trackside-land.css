@@ -169,3 +169,33 @@
 .activity-publication .infra-review-header-actions{display:flex;flex-wrap:wrap;gap:8px}
 .activity-publication .infra-review-header-actions button{min-height:36px;white-space:normal}
 .activity-publication .land-message:empty{display:none}
+
+/* Keep grouped source checks legible in both the inbox and map sidebar. */
+.infra-source-grid{min-width:0;container-type:inline-size;margin:12px 0;overflow-wrap:anywhere}
+.infra-source-grid h4{margin:0 0 6px;font-size:14px}
+.infra-source-grid table{border-collapse:collapse;table-layout:fixed;width:100%;font-size:12px;line-height:1.45;text-align:left}
+.infra-source-grid th,.infra-source-grid td{padding:7px 8px;vertical-align:top;border-bottom:1px solid var(--line,#d8e2ed)}
+.infra-source-grid tr>:first-child{width:34%}
+.infra-source-grid thead{background:#eff4fa}
+.infra-source-grid small{display:block;font-weight:400;font-size:11px;margin-top:3px}
+.infra-source-current{background:#eaf3ff;box-shadow:inset 3px 0 #17589a}
+.infra-source-grid .land-field{margin:10px 0 4px}
+.infra-source-grid select{width:100%;max-width:100%;min-width:0}
+.infra-project-card>.proposal-title-row>.proposal-title-tools{flex-wrap:wrap;min-width:0;max-width:58%}
+.infra-project-card>.proposal-title-row>.proposal-title-tools>*{white-space:normal}
+.infra-review-map-panel .infra-project-card>.proposal-title-row{flex-direction:column}
+.infra-review-map-panel .infra-project-card>.proposal-title-row>.proposal-title-tools{max-width:100%}
+@media(max-width:650px){.infra-project-card>.proposal-title-row>.proposal-title-tools{max-width:100%}}
+@container (max-width:510px){
+  .infra-source-grid thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+  .infra-source-grid table,.infra-source-grid tbody,.infra-source-grid tr{display:block}
+  .infra-source-grid tr{padding:6px 9px;border-top:1px solid var(--line,#d8e2ed)}
+  .infra-source-grid tr>:first-child{display:block;width:auto;padding:0 0 3px;border:0}
+  .infra-source-grid td{display:grid;grid-template-columns:4em minmax(0,1fr);padding:2px 0;border:0}
+  .infra-source-grid td::before{content:attr(data-label);font-weight:600}
+}
+
+.infra-project-card .infra-project-flags{display:block;margin:5px 0 0 15px;color:#83450b;font:600 12px/1.5 'DM Sans',sans-serif}
+.infra-project-card>.proposal-title-row .data-health-meta{font:400 12px/1.45 'DM Sans',sans-serif}
+.infra-project-card>.proposal-title-row .proposal-title-tools>*{font:600 11px/1.4 'DM Sans',sans-serif;text-transform:none;letter-spacing:0;padding:4px 8px}
+.infra-project-card .infra-review-context>.data-health-badge{display:inline-block;margin:6px 6px 0 0}

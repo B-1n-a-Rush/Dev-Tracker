@@ -4740,6 +4740,1752 @@
           1080
         ]
       }
+    },
+    {
+      "id": "local-1694-837",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.675,
+        33.5
+      ],
+      "radius_m": 4007,
+      "file": "walk-data/local-1694-837.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "00f2274c0b52f603d2031121f0375ee186b80033d58c35a58836b4379d84f1bc",
+      "data_status": "available",
+      "source_way_count": 67,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1694-838",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.675,
+        33.54
+      ],
+      "radius_m": 4133,
+      "file": "walk-data/local-1694-838.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "54fe55501a6aa86a6ec8c3ae80b1f839180409bff945a2a99c358ac5c91394b9",
+      "data_status": "available",
+      "source_way_count": 59,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1693-838",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.625,
+        33.54
+      ],
+      "radius_m": 3976,
+      "file": "walk-data/local-1693-838.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "bb8a2c02a0b1d00976871855d42cc6a56c44880800dec199895d20784bc55a4f",
+      "data_status": "available",
+      "source_way_count": 196,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1693-840",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.625,
+        33.62
+      ],
+      "radius_m": 4678,
+      "file": "walk-data/local-1693-840.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "ae7be9fb08f05a7b9212ed46a9af26073c6786927c1e621b2b86dc8111b75d9e",
+      "data_status": "available",
+      "source_way_count": 41,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1693-842",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.625,
+        33.7
+      ],
+      "radius_m": 4031,
+      "file": "walk-data/local-1693-842.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "4f921db378e3178fd5bb490f884f8e31a0c275e28cb908f8b979d81c5b114642",
+      "data_status": "available",
+      "source_way_count": 134,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1692-838",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.575,
+        33.54
+      ],
+      "radius_m": 4469,
+      "file": "walk-data/local-1692-838.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "ef554748bfe40e4feadac4fb429bce36f0710a5c3478468576eedbc41f3d5334",
+      "data_status": "available",
+      "source_way_count": 437,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1692-839",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.575,
+        33.58
+      ],
+      "radius_m": 4286,
+      "file": "walk-data/local-1692-839.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "b1a8452d52c5bba053a51c4a507e6630a76a5ef7f61b2d515606e6c5ddd73f60",
+      "data_status": "available",
+      "source_way_count": 393,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1692-840",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.575,
+        33.62
+      ],
+      "radius_m": 3339,
+      "file": "walk-data/local-1692-840.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "91ccf937295fbdb83dca3365cf164e67ee7e394cadd350c1e98a07d20d1408de",
+      "data_status": "available",
+      "source_way_count": 24,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1692-842",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.575,
+        33.7
+      ],
+      "radius_m": 4458,
+      "file": "walk-data/local-1692-842.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "de459947371e7945bb4d4d74afece5c995a27601ff5cd804b09cac72578043e7",
+      "data_status": "available",
+      "source_way_count": 7,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1692-843",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.575,
+        33.74
+      ],
+      "radius_m": 4465,
+      "file": "walk-data/local-1692-843.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "f0bd222a0ac448604fc7f892794f5e8f32f56e0dfa18c3d5646637eaa854ee73",
+      "data_status": "available",
+      "source_way_count": 130,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1691-838",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.525,
+        33.54
+      ],
+      "radius_m": 4596,
+      "file": "walk-data/local-1691-838.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "59c904c3f829319a4736415bdc8c4c75c24561208664699e0da0214311e49244",
+      "data_status": "available",
+      "source_way_count": 208,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1691-839",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.525,
+        33.58
+      ],
+      "radius_m": 4855,
+      "file": "walk-data/local-1691-839.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "161f6962e7cb43228345edaa0a0ed16378567fccd8fdd49caa96cfda105ce4f1",
+      "data_status": "available",
+      "source_way_count": 341,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1691-840",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.525,
+        33.62
+      ],
+      "radius_m": 5007,
+      "file": "walk-data/local-1691-840.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "ebc6f657b716a38d3bd36ec2147574ccb512d4f95f51ea31ac368f7fee2a616a",
+      "data_status": "available",
+      "source_way_count": 477,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1691-841",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.525,
+        33.66
+      ],
+      "radius_m": 4900,
+      "file": "walk-data/local-1691-841.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "1e7e9027f6a00c80168a74fd63f40a52d2e88a091d1ce2fc6fcc02c5eb6cceb4",
+      "data_status": "available",
+      "source_way_count": 429,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1691-842",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.525,
+        33.7
+      ],
+      "radius_m": 4727,
+      "file": "walk-data/local-1691-842.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "877fe9cdd8d274f6246e63149c3ca833184d80cac3651e25e041e0bf01d76c92",
+      "data_status": "available",
+      "source_way_count": 125,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1691-843",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.525,
+        33.74
+      ],
+      "radius_m": 4735,
+      "file": "walk-data/local-1691-843.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "fc1c05950b6d18423cdcea61606320d01736245eca98384b5095123ad6180a93",
+      "data_status": "available",
+      "source_way_count": 192,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1691-844",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.525,
+        33.78
+      ],
+      "radius_m": 4658,
+      "file": "walk-data/local-1691-844.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "a6b8a4b0a67627604ae9ee4755704b133f23e99d6f8c8e3d7ca3ddf4869b3fee",
+      "data_status": "available",
+      "source_way_count": 379,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1690-838",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.475,
+        33.54
+      ],
+      "radius_m": 3981,
+      "file": "walk-data/local-1690-838.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "8d49cb8521cffaa3965ba3ddd6163d6d7eaf58942af13f3607d1bf020baf9dbc",
+      "data_status": "available",
+      "source_way_count": 1,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1690-839",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.475,
+        33.58
+      ],
+      "radius_m": 4923,
+      "file": "walk-data/local-1690-839.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "7bad91dfae5248ab89bf05821a6421f205d71f26caeadeb625b74bf73230437b",
+      "data_status": "available",
+      "source_way_count": 168,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1690-840",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.475,
+        33.62
+      ],
+      "radius_m": 4960,
+      "file": "walk-data/local-1690-840.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "b1342b62e74b98368648be76bb6280b9aba4276d6973c49ff8c4633e994acbaf",
+      "data_status": "available",
+      "source_way_count": 1032,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1690-841",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.475,
+        33.66
+      ],
+      "radius_m": 4709,
+      "file": "walk-data/local-1690-841.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "0bcfc0b4c2e09f06b70bf79871386e24f39ab3eecea4f9b86a9445b2a4eb4207",
+      "data_status": "available",
+      "source_way_count": 1424,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1690-842",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.475,
+        33.7
+      ],
+      "radius_m": 4718,
+      "file": "walk-data/local-1690-842.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "4e7e3bd8c11683d69d436101c9063892d66078caf2b6a22eb73cdef0d3a1063d",
+      "data_status": "available",
+      "source_way_count": 1230,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1690-843",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.475,
+        33.74
+      ],
+      "radius_m": 4845,
+      "file": "walk-data/local-1690-843.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "2070f1b4145895e8c65f089ebfe34281285c7a3a77ca6fb848e600f9d5bf2e8d",
+      "data_status": "available",
+      "source_way_count": 1098,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1690-844",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.475,
+        33.78
+      ],
+      "radius_m": 4715,
+      "file": "walk-data/local-1690-844.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "fafea5ce4f081ee94dc94a0deb64b1bc8b9c0c0349208d1db759a32b99f7f492",
+      "data_status": "available",
+      "source_way_count": 1276,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1690-845",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.475,
+        33.82
+      ],
+      "radius_m": 4603,
+      "file": "walk-data/local-1690-845.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "48b96fd0bf5ca3aac656a936c9129d24ba126d337d5dbba47aa3a182b0562948",
+      "data_status": "available",
+      "source_way_count": 1294,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1690-846",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.475,
+        33.86
+      ],
+      "radius_m": 4478,
+      "file": "walk-data/local-1690-846.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "65e5dccc9d27478c7e55665ec6b9a0707ccc6bac37620d161d9ca0322f6f93f1",
+      "data_status": "available",
+      "source_way_count": 2135,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1690-847",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.475,
+        33.9
+      ],
+      "radius_m": 4393,
+      "file": "walk-data/local-1690-847.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "803d2284c44d2ab723ff468704abad7b1f8886e6c9658851c4ef0599c6272c44",
+      "data_status": "available",
+      "source_way_count": 2210,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1689-837",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.425,
+        33.5
+      ],
+      "radius_m": 4680,
+      "file": "walk-data/local-1689-837.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "3c717cb379415d6a5333c8620f923d8575d96a675fd3ddcd3758af8da30972ae",
+      "data_status": "available",
+      "source_way_count": 104,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1689-838",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.425,
+        33.54
+      ],
+      "radius_m": 4417,
+      "file": "walk-data/local-1689-838.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "16fcc3909d088eeb4938b9365cc764a296209e597f348382af7d43f235d01e30",
+      "data_status": "available",
+      "source_way_count": 197,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1689-839",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.425,
+        33.58
+      ],
+      "radius_m": 4322,
+      "file": "walk-data/local-1689-839.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "656dec032e00a785f5a4fecc6ddaf36244db21267a8148dbb8c79522638d7c05",
+      "data_status": "available",
+      "source_way_count": 371,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1689-840",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.425,
+        33.62
+      ],
+      "radius_m": 4543,
+      "file": "walk-data/local-1689-840.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "64e077f98ccf0319dd7e7d77a4fab7f07584d9906603178da064667af584a1d2",
+      "data_status": "available",
+      "source_way_count": 1049,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1689-841",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.425,
+        33.66
+      ],
+      "radius_m": 4736,
+      "file": "walk-data/local-1689-841.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "f44d4c184a81b634ef81267193d0fa9bbff4d0cf2699582be37da636207486ee",
+      "data_status": "available",
+      "source_way_count": 2064,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1689-842",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.425,
+        33.7
+      ],
+      "radius_m": 4917,
+      "file": "walk-data/local-1689-842.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "383df77a4533b3525ecc8658fa94ed0996379a2818f40fdcdd6c4cae3ab3e66b",
+      "data_status": "available",
+      "source_way_count": 6518,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1689-843",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.425,
+        33.74
+      ],
+      "radius_m": 4807,
+      "file": "walk-data/local-1689-843.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "1a8fa896e07fd05f3c70600fcba6f7756ee9981b49932cd0a911704ee7959eca",
+      "data_status": "available",
+      "source_way_count": 13166,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1689-844",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.425,
+        33.78
+      ],
+      "radius_m": 4746,
+      "file": "walk-data/local-1689-844.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "11cdd3a253caaf717903aef6d0206d7046d89c7affae145a1ee8a738b39b2318",
+      "data_status": "available",
+      "source_way_count": 12826,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1689-845",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.425,
+        33.82
+      ],
+      "radius_m": 4551,
+      "file": "walk-data/local-1689-845.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "a973b8d05ddc23c4a4422f6ac90cbd430e04ce2b061c89ed5515830cc2244846",
+      "data_status": "available",
+      "source_way_count": 5829,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1689-846",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.425,
+        33.86
+      ],
+      "radius_m": 4135,
+      "file": "walk-data/local-1689-846.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "542ce8a07b0ede548facde490d11a39d318f50f60a070b4138aa90644d1b1c61",
+      "data_status": "available",
+      "source_way_count": 1663,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1688-837",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.375,
+        33.5
+      ],
+      "radius_m": 4826,
+      "file": "walk-data/local-1688-837.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "a78133651fe9952c4a2290ee87bd13a6e33d4efbb5653d74ab339d51a8078350",
+      "data_status": "available",
+      "source_way_count": 283,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1688-838",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.375,
+        33.54
+      ],
+      "radius_m": 4547,
+      "file": "walk-data/local-1688-838.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "c15f9b61121ea1b436771ea1462739a36d598810661749543ddcb1772b219f99",
+      "data_status": "available",
+      "source_way_count": 593,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1688-839",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.375,
+        33.58
+      ],
+      "radius_m": 4459,
+      "file": "walk-data/local-1688-839.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "2795ebad1a6481a694a92edf27218a31f3ea7f8b820035f0c2cfe8320319a6db",
+      "data_status": "available",
+      "source_way_count": 612,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1688-840",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.375,
+        33.62
+      ],
+      "radius_m": 4380,
+      "file": "walk-data/local-1688-840.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "365254dc4134372bae4eb82a29d1b2488545ba338d98aae8df185e82e434feea",
+      "data_status": "available",
+      "source_way_count": 577,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1688-841",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.375,
+        33.66
+      ],
+      "radius_m": 4797,
+      "file": "walk-data/local-1688-841.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "3e575656988d0e6e47daa941c1f43f6d2522207765afa84bac1bf0825c1fb4f0",
+      "data_status": "available",
+      "source_way_count": 1242,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1688-842",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.375,
+        33.7
+      ],
+      "radius_m": 4753,
+      "file": "walk-data/local-1688-842.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "19c2626607b86f81d51d394abc82949b861d266f0537d481e87eb378b447ef84",
+      "data_status": "available",
+      "source_way_count": 6369,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1688-843",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.375,
+        33.74
+      ],
+      "radius_m": 4864,
+      "file": "walk-data/local-1688-843.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "35d76d36b9d36eb746ee3852bff2c8435bf3f944b1ef9ba04b6010b4865304d9",
+      "data_status": "available",
+      "source_way_count": 17545,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1688-844",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.375,
+        33.78
+      ],
+      "radius_m": 4809,
+      "file": "walk-data/local-1688-844.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "926841d4d5d5c047cd07d472cdee762c9f240f1c3ed8952706cbfedc8ae00a4f",
+      "data_status": "available",
+      "source_way_count": 18685,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1688-845",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.375,
+        33.82
+      ],
+      "radius_m": 4560,
+      "file": "walk-data/local-1688-845.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "d31c06a0a0ac0ff146500e16e1c752f96a16a3f874a879589fdb8e3207f3a597",
+      "data_status": "available",
+      "source_way_count": 10637,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1688-846",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.375,
+        33.86
+      ],
+      "radius_m": 4447,
+      "file": "walk-data/local-1688-846.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "aac9fd91c0b3641584de56358b4a585fd6f03cccaf004505e7f524ba523a2b45",
+      "data_status": "available",
+      "source_way_count": 6516,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1688-847",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.375,
+        33.9
+      ],
+      "radius_m": 4806,
+      "file": "walk-data/local-1688-847.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "3843fb6290761135a29ba5fb196389289aaa7135146768f1e649f050a9d2eaf2",
+      "data_status": "available",
+      "source_way_count": 4812,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1688-848",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.375,
+        33.94
+      ],
+      "radius_m": 4187,
+      "file": "walk-data/local-1688-848.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "c92fb30b0d18ec65fbd4b334d382483483edf7d7093840cb741eb82af747d1e8",
+      "data_status": "available",
+      "source_way_count": 2391,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1688-849",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.375,
+        33.98
+      ],
+      "radius_m": 4980,
+      "file": "walk-data/local-1688-849.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "4df40c7420a8487075f77da756e9faad692ba757941e72354b156e678905513e",
+      "data_status": "available",
+      "source_way_count": 1401,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1688-850",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.375,
+        34.02
+      ],
+      "radius_m": 4995,
+      "file": "walk-data/local-1688-850.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "8848099a47e4e1c1dae59eca0d424a98e5efaac62ae5396f40eb5e18d6ccf0a0",
+      "data_status": "available",
+      "source_way_count": 1916,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1687-835",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.325,
+        33.42
+      ],
+      "radius_m": 4192,
+      "file": "walk-data/local-1687-835.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "030c573d73e7a46b9cfa58e43e11c9ff0d545ac7b8d71ddbd33433790a8a8bd4",
+      "data_status": "available",
+      "source_way_count": 222,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1687-836",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.325,
+        33.46
+      ],
+      "radius_m": 4483,
+      "file": "walk-data/local-1687-836.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "de2823de53bc4c9a6b41027901412507943a1a4f6fe852e7a4df28d00ffc63ad",
+      "data_status": "available",
+      "source_way_count": 133,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1687-837",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.325,
+        33.5
+      ],
+      "radius_m": 4096,
+      "file": "walk-data/local-1687-837.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "7c42f5eb5ad59e3b9279c224602abe9ca7505ccad920c947634d693dace6f03e",
+      "data_status": "available",
+      "source_way_count": 175,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1687-838",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.325,
+        33.54
+      ],
+      "radius_m": 4728,
+      "file": "walk-data/local-1687-838.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "706d93c06225201b177cfae1026fdcd5faa212d699d2c43844a4f96c0eb42465",
+      "data_status": "available",
+      "source_way_count": 506,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1687-839",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.325,
+        33.58
+      ],
+      "radius_m": 4440,
+      "file": "walk-data/local-1687-839.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "83a04d67bb30a95000225388bc896694f2d9951e1cf8f2df6202aa6e4aaa23dd",
+      "data_status": "available",
+      "source_way_count": 477,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1687-840",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.325,
+        33.62
+      ],
+      "radius_m": 4609,
+      "file": "walk-data/local-1687-840.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "a02f188687995e7af21fcb2f613a40df001076c66ad95b590c5a064c58851e75",
+      "data_status": "available",
+      "source_way_count": 316,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1687-841",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.325,
+        33.66
+      ],
+      "radius_m": 4768,
+      "file": "walk-data/local-1687-841.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "c514ebc4a1437492dc118e65c8517ab371ae122f5e8739c2894ff3e0207364b2",
+      "data_status": "available",
+      "source_way_count": 276,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1687-842",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.325,
+        33.7
+      ],
+      "radius_m": 4991,
+      "file": "walk-data/local-1687-842.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "c11b91ec44d73852d46bd71bf9d6c7b6def60cb604d20be7f93a165dd68916d2",
+      "data_status": "available",
+      "source_way_count": 2109,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1687-843",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.325,
+        33.74
+      ],
+      "radius_m": 4935,
+      "file": "walk-data/local-1687-843.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "05a81ded78af2eeec830ad7b957d3ebbcdff6e3416ffcc532d2b4736a21110c8",
+      "data_status": "available",
+      "source_way_count": 9151,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1687-844",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.325,
+        33.78
+      ],
+      "radius_m": 4830,
+      "file": "walk-data/local-1687-844.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "bdbde6aa3272b8543f67a6d3cf5aac1a14684ca5b6c8d4cc5a7ed104a9d8102f",
+      "data_status": "available",
+      "source_way_count": 10887,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1687-845",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.325,
+        33.82
+      ],
+      "radius_m": 4605,
+      "file": "walk-data/local-1687-845.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "6f85360bd8ce32d0d274b8249323eb56300d340d8295e9ab915113c1a0bc8537",
+      "data_status": "available",
+      "source_way_count": 7675,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1687-846",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.325,
+        33.86
+      ],
+      "radius_m": 4552,
+      "file": "walk-data/local-1687-846.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "9829c71d9e1eb6e5942c0bb7e6b4bd31b8c99788b9442036cc249235d7ce19f0",
+      "data_status": "available",
+      "source_way_count": 9317,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1687-847",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.325,
+        33.9
+      ],
+      "radius_m": 4965,
+      "file": "walk-data/local-1687-847.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "d1aaa7647b917a3510b4b4d2ea72257853d90442c4121cfa13cced56a5c6681c",
+      "data_status": "available",
+      "source_way_count": 9292,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1687-848",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.325,
+        33.94
+      ],
+      "radius_m": 4989,
+      "file": "walk-data/local-1687-848.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "79db80ccc2e13369bb293ec85f77c07eb5ea9fa9e1e00e57d28589ff1c04c615",
+      "data_status": "available",
+      "source_way_count": 4974,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1687-849",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.325,
+        33.98
+      ],
+      "radius_m": 4694,
+      "file": "walk-data/local-1687-849.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "b4ae118548a7cd08d70f22dc9b62130389aa3c35432157aa0d076005868c19f5",
+      "data_status": "available",
+      "source_way_count": 1935,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1687-850",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.325,
+        34.02
+      ],
+      "radius_m": 4663,
+      "file": "walk-data/local-1687-850.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "3c6a5875f02cb58833668a46c34227b66956c2eb1c599e55cc6820e6d3cfc82d",
+      "data_status": "available",
+      "source_way_count": 3086,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1687-851",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.325,
+        34.06
+      ],
+      "radius_m": 4798,
+      "file": "walk-data/local-1687-851.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "1a954f6b4f99e286159d426a77ecad0ecf16d37cf8a32c8b22a242033f9856f1",
+      "data_status": "available",
+      "source_way_count": 2637,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1686-838",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.275,
+        33.54
+      ],
+      "radius_m": 4590,
+      "file": "walk-data/local-1686-838.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "a0ee1325d2fdfa711c70677da711810645e67b13d9a9758b55998b1604a3ccbf",
+      "data_status": "available",
+      "source_way_count": 117,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1686-839",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.275,
+        33.58
+      ],
+      "radius_m": 4715,
+      "file": "walk-data/local-1686-839.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "43625bfd1ef7f707806786db030a6506893012f69ad126ffb43b16505a03c834",
+      "data_status": "available",
+      "source_way_count": 185,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1686-840",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.275,
+        33.62
+      ],
+      "radius_m": 4913,
+      "file": "walk-data/local-1686-840.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "597bceb1349004253fd29d62be822995a0ce6c98599286487b25646f00426926",
+      "data_status": "available",
+      "source_way_count": 211,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1686-841",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.275,
+        33.66
+      ],
+      "radius_m": 4668,
+      "file": "walk-data/local-1686-841.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "844459e1e0fc34a30ce0654fbe21711973e8c85ca8f3b7877509d664998f6e4f",
+      "data_status": "available",
+      "source_way_count": 216,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1686-842",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.275,
+        33.7
+      ],
+      "radius_m": 4798,
+      "file": "walk-data/local-1686-842.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "9a64d1c3ae71d0c050f4a20c45c17a12ec2c8652f79bb07e4d580dd14f6972fd",
+      "data_status": "available",
+      "source_way_count": 465,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1686-843",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.275,
+        33.74
+      ],
+      "radius_m": 4913,
+      "file": "walk-data/local-1686-843.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "68dd13119707f0de7996c08429f0f5909b221b1b3a0f5354ad2a8ae9f83455bf",
+      "data_status": "available",
+      "source_way_count": 3771,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1686-844",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.275,
+        33.78
+      ],
+      "radius_m": 4934,
+      "file": "walk-data/local-1686-844.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "d3806cdf5427e5f32c051130c33257ca7034c101a331e0afbe91fdea6e93c4a9",
+      "data_status": "available",
+      "source_way_count": 5344,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1686-845",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.275,
+        33.82
+      ],
+      "radius_m": 4731,
+      "file": "walk-data/local-1686-845.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "61349d645637ac678563f4f85066c4d9df2bde1d9b3abc90b1810c64e4685ee3",
+      "data_status": "available",
+      "source_way_count": 3569,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1686-846",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.275,
+        33.86
+      ],
+      "radius_m": 4802,
+      "file": "walk-data/local-1686-846.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "38d7069d5f115fbde2b2495ca24d98f7ce829698c7887de738e0a099101b3bcd",
+      "data_status": "available",
+      "source_way_count": 5522,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1686-847",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.275,
+        33.9
+      ],
+      "radius_m": 4811,
+      "file": "walk-data/local-1686-847.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "171f61423fece44fe5c6592872c51c9c3b184121709f34e150d4f202a03e8427",
+      "data_status": "available",
+      "source_way_count": 6634,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1686-848",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.275,
+        33.94
+      ],
+      "radius_m": 4668,
+      "file": "walk-data/local-1686-848.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "cb8eea3623bd2c3f9fc4337e066225172fc05d9c7207b24933de9784e7122867",
+      "data_status": "available",
+      "source_way_count": 4576,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1686-851",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.275,
+        34.06
+      ],
+      "radius_m": 4761,
+      "file": "walk-data/local-1686-851.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "79ea0e207399166c3cc244785683206a54818bd3fe2ad0dcbca7158e50d2f4f2",
+      "data_status": "available",
+      "source_way_count": 2805,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1686-852",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.275,
+        34.1
+      ],
+      "radius_m": 4689,
+      "file": "walk-data/local-1686-852.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "97adc993e4ae7e21959dcd1050b83593eecc4387c9ea78154567f23704d43673",
+      "data_status": "available",
+      "source_way_count": 2197,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1685-841",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.225,
+        33.66
+      ],
+      "radius_m": 4634,
+      "file": "walk-data/local-1685-841.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "9eab515f08132e7b87fe1cfcb5fcdf181cf07430f29b18bece44bf17e0ae85b6",
+      "data_status": "available",
+      "source_way_count": 92,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1685-842",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.225,
+        33.7
+      ],
+      "radius_m": 4618,
+      "file": "walk-data/local-1685-842.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "eb7ff6b481e31c5cf52fa47f73cf53e8839875fbc3177e6f2af3a0f1e03b9565",
+      "data_status": "available",
+      "source_way_count": 443,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1685-843",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.225,
+        33.74
+      ],
+      "radius_m": 4614,
+      "file": "walk-data/local-1685-843.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "5cdd692c040d45cb777ab0b9b514ca8cfc51012e674223383bd3b2ba446f5512",
+      "data_status": "available",
+      "source_way_count": 1103,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1685-844",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.225,
+        33.78
+      ],
+      "radius_m": 4840,
+      "file": "walk-data/local-1685-844.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "c0de577fb249f8eed861c70d6addf5c5c9bc5131c05c91c8446f371f4dd23a14",
+      "data_status": "available",
+      "source_way_count": 1649,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1685-845",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.225,
+        33.82
+      ],
+      "radius_m": 4870,
+      "file": "walk-data/local-1685-845.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "69552139fc6b476023b45b2635abcbe03a4211b1b49bfa639ab773d7355d6bba",
+      "data_status": "available",
+      "source_way_count": 1804,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1685-846",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.225,
+        33.86
+      ],
+      "radius_m": 4952,
+      "file": "walk-data/local-1685-846.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "83be2f22468e733b2f73860a98f82a7b5c3e90fae6dc8f511facee29a492490b",
+      "data_status": "available",
+      "source_way_count": 2712,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1685-847",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.225,
+        33.9
+      ],
+      "radius_m": 4622,
+      "file": "walk-data/local-1685-847.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "9fbd81ce183dc49e91d1e00b2e4d560e93e84aa9fcc4fa70d3cfae4f3cd78150",
+      "data_status": "available",
+      "source_way_count": 4136,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1685-851",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.225,
+        34.06
+      ],
+      "radius_m": 3940,
+      "file": "walk-data/local-1685-851.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "4494d2e1af845d5f7e6cf6e1e1918cd002fefc8a007aa0a0b0dfe2e28d448fb2",
+      "data_status": "available",
+      "source_way_count": 979,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1684-842",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.175,
+        33.7
+      ],
+      "radius_m": 4923,
+      "file": "walk-data/local-1684-842.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "1c8d77db8b571df211e39830813a88b843079df90c190e6a7b6e3321e8185f32",
+      "data_status": "available",
+      "source_way_count": 343,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1684-843",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.175,
+        33.74
+      ],
+      "radius_m": 4836,
+      "file": "walk-data/local-1684-843.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "d14b48d215907a8e24c12ecaae69dea461ee2f4a9beba38b188cb04098a8efec",
+      "data_status": "available",
+      "source_way_count": 488,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1684-844",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.175,
+        33.78
+      ],
+      "radius_m": 4757,
+      "file": "walk-data/local-1684-844.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "1e220a4ab7f5d2ed5fdeed51c42d173e71941ce7c7242598a9cb918d20d05b84",
+      "data_status": "available",
+      "source_way_count": 573,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1684-845",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.175,
+        33.82
+      ],
+      "radius_m": 4843,
+      "file": "walk-data/local-1684-845.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "0723194ecf909bbec9a70bbc8846b4da51bf89b1e4ced224cd87dafb80ab90bd",
+      "data_status": "available",
+      "source_way_count": 897,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1684-846",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.175,
+        33.86
+      ],
+      "radius_m": 4041,
+      "file": "walk-data/local-1684-846.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "02ebdcfa12dbcbbe58a2d1c995e7757567d4746a19b1adea2082b381f044005f",
+      "data_status": "available",
+      "source_way_count": 1952,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1683-842",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.125,
+        33.7
+      ],
+      "radius_m": 4606,
+      "file": "walk-data/local-1683-842.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "6bb2c4b23177921237c1119d8c278d1593f676045cf81d21a91defe0d34ed9ef",
+      "data_status": "available",
+      "source_way_count": 199,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1683-843",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.125,
+        33.74
+      ],
+      "radius_m": 4294,
+      "file": "walk-data/local-1683-843.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "b37ae528f2a7bb2e4b79b789de8358dcf912372e932accc0271d960b88ed7c21",
+      "data_status": "available",
+      "source_way_count": 145,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
+    },
+    {
+      "id": "local-1682-842",
+      "name": "Local bus sidewalk coverage",
+      "center": [
+        -84.075,
+        33.7
+      ],
+      "radius_m": 4095,
+      "file": "walk-data/local-1682-842.json",
+      "origins": [],
+      "local_bus": true,
+      "provider": "osm",
+      "sha256": "42b20dea570a6fecacd36f6f51c5ccf2b00dc2c94350ba90f41891e43e390d34",
+      "data_status": "available",
+      "source_way_count": 134,
+      "source_timestamp": "2026-12-18T21:21:19Z",
+      "retrieved_at": "2026-12-19T23:49:48.427Z"
     }
   ],
   "source_extract": {

@@ -6,7 +6,7 @@ const { captureProjectPages } = require('./check-atlanta-project-pages.cjs');
 const { captureRegional, projectRecord } = require('./check-regional-infrastructure-feeds.cjs');
 const dates=require(runtimeFile('trackside-infrastructure-dates.js'));
 const land=require(runtimeFile('trackside-land-core.js'));
-const { refreshGdot, writeSnapshot } = require('./refresh-gdot-schedules.cjs');
+const { refreshGdot } = require('./refresh-gdot-schedules.cjs');
 const { writeMonitoringImport } = require('./infrastructure-review-import.cjs');
 
 const root = path.resolve(__dirname,'..');
@@ -156,6 +156,9 @@ async function capturePages() {
   }))};
 }
 
+// Scheduled checks must never replace a public map asset. Preserve the most
+// recent successful contract details locally for partial page failures.
+const gdotCache=path.join(root,'work','infrastructure-refresh','regional-gdot.json');
 function sourceEntries() {
   const regional=catalog.filter(source=>source.kind!=='atlanta');
   for(const source of catalog) if(source.locationsUrl) regional.push({
@@ -163,7 +166,9 @@ function sourceEntries() {
     url:source.locationsUrl,metadataUrl:source.locationMetadataUrl,viewer:source.viewer
   });
   return [{id:'atl-project-pages',name:'Atlanta DOT project pages',viewer:'https://atldot.atlantaga.gov/projects/',capture:capturePages},
-    ...regional.map(source=>({...source,capture:source.kind==='gdot'?()=>refreshGdot():()=>captureRegional(source)}))];
+    ...regional.map(source=>({...source,capture:source.kind==='gdot'?()=>refreshGdot({
+      prior:fs.existsSync(gdotCache)?JSON.parse(fs.readFileSync(gdotCache,'utf8')):undefined
+    }):()=>captureRegional(source)}))];
 }
 
 async function run() {
@@ -178,7 +183,7 @@ async function run() {
     if(previous&&previous.version!==1)throw Error('Regional comparison report uses an unsupported version.');
     const entries=sourceEntries();
     const existing=reviewStore();
-    const results=await Promise.allSettled([existing.check(),...entries.map(source=>source.capture())]);
+    const results=await Promise.allSettled([existing.check(),...entries.map(source=>Promise.resolve().then(()=>source.capture()))]);
     const checkedAt=new Date().toISOString();
     const [gis,...regional]=results;
     const sources=entries.map(({id,name,viewer},i)=>compareSource({id,name,url:viewer},
@@ -187,7 +192,7 @@ async function run() {
       status:'failed',message:gis.reason.message,alert:previous?.atlantaGIS.status!=='failed'||previous?.atlantaGIS.message!==gis.reason.message
     };
     const gdot=entries.findIndex(s=>s.id==='gdot');
-    if(gdot>=0&&sources[gdot].status!=='failed')writeSnapshot(regional[gdot].value.snapshot);
+    if(gdot>=0&&sources[gdot].status!=='failed')atomicWrite(gdotCache,JSON.stringify(regional[gdot].value.snapshot));
     const latest=atlantaGIS.status==='checked'?existing.latest(true):null;
     const priorGIS=previous?.sources.find(row=>row.id==='atl-capital');
     if(latest?.report&&latest.report.checkedAt===atlantaGIS.checkedAt){

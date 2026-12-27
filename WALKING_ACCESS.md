@@ -32,6 +32,16 @@ Project pins within 30 m of a reachable path, and within the remaining walking b
 
 The estimator uses published planning references for six corridors and GTFS stops for Rapid A. Select a route and a stop. The nearest eligible mapped path within 100 m starts the estimate automatically. The offset from the stop to the path is unverified. Missing connections remain visible. **Limited coverage** means the longest reachable mapped distance is less than one quarter of the selected time and speed budget. This threshold is a display warning only.
 
+### Limited walking estimates
+
+At a route stop with limited reach, **Check nearby paths** highlights other mapped edges within 100 m. Selecting an edge explicitly runs a separate estimate from that point. The gap to the stop is excluded. **Use nearest path** restores the original estimate. Changing stops also clears the selection. Both exports record the start basis. No crossing or link between disconnected networks is inferred.
+
+### Local bus comparison coverage
+
+Project-to-stop comparisons also use saved sidewalk and crossing tiles, plus eligible agency inventories. Each calculation uses a single graph. A stop needs a sidewalk within 20 m. A project needs a path within 30 m or eligible parcel frontage. Coverage of a stop by a file alone cannot establish walkability.
+
+Prepare comparison tiles with the same verified Georgia extract described below. Run `python scripts/build-walk-corridors.py STAGING --local NETWORK.json TILE_DIR` with the validated network file, then `node scripts/install-local-sidewalks.cjs TILE_DIR`. Append `--write` to the installer after validation. Run `node scripts/audit-local-stop-coverage.cjs NETWORK.json` to check every local route and `node scripts/audit-walk-coverage.cjs` for the station and corridor checks. The local audit counts unique stops system-wide and includes shared stops on each route. The tile installer verifies directed edges, lengths, sidewalk classifications and grade separation against the original graphs.
+
 ## Refreshing planning stops
 
 Use a staging directory outside the website. Prepare `georgia.osm.pbf` and `source.json` with its source URL, retrieval time and SHA-256 in `url`, `retrieved_at` and `sha256`. With Python 3.11+ and osmium installed, run `python scripts/build-walk-corridors.py STAGING`.
